@@ -1415,7 +1415,10 @@ export interface paths {
     post: operations["promoteAppRelease"];
   };
   "/v1/apps/{id}/releases/{release_id}/abort": {
-    /** Abort App Release */
+    /**
+     * Abort App Release
+     * @description Returns 409 if a different candidate is active or if the requested failure would change the status of the stable or a retired release. The conflicting request preserves the current traffic policy and release status.
+     */
     post: operations["abortAppRelease"];
   };
   "/v1/apps/{id}/image-sync": {
@@ -22763,7 +22766,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Abort App Release */
+  /**
+   * Abort App Release
+   * @description Returns 409 if a different candidate is active or if the requested failure would change the status of the stable or a retired release. The conflicting request preserves the current traffic policy and release status.
+   */
   abortAppRelease: {
     parameters: {
       path: {
@@ -22783,6 +22789,7 @@ export interface operations {
           "application/json": components["schemas"]["AppTrafficResponse"];
         };
       };
+      409: components["responses"]["ErrorResponse"];
       default: components["responses"]["ErrorResponse"];
     };
   };
@@ -26000,6 +26007,12 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["NodeUpdaterDesiredStateResponse"];
+        };
+      };
+      /** @description The Edge identity changed while issuing a node credential. Poll again to read the current identity and desired state. */
+      409: {
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
         };
       };
       /** @description Verified discovery configuration is temporarily unavailable. Retain the previously verified desired state and retry later; no replacement configuration is returned. */
