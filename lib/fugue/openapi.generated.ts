@@ -1154,7 +1154,10 @@ export interface paths {
   "/v1/backing-services": {
     /** List Backing Services */
     get: operations["listBackingServices"];
-    /** Create Backing Service */
+    /**
+     * Create Backing Service
+     * @description Fugue allocates managed PostgreSQL CPU and memory by default. Explicit PostgreSQL resources or runtime_resources require a platform administrator credential.
+     */
     post: operations["createBackingService"];
   };
   "/v1/backing-services/orphans": {
@@ -1215,13 +1218,16 @@ export interface paths {
   "/v1/apps": {
     /** List Apps */
     get: operations["listApps"];
-    /** Create App */
+    /**
+     * Create App
+     * @description Fugue allocates application CPU and memory by default. Explicit application resources, workload class overrides, right-sizing policy, and managed PostgreSQL resource overrides require a platform administrator credential.
+     */
     post: operations["createApp"];
   };
   "/v1/apps/import-github": {
     /**
      * Import Git Hub App
-     * @description Import a GitHub topology. Entrypoints without explicit domains use the allocated public service hostname for both runtime environment references and the persisted project route table. For a new managed database without an explicit storage class, an explicit physical runtime uses a platform-approved PostgreSQL class with observed capacity when the configured default is exhausted.
+     * @description Import a GitHub topology. Entrypoints without explicit domains use the allocated public service hostname for both runtime environment references and the persisted project route table. For a new managed database without an explicit storage class, an explicit physical runtime uses a platform-approved PostgreSQL class with observed capacity when the configured default is exhausted. Explicit PostgreSQL resources or runtime_resources require a platform administrator credential.
      */
     post: operations["importGitHubApp"];
   };
@@ -1237,13 +1243,16 @@ export interface paths {
     post: operations["inspectUploadTemplate"];
   };
   "/v1/apps/import-image": {
-    /** Import Image App */
+    /**
+     * Import Image App
+     * @description Explicit PostgreSQL resources or runtime_resources require a platform administrator credential.
+     */
     post: operations["importImageApp"];
   };
   "/v1/apps/import-upload": {
     /**
      * Import Upload App
-     * @description Imports one source archive. The request must use multipart/form-data with exactly one JSON `request` field and one `archive` file. The archive may be at most 134217728 bytes (128 MiB), and the complete multipart request may be at most 167772160 bytes (160 MiB). Accepted archive formats are .zip, .tgz, and .tar.gz; the filename extension must match the uploaded bytes.
+     * @description Imports one source archive. The request must use multipart/form-data with exactly one JSON `request` field and one `archive` file. The archive may be at most 134217728 bytes (128 MiB), and the complete multipart request may be at most 167772160 bytes (160 MiB). Accepted archive formats are .zip, .tgz, and .tar.gz; the filename extension must match the uploaded bytes. Explicit PostgreSQL resources or runtime_resources require a platform administrator credential.
      */
     post: operations["importUploadApp"];
   };
@@ -1252,7 +1261,10 @@ export interface paths {
     get: operations["getApp"];
     /** Delete App */
     delete: operations["deleteApp"];
-    /** Patch App */
+    /**
+     * Patch App
+     * @description Changing right_sizing requires a platform administrator credential.
+     */
     patch: operations["patchApp"];
   };
   "/v1/admin/mail": {
@@ -1354,7 +1366,7 @@ export interface paths {
     get: operations["listAppReleases"];
     /**
      * Create App Release
-     * @description Stable releases matching the current app identity, runtime, image and canonical service URL acquire canonical deployment/service names when both are omitted. Any provided spec snapshot must agree on image and runtime. This supplies workload identity only; runtime readiness must still be independently observed.
+     * @description Stable releases matching the current app identity, runtime, image and canonical service URL acquire canonical deployment/service names when both are omitted. Any provided spec snapshot must agree on image and runtime. For tenant callers, resource values in the snapshot must match current allocation or be omitted. This supplies workload identity only; runtime readiness must still be independently observed.
      */
     post: operations["createAppRelease"];
   };
@@ -1497,7 +1509,7 @@ export interface paths {
   "/v1/backing-services/{id}/resize": {
     /**
      * Resize Managed Postgres Backing Service In Place
-     * @description Queues a dedicated in-place CPU and memory resize for one app-owned managed PostgreSQL service. The request must provide the complete runtime request and limit envelope; existing requests or limits cannot be removed. The operation only uses the Kubernetes Pod resize subresource and never falls back to deleting, evicting, redeploying, or patching the CNPG Cluster resource template.
+     * @description Requires a platform administrator credential. Queues a dedicated in-place CPU and memory resize for one app-owned managed PostgreSQL service. The request must provide the complete runtime request and limit envelope; existing requests or limits cannot be removed. The operation only uses the Kubernetes Pod resize subresource and never falls back to deleting, evicting, redeploying, or patching the CNPG Cluster resource template.
      */
     post: operations["resizeBackingService"];
   };
@@ -1587,7 +1599,7 @@ export interface paths {
   "/v1/apps/{id}/resources/apply-recommendation": {
     /**
      * Apply App Resource Recommendation
-     * @description Eligible in-place CPU request operations include verified app-owned candidate and retained revision Pods. Each Pod retains its identity, limits, memory, and immutable Deployment template. Unsafe or unobservable revision Pods are deferred with evidence; they do not prevent eligible Pods from adjusting.
+     * @description Requires a platform administrator credential. Eligible in-place CPU request operations include verified app-owned candidate and retained revision Pods. Each Pod retains its identity, limits, memory, and immutable Deployment template. Unsafe or unobservable revision Pods are deferred with evidence; they do not prevent eligible Pods from adjusting.
      */
     post: operations["applyAppResourceRecommendation"];
   };
@@ -1873,7 +1885,10 @@ export interface paths {
     post: operations["rebuildApp"];
   };
   "/v1/apps/{id}/deploy": {
-    /** Deploy App */
+    /**
+     * Deploy App
+     * @description For tenant callers, omit application and managed PostgreSQL resources and right-sizing fields, including workload_class, to use the current platform allocation and policy. Echoing current values is allowed. Explicit overrides require a platform administrator credential. Replica and placement changes remain subject to tenant capacity and placement policies.
+     */
     post: operations["deployApp"];
   };
   "/v1/apps/{id}/runtime-state": {
@@ -2155,7 +2170,10 @@ export interface paths {
     post: operations["completeSourceUploadSession"];
   };
   "/v1/source-upload-sessions/{id}/submit": {
-    /** Submit a frozen import intent once; replay reads its durable receipt */
+    /**
+     * Submit a frozen import intent once; replay reads its durable receipt
+     * @description Explicit PostgreSQL resources or runtime_resources require a platform administrator credential.
+     */
     post: operations["submitSourceUploadSession"];
   };
   "/v1/source-upload-requests/{request_id}": {
@@ -21519,7 +21537,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Create Backing Service */
+  /**
+   * Create Backing Service
+   * @description Fugue allocates managed PostgreSQL CPU and memory by default. Explicit PostgreSQL resources or runtime_resources require a platform administrator credential.
+   */
   createBackingService: {
     requestBody?: {
       content: {
@@ -21831,7 +21852,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Create App */
+  /**
+   * Create App
+   * @description Fugue allocates application CPU and memory by default. Explicit application resources, workload class overrides, right-sizing policy, and managed PostgreSQL resource overrides require a platform administrator credential.
+   */
   createApp: {
     requestBody?: {
       content: {
@@ -21854,7 +21878,7 @@ export interface operations {
   };
   /**
    * Import Git Hub App
-   * @description Import a GitHub topology. Entrypoints without explicit domains use the allocated public service hostname for both runtime environment references and the persisted project route table. For a new managed database without an explicit storage class, an explicit physical runtime uses a platform-approved PostgreSQL class with observed capacity when the configured default is exhausted.
+   * @description Import a GitHub topology. Entrypoints without explicit domains use the allocated public service hostname for both runtime environment references and the persisted project route table. For a new managed database without an explicit storage class, an explicit physical runtime uses a platform-approved PostgreSQL class with observed capacity when the configured default is exhausted. Explicit PostgreSQL resources or runtime_resources require a platform administrator credential.
    */
   importGitHubApp: {
     parameters: {
@@ -21956,7 +21980,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Import Image App */
+  /**
+   * Import Image App
+   * @description Explicit PostgreSQL resources or runtime_resources require a platform administrator credential.
+   */
   importImageApp: {
     requestBody?: {
       content: {
@@ -21975,7 +22002,7 @@ export interface operations {
   };
   /**
    * Import Upload App
-   * @description Imports one source archive. The request must use multipart/form-data with exactly one JSON `request` field and one `archive` file. The archive may be at most 134217728 bytes (128 MiB), and the complete multipart request may be at most 167772160 bytes (160 MiB). Accepted archive formats are .zip, .tgz, and .tar.gz; the filename extension must match the uploaded bytes.
+   * @description Imports one source archive. The request must use multipart/form-data with exactly one JSON `request` field and one `archive` file. The archive may be at most 134217728 bytes (128 MiB), and the complete multipart request may be at most 167772160 bytes (160 MiB). Accepted archive formats are .zip, .tgz, and .tar.gz; the filename extension must match the uploaded bytes. Explicit PostgreSQL resources or runtime_resources require a platform administrator credential.
    */
   importUploadApp: {
     requestBody: {
@@ -22065,7 +22092,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Patch App */
+  /**
+   * Patch App
+   * @description Changing right_sizing requires a platform administrator credential.
+   */
   patchApp: {
     parameters: {
       path: {
@@ -22494,7 +22524,7 @@ export interface operations {
   };
   /**
    * Create App Release
-   * @description Stable releases matching the current app identity, runtime, image and canonical service URL acquire canonical deployment/service names when both are omitted. Any provided spec snapshot must agree on image and runtime. This supplies workload identity only; runtime readiness must still be independently observed.
+   * @description Stable releases matching the current app identity, runtime, image and canonical service URL acquire canonical deployment/service names when both are omitted. Any provided spec snapshot must agree on image and runtime. For tenant callers, resource values in the snapshot must match current allocation or be omitted. This supplies workload identity only; runtime readiness must still be independently observed.
    */
   createAppRelease: {
     parameters: {
@@ -23183,7 +23213,7 @@ export interface operations {
   };
   /**
    * Resize Managed Postgres Backing Service In Place
-   * @description Queues a dedicated in-place CPU and memory resize for one app-owned managed PostgreSQL service. The request must provide the complete runtime request and limit envelope; existing requests or limits cannot be removed. The operation only uses the Kubernetes Pod resize subresource and never falls back to deleting, evicting, redeploying, or patching the CNPG Cluster resource template.
+   * @description Requires a platform administrator credential. Queues a dedicated in-place CPU and memory resize for one app-owned managed PostgreSQL service. The request must provide the complete runtime request and limit envelope; existing requests or limits cannot be removed. The operation only uses the Kubernetes Pod resize subresource and never falls back to deleting, evicting, redeploying, or patching the CNPG Cluster resource template.
    */
   resizeBackingService: {
     parameters: {
@@ -23495,7 +23525,7 @@ export interface operations {
   };
   /**
    * Apply App Resource Recommendation
-   * @description Eligible in-place CPU request operations include verified app-owned candidate and retained revision Pods. Each Pod retains its identity, limits, memory, and immutable Deployment template. Unsafe or unobservable revision Pods are deferred with evidence; they do not prevent eligible Pods from adjusting.
+   * @description Requires a platform administrator credential. Eligible in-place CPU request operations include verified app-owned candidate and retained revision Pods. Each Pod retains its identity, limits, memory, and immutable Deployment template. Unsafe or unobservable revision Pods are deferred with evidence; they do not prevent eligible Pods from adjusting.
    */
   applyAppResourceRecommendation: {
     parameters: {
@@ -24973,7 +25003,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Deploy App */
+  /**
+   * Deploy App
+   * @description For tenant callers, omit application and managed PostgreSQL resources and right-sizing fields, including workload_class, to use the current platform allocation and policy. Echoing current values is allowed. Explicit overrides require a platform administrator credential. Replica and placement changes remain subject to tenant capacity and placement policies.
+   */
   deployApp: {
     parameters: {
       path: {
@@ -26263,7 +26296,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Submit a frozen import intent once; replay reads its durable receipt */
+  /**
+   * Submit a frozen import intent once; replay reads its durable receipt
+   * @description Explicit PostgreSQL resources or runtime_resources require a platform administrator credential.
+   */
   submitSourceUploadSession: {
     parameters: {
       path: {
