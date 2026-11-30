@@ -169,6 +169,21 @@ test("a service card opens the last failure separately from Manage and Logs", as
   await expect(page.getByRole("tab", { name: "日志", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
+test("a recovered database resize appears only as history in the app details", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await signIn(page, false, "en", "light");
+  await page.goto("/projects/fixture-project");
+
+  const card = page.locator(".svc-card").filter({ hasText: "Recovered resize service" });
+  await expect(card.locator(".svc-card-foot").getByRole("button")).toHaveText(["Manage", "Logs"]);
+  await card.getByRole("button", { name: "Manage", exact: true }).click();
+  const history = page.locator(".wb-failure.past");
+  await expect(history).toContainText("A later database resize completed successfully.");
+  await expect(page.locator(".wb-failure.live")).toHaveCount(0);
+  await history.getByRole("button", { name: "Show details" }).click();
+  await expect(history).toContainText("fixture-recovered-failure");
+});
+
 test("the console footer reaches the viewport bottom and follows overflowing content", async ({ page }) => {
   test.skip(!hasFixture, "Requires the local visual fixture");
   await page.setViewportSize({ width: 1440, height: 1000 });

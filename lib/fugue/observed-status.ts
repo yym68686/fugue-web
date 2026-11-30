@@ -3,6 +3,7 @@ import type {
   ConsoleAppDetail,
   ConsoleAppStatus,
 } from "@/lib/fugue/console";
+import type { components } from "@/lib/fugue/openapi.generated";
 
 export type ObservedStatusTone = "ok" | "run" | "err" | "warn" | "idle";
 
@@ -123,7 +124,7 @@ export function lastFailedOperation(
 export function observedFailureSummary(
   app: ObservedAppShape,
 ): string | null {
-  const failure = app.status?.last_failed_operation ?? app.stored_status?.last_failed_operation;
+  const failure = lastFailedOperation(app);
   if (failure?.error_message || failure?.result_message) {
     return failure.error_message || failure.result_message || null;
   }
@@ -136,50 +137,84 @@ export function observedFailureSummary(
   return null;
 }
 
-/**
- * A last-failed-operation ready for display: the message plus enough context to
- * weight it honestly.
- *
- * `superseded` is the important field. `last_failed_operation` is durable
- * diagnostic history with no expiry, so an import that failed days ago keeps
- * being reported next to a healthy app forever. When the release that is
- * currently ready started *after* the failure completed, the failure has
- * demonstrably been overtaken by a successful rollout and must not be presented
- * with the same weight as a live problem.
- */
+export const DATABASE_RESIZE_OPERATION = "database-resize";
+type ResizeOperation = Pick<components["schemas"]["OperationSummary"],
+  "app_id" | "service_id" | "type" | "status" | "requested_by_type" | "requested_by_id" |
+  "created_at" | "completed_at"
+>;
+
+function databaseResizePolicy(operation: ResizeOperation): string | undefined {
+  if (operation.requested_by_type !== "system") {
+    return operation.requested_by_type ? "manual" : undefined;
+  }
+  return /^fugue-controller\/(postgres-(?:memory-request|cpu-request-downscale|cpu-limit-upscale))\//
+    .exec(operation.requested_by_id)?.[1];
+}
+
+export function hasSuccessfulDatabaseResize(
+  appId: string,
+  failure: ResizeOperation,
+  operations: readonly ResizeOperation[],
+): boolean {
+  const policy = databaseResizePolicy(failure);
+  const failedAt = Date.parse(failure.completed_at ?? "");
+  if (failure.app_id !== appId || failure.type !== DATABASE_RESIZE_OPERATION ||
+    failure.status !== "failed" || !failure.service_id || !policy || !Number.isFinite(failedAt)) {
+    return false;
+  }
+
+  let latestFailure = failedAt;
+  let latestSuccess = failedAt;
+  for (const operation of operations) {
+    if (operation.app_id !== appId || operation.service_id !== failure.service_id ||
+      operation.type !== DATABASE_RESIZE_OPERATION || databaseResizePolicy(operation) !== policy) {
+      continue;
+    }
+    const completedAt = Date.parse(operation.completed_at ?? "");
+    if (operation.status === "failed" && completedAt > latestFailure) latestFailure = completedAt;
+    if (operation.status === "completed" && Date.parse(operation.created_at) > failedAt &&
+      completedAt > latestSuccess) latestSuccess = completedAt;
+  }
+  return latestSuccess > latestFailure;
+}
+
 export type ObservedFailureNotice = {
   summary: string;
   type: string | null;
   id: string | null;
   occurredAt: string | null;
-  superseded: boolean;
+  supersededBy: "release" | "database-resize" | null;
 };
 
 export function observedFailureNotice(
   app: ObservedAppShape,
+  databaseResizeRecovered = false,
 ): ObservedFailureNotice | null {
   const summary = observedFailureSummary(app);
   if (!summary) return null;
 
-  const failure = app.status?.last_failed_operation ?? app.stored_status?.last_failed_operation;
+  const failure = lastFailedOperation(app);
   const occurredAt = failure?.completed_at || failure?.updated_at || failure?.created_at || null;
   const status = app.status ?? app.stored_status;
   const readyAt = status?.current_release_ready_at;
   const releaseStartedAt = status?.current_release_started_at;
+  const type = String(failure?.type ?? "").trim() || null;
+  const id = String(failure?.id ?? "").trim() || null;
 
-  // Only a release that is both ready and newer than the failure supersedes it.
   const failedAtMs = occurredAt ? Date.parse(occurredAt) : NaN;
   const releaseMs = releaseStartedAt ? Date.parse(releaseStartedAt) : NaN;
-  const superseded =
+  const newerReleaseReady =
     Boolean(readyAt) &&
     Number.isFinite(failedAtMs) &&
     Number.isFinite(releaseMs) &&
     releaseMs > failedAtMs;
 
-  const type = String(failure?.type ?? "").trim() || null;
-  const id = String(failure?.id ?? "").trim() || null;
+  // Database resizes have their own lifecycle and do not create app releases.
+  const supersededBy = type === DATABASE_RESIZE_OPERATION
+    ? databaseResizeRecovered ? "database-resize" : null
+    : newerReleaseReady ? "release" : null;
 
-  return { summary, type, id, occurredAt, superseded };
+  return { summary, type, id, occurredAt, supersededBy };
 }
 
 /**

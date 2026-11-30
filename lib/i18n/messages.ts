@@ -1120,7 +1120,7 @@ export const zhCN = {
   // App-level last-failure notice.
   "An earlier operation failed. A later release has since deployed successfully.":
     "此前有一次操作失败，之后已有新版本成功部署。",
-  "The last operation failed.": "最近一次操作失败。",
+  "A later database resize completed successfully.": "后续数据库调容已成功。",
   "Show details": "查看详情",
   "Hide details": "收起详情",
   Owner: "所有者",

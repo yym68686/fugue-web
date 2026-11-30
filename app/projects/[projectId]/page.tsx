@@ -10,6 +10,7 @@ import { getCachedWorkspaceAccessByEmail } from '@/lib/server/session-state-cach
 import {
   getConsoleApp,
   getConsoleProject,
+  getDatabaseResizeRecovery,
   listProjectImageUsage,
   isFugueNotFound,
   projectImageMeasurement,
@@ -18,6 +19,7 @@ import {
   type ConsoleProjectDetail,
   type ProjectImageMeasurement,
 } from '@/lib/fugue/console';
+import { DATABASE_RESIZE_OPERATION, lastFailedOperation, observedFailureNotice } from '@/lib/fugue/observed-status';
 import {
   fmtBytes,
   fmtDate,
@@ -32,7 +34,7 @@ export const dynamic = 'force-dynamic';
 
 type ProjectLoad = {
   detail: ConsoleProjectDetail;
-  apps: ConsoleAppDetail[];
+  services: WorkbenchService[];
   imageMeasurement: ProjectImageMeasurement;
 };
 
@@ -55,7 +57,7 @@ async function loadProject(
     );
     return {
       detail,
-      apps: apps.filter((a): a is ConsoleAppDetail => a !== null),
+      services: await buildServices(key, apps.filter((a): a is ConsoleAppDetail => a !== null)),
       imageMeasurement: projectImageMeasurement(imageUsage, projectId),
     };
   } catch (error) {
@@ -64,18 +66,26 @@ async function loadProject(
   }
 }
 
-function buildServices(apps: ConsoleAppDetail[]): WorkbenchService[] {
-  const services: WorkbenchService[] = [];
-  const seenBackingServices = new Set<string>();
-  for (const app of apps) {
-    services.push({
+async function buildServices(key: string, apps: ConsoleAppDetail[]): Promise<WorkbenchService[]> {
+  const appServices = await Promise.all(apps.map(async (app): Promise<Extract<WorkbenchService, { kind: 'app' }>> => {
+    const failure = lastFailedOperation(app);
+    const databaseResizeRecovered = failure?.type === DATABASE_RESIZE_OPERATION && failure.id
+      ? await getDatabaseResizeRecovery(key, app.id, failure.id).catch(() => false)
+      : false;
+    return {
       kind: 'app',
       id: app.id,
       name: app.name,
       app,
       phase: app.status?.phase,
-    });
-    for (const svc of app.backing_services ?? []) {
+      failureNotice: observedFailureNotice(app, databaseResizeRecovered),
+    };
+  }));
+  const services: WorkbenchService[] = [];
+  const seenBackingServices = new Set<string>();
+  for (const service of appServices) {
+    services.push(service);
+    for (const svc of service.app.backing_services ?? []) {
       if (!svc.id) continue;
       if (seenBackingServices.has(svc.id)) continue;
       seenBackingServices.add(svc.id);
@@ -110,9 +120,9 @@ export default async function ProjectDetailPage({
     notFound();
   }
 
-  const { detail, apps, imageMeasurement } = loaded;
+  const { detail, services, imageMeasurement } = loaded;
   const projectName = detail.project_name || detail.project?.name || projectId;
-  const services = buildServices(apps);
+  const appCount = services.filter((service) => service.kind === 'app').length;
 
   // Sum usage across every service in the project — apps and their backing
   // services (databases) alike — so the header totals match the service cards.
@@ -173,7 +183,7 @@ export default async function ProjectDetailPage({
           <div className="pstat">
             <div className="pstat-item">
               <span className="pstat-k">{t("Apps")}</span>
-              <span className="pstat-v">{apps.length}</span>
+              <span className="pstat-v">{appCount}</span>
             </div>
             <div className="pstat-item">
               <span className="pstat-k">{t("CPU usage")}</span>

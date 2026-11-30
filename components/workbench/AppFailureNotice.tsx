@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ConsoleAppDetail } from "@/lib/fugue/console";
-import { observedFailureNotice } from "@/lib/fugue/observed-status";
+import type { ObservedFailureNotice } from "@/lib/fugue/observed-status";
 import { fmtDate } from "@/lib/format";
 import { useT } from "@/lib/i18n/client";
 
@@ -16,26 +15,25 @@ import { useT } from "@/lib/i18n/client";
  * single truncated row, the full text lives behind a toggle, and a superseded
  * failure is styled as context instead of an alarm.
  */
-export default function AppFailureNotice({ app }: { app: ConsoleAppDetail }) {
+export default function AppFailureNotice({ appName, notice }: { appName: string; notice: ObservedFailureNotice }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const notice = observedFailureNotice(app);
-
-  if (!notice) return null;
 
   const meta = [notice.type, notice.occurredAt ? fmtDate(notice.occurredAt) : null]
     .filter(Boolean)
     .join(" · ");
 
   return (
-    <div className={`wb-failure ${notice.superseded ? "past" : "live"}`} role={notice.superseded ? undefined : "status"}>
+    <div className={`wb-failure ${notice.supersededBy ? "past" : "live"}`} role={notice.supersededBy ? undefined : "status"}>
       <div className="wb-failure-row">
         <span className="wb-failure-dot" aria-hidden="true" />
         <span className="wb-failure-lead">
-          <strong>{app.name} · </strong>
-          {notice.superseded
-            ? t("An earlier operation failed. A later release has since deployed successfully.")
-            : t("The last operation failed.")}
+          <strong>{appName} · </strong>
+          {notice.supersededBy === "database-resize"
+            ? t("A later database resize completed successfully.")
+            : notice.supersededBy === "release"
+              ? t("An earlier operation failed. A later release has since deployed successfully.")
+              : t("Last failure")}
         </span>
         {meta && <span className="wb-failure-meta mono">{meta}</span>}
         <button

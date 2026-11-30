@@ -16,6 +16,14 @@ const app = { id: "fixture-app", project_id: project.id, tenant_id: "fixture-ten
   spec: { replicas: 1 }, build_source: { repo_url: "https://example.invalid/a-long-owner/a-long-service", type: "git" }, tech_stack: [{ name: "Next.js" }],
   current_resource_usage: { cpu_millicores: 100, memory_bytes: 129000000, persistent_storage_used_bytes: 11600000000, persistent_storage_capacity_bytes: 20000000000 },
 };
+const recoveredApp = { ...app, id: "fixture-recovered-app", name: "Recovered resize service" };
+const failedResize = {
+  id: "fixture-recovered-failure", app_id: recoveredApp.id, service_id: "fixture-recovered-db",
+  type: "database-resize", status: "failed", requested_by_type: "system",
+  requested_by_id: "fugue-controller/postgres-memory-request/old-pod/512",
+  created_at: "2026-11-25T22:59:00Z", completed_at: "2026-11-25T23:00:00Z",
+  error_message: "Database resize could not lower the effective memory request.",
+};
 const node = { name: "node-abcdefghij-0123456789-production-ipv6", region: "Asia Pacific", roles: ["control-plane", "app-runtime"], status: "Ready", cpu: { usage_percent: 72, request_percent: 80, capacity_millicores: 4000, used_millicores: 2880 }, memory: { usage_percent: 90, request_percent: 92, capacity_bytes: 17000000000, used_bytes: 15300000000 } };
 const store = { id: "fixture-storage", project_id: project.id, name: "release-artifacts-and-object-storage", bucket: "fixture-bucket", endpoint: "https://objects.example.invalid", status: "active" };
 const mutableBilling = process.env.FUGUE_TEST_BILLING_WRITE === "1";
@@ -54,7 +62,7 @@ for (let i = 0; i < 2; i++) {
 }
 
 createServer(async (req, res) => {
-  const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+  const { pathname: path, searchParams } = new URL(req.url ?? "/", "http://127.0.0.1");
   const tenant = req.headers.authorization?.endsWith("-1") ? 1 : 0;
   let body: unknown;
   res.setHeader("content-type","application/json");
@@ -87,7 +95,7 @@ createServer(async (req, res) => {
     case "/v1/auth/context": body = { principal: { scopes, tenant_id: `fixture-tenant-${tenant}`, actor_type: "api_key", actor_id: `fixture-key-${tenant}` } }; break;
     case "/v1/console/gallery": body = { projects: [{ ...project, app_count: 1, service_count: 0, service_badges: [] }] }; break;
     case "/v1/console/projects/snapshot": body = { projects: [snapshot], image_usage: imageUsage }; break;
-    case "/v1/console/projects/fixture-project": body = { project, project_id: project.id, project_name: project.name, apps: [app] }; break;
+    case "/v1/console/projects/fixture-project": body = { project, project_id: project.id, project_name: project.name, apps: [app, recoveredApp] }; break;
     case "/v1/apps": body = { apps: [app] }; break;
     case "/v1/apps/fixture-app": body = { app: {
       ...app,
@@ -102,6 +110,17 @@ createServer(async (req, res) => {
       },
       backing_services: [{ id: "fixture-db", name: "Fixture database", type: "postgres", status: "active" }],
     } }; break;
+    case "/v1/apps/fixture-recovered-app": body = { app: {
+      ...recoveredApp,
+      status: { phase: "deployed", last_failed_operation: failedResize },
+      backing_services: [{ id: failedResize.service_id, name: "Recovered resize database", type: "postgres", status: "active" }],
+    } }; break;
+    case "/v1/operations": body = { operations: searchParams.get("app_id") === recoveredApp.id && searchParams.get("type") === failedResize.type
+      ? [failedResize, {
+        ...failedResize, id: "fixture-successful-retry", status: "completed",
+        requested_by_id: "fugue-controller/postgres-memory-request/new-pod/512",
+        created_at: "2026-11-26T00:00:00Z", completed_at: "2026-11-26T00:01:00Z",
+      }] : [] }; break;
     case "/v1/apps/fixture-app/domains": body = { domains: [{ hostname: "verify-this-long-domain-for-visual-regression.example.invalid", tls_status: "pending", verification_txt_name: "_fugue.example.invalid", verification_txt_value: "synthetic-txt-value" }] }; break;
     case "/v1/apps/fixture-app/env": body = { env: { DEMO_CREDENTIAL: "fake-example", LONG_CONFIGURATION_NAME: "long-example" } }; break;
     case "/v1/apps/fixture-app/runtime-logs": body = { logs: "Synthetic runtime log: " + "line-without-breaks-".repeat(16), pods: [worktree.pod] }; break;

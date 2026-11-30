@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BackingService, ConsoleAppDetail } from "@/lib/fugue/console";
 import {
-  observedFailureNotice,
+  type ObservedFailureNotice,
   observedStatusLabel,
   observedStatusTone,
 } from "@/lib/fugue/observed-status";
@@ -29,7 +29,7 @@ import { DbFailoverTab, DbOverviewTab, SettingsTab } from "./settings-tabs";
 
 /** A workbench entry: either a deployed app or a backing (database) service. */
 export type WorkbenchService =
-  | { kind: "app"; id: string; name: string; app: ConsoleAppDetail; phase?: string }
+  | { kind: "app"; id: string; name: string; app: ConsoleAppDetail; phase?: string; failureNotice: ObservedFailureNotice | null }
   | { kind: "db"; id: string; name: string; svc: BackingService; phase?: string };
 
 const APP_TABS = ["Route", "Environment variables", "Logs", "Files", "Images", "Observability", "Settings"] as const;
@@ -208,7 +208,9 @@ export default function ProjectWorkbench({
 
         {/* App-level, so it sits once below the tabs rather than in the title row
             or inside a single tab. */}
-        {selected.kind === "app" && <AppFailureNotice app={selected.app} />}
+        {selected.kind === "app" && selected.failureNotice && (
+          <AppFailureNotice appName={selected.name} notice={selected.failureNotice} />
+        )}
 
         <div id={`${tabListId}-panel`} role="tabpanel" tabIndex={0} aria-labelledby={`${tabListId}-${tabs.findIndex((name) => name === tab)}`}>
           {selected.kind === "app" && renderAppTab(tab, selected.app, () => router.push("/projects"), observedNow)}
@@ -280,7 +282,9 @@ function ServiceCard({
           usage.persistent_storage_capacity_bytes,
         )
       : fmtBytes(usage.ephemeral_storage_bytes ?? 0);
-  const cardFailure = svc.kind === "app" ? observedFailureNotice(svc.app) : null;
+  const cardFailure = svc.kind === "app" && svc.failureNotice?.supersededBy !== "database-resize"
+    ? svc.failureNotice
+    : null;
   const failureLabel = t("Last failure");
 
   return (
@@ -330,7 +334,7 @@ function ServiceCard({
         {cardFailure && (
           <button
             type="button"
-            className={cardFailure.superseded ? "btn" : "btn svc-card-failure-button"}
+            className={cardFailure.supersededBy ? "btn" : "btn svc-card-failure-button"}
             aria-haspopup="dialog"
             onClick={() => setFailureOpen(true)}
           >
@@ -349,7 +353,7 @@ function ServiceCard({
               {cardFailure.type && ` · ${cardFailure.type}`}
               {cardFailure.occurredAt && ` · ${fmtDate(cardFailure.occurredAt)}`}
             </p>
-            {cardFailure.superseded && <p>{t("An earlier operation failed. A later release has since deployed successfully.")}</p>}
+            {cardFailure.supersededBy === "release" && <p>{t("An earlier operation failed. A later release has since deployed successfully.")}</p>}
             <p className="mono svc-card-failure-message">{cardFailure.summary}</p>
             {cardFailure.id && <p className="wb-failure-id mono">{cardFailure.id}</p>}
           </div>

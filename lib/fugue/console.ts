@@ -2,6 +2,7 @@ import "server-only";
 
 import type { ImageMeasurementStatus } from "@/lib/format";
 import type { components as FugueAPIComponents } from "@/lib/fugue/openapi.generated";
+import { DATABASE_RESIZE_OPERATION, hasSuccessfulDatabaseResize } from "@/lib/fugue/observed-status";
 import { apiTimingName, measurePageDependency, recordPageBackendTiming } from "@/lib/server/page-timing";
 
 export type { ImageMeasurementStatus } from "@/lib/format";
@@ -1117,6 +1118,31 @@ export async function getConsoleApp(
     appPath(appId),
   );
   return data.app;
+}
+
+/** Verify recovery with the workspace key. Return only the verdict to the workbench. */
+export async function getDatabaseResizeRecovery(
+  adminKey: string,
+  appId: string,
+  failedOperationId: string,
+): Promise<boolean> {
+  const options = { signal: AbortSignal.timeout(3000) };
+  const params = new URLSearchParams({ app_id: appId, type: DATABASE_RESIZE_OPERATION, limit: "25" });
+  params.append("status", "completed");
+  params.append("status", "failed");
+
+  const { operations } = await fugueGet<FugueAPIComponents["schemas"]["OperationListResponse"]>(
+    adminKey, `/v1/operations?${params}`, options,
+  );
+  if (!operations.some((operation) => operation.status === "completed")) return false;
+
+  // An older failure can fall outside the bounded list while the app still retains it.
+  const failure = operations.find((operation) => operation.id === failedOperationId) ?? (
+    await fugueGet<FugueAPIComponents["schemas"]["OperationResponse"]>(
+      adminKey, `/v1/operations/${encodeURIComponent(failedOperationId)}`, options,
+    )
+  ).operation;
+  return hasSuccessfulDatabaseResize(appId, failure, operations);
 }
 
 export async function getAppEnv(

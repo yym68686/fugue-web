@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  hasSuccessfulDatabaseResize,
   isObservedReady,
   type ObservedAppShape,
   observedFailureNotice,
@@ -220,7 +221,7 @@ test("every reason and notice string is translated for zh-CN", () => {
   }
   for (const key of [
     "An earlier operation failed. A later release has since deployed successfully.",
-    "The last operation failed.",
+    "A later database resize completed successfully.",
     "Show details",
     "Hide details",
   ]) {
@@ -244,7 +245,7 @@ test("a failure older than the current ready release is marked superseded", () =
       },
     },
   });
-  assert.equal(notice?.superseded, true);
+  assert.equal(notice?.supersededBy, "release");
   assert.equal(notice?.type, "import");
   assert.equal(notice?.id, "op_old");
   assert.equal(notice?.occurredAt, "2026-07-23T10:53:33Z");
@@ -263,16 +264,56 @@ test("a failure newer than the current release is not superseded", () => {
       completed_at: "2026-08-03T05:00:30Z",
     },
   };
-  assert.equal(observedFailureNotice({ ...healthy(), status: base })?.superseded, false);
+  assert.equal(observedFailureNotice({ ...healthy(), status: base })?.supersededBy, null);
   // A release that started but never became ready cannot supersede anything.
   assert.equal(
     observedFailureNotice({
       ...healthy(),
       status: { ...base, current_release_ready_at: undefined },
-    })?.superseded,
-    false,
+    })?.supersededBy,
+    null,
   );
   assert.equal(observedFailureNotice(healthy()), null);
+});
+
+test("a successful retry resolves only the same database resize policy and target", () => {
+  const failed = {
+    app_id: "app-a",
+    service_id: "postgres-a",
+    type: "database-resize",
+    status: "failed",
+    requested_by_type: "system",
+    requested_by_id: "fugue-controller/postgres-memory-request/old-pod/512",
+    created_at: "2026-07-24T00:00:00Z",
+    completed_at: "2026-07-24T00:00:01Z",
+  };
+  const retry = {
+    ...failed,
+    status: "completed",
+    requested_by_id: "fugue-controller/postgres-memory-request/new-pod/512",
+    created_at: "2026-07-25T00:00:00Z",
+    completed_at: "2026-07-25T00:00:01Z",
+  };
+  const recovered = (operations: (typeof retry)[]) => hasSuccessfulDatabaseResize("app-a", failed, operations);
+  assert.equal(recovered([retry]), true);
+  assert.equal(recovered([{ ...retry, service_id: "postgres-b" }]), false);
+  assert.equal(recovered([{ ...retry, app_id: "app-b" }]), false);
+  assert.equal(recovered([{ ...retry, requested_by_id: "fugue-controller/postgres-cpu-limit-upscale/new-pod/100" }]), false);
+  assert.equal(recovered([{ ...retry, type: "deploy" }]), false);
+  assert.equal(recovered([{ ...retry, created_at: failed.created_at }]), false);
+  assert.equal(recovered([{ ...retry, status: "running" }]), false);
+  assert.equal(recovered([retry, { ...failed, completed_at: "2026-07-26T00:00:01Z" }]), false);
+
+  const app = healthy();
+  app.status = {
+    phase: "deployed",
+    current_release_started_at: "2026-07-26T00:00:00Z",
+    current_release_ready_at: "2026-07-26T00:00:02Z",
+    last_failed_operation: { ...failed, id: "op_failed", error_message: "resize blocked" },
+  };
+  assert.equal(observedFailureNotice(app)?.supersededBy, null);
+  assert.equal(observedFailureNotice(app, recovered([retry]))?.supersededBy, "database-resize");
+  assert.equal(observedFailureSummary(app), "resize blocked");
 });
 
 test("desired replicas must agree with the durable spec", () => {
