@@ -20,6 +20,27 @@ const recoveredProject = { ...project, id: "fixture-recovered-project" };
 const recoveredApp = {
   ...app, project_id: recoveredProject.id, id: "fixture-recovered-app", name: "Recovered resize service",
 };
+const diskProject = { ...project, id: "fixture-disk-project", name: "Disk usage fixture" };
+const diskApp = {
+  ...app, project_id: diskProject.id, id: "fixture-disk-app", name: "Disk workload",
+  current_resource_usage: { cpu_millicores: 2, memory_bytes: 8388608, ephemeral_storage_bytes: 524288 },
+  backing_services: [{
+    id: "fixture-disk-db", name: "Disk database", type: "postgres", status: "active",
+    current_resource_usage: {
+      cpu_millicores: 3, memory_bytes: 8388608, persistent_storage_used_bytes: 4194304,
+      persistent_storage_capacity_bytes: 1073741824, ephemeral_storage_bytes: 262144,
+    },
+  }],
+};
+const diskWorker = {
+  ...app, project_id: diskProject.id, id: "fixture-disk-worker", name: "Disk worker",
+  current_resource_usage: { cpu_millicores: 1, memory_bytes: 8388608, ephemeral_storage_bytes: 262144 },
+};
+const partialDiskProject = { ...project, id: "fixture-partial-disk-project", name: "Partial disk fixture" };
+const partialDiskApp = {
+  ...diskApp, project_id: partialDiskProject.id, id: "fixture-partial-disk-app", name: "Partial disk workload",
+  current_resource_usage: { cpu_millicores: 2, memory_bytes: 8388608 },
+};
 const failedResize = {
   id: "fixture-recovered-failure", app_id: recoveredApp.id, service_id: "fixture-recovered-db",
   type: "database-resize", status: "failed", requested_by_type: "system",
@@ -50,6 +71,11 @@ function billing(tenant: number) {
   };
 }
 const snapshot = { ...project, app_count: 1, service_count: 0, service_badges: [], resource_usage_snapshot: app.current_resource_usage };
+const diskSnapshot = {
+  ...diskProject, app_count: 2, service_count: 3, service_badges: [],
+  resource_usage_snapshot: { cpu_millicores: 6, memory_bytes: 25165824, ephemeral_storage_bytes: 1048576,
+    persistent_storage_used_bytes: 4194304, persistent_storage_capacity_bytes: 1073741824 },
+};
 const imageUsage = { projects: [{ project_id: project.id, measurement_status: "unavailable", measurement_reasons: ["no_storage_evidence"], total_size_bytes: 0 }], measurement_status: "unavailable" };
 const worktree = { pod: "fixture-app-0123456789-abcde", workspace_root: "/workspace/long-directory-name/fixture-service" };
 
@@ -97,11 +123,21 @@ createServer(async (req, res) => {
   switch (path) {
     case "/v1/auth/context": body = { principal: { scopes, tenant_id: `fixture-tenant-${tenant}`, actor_type: "api_key", actor_id: `fixture-key-${tenant}` } }; break;
     case "/v1/console/gallery": body = { projects: [{ ...project, app_count: 1, service_count: 0, service_badges: [] }] }; break;
-    case "/v1/console/projects/snapshot": body = { projects: [snapshot], image_usage: imageUsage }; break;
+    case "/v1/console/projects/snapshot": body = { projects: [snapshot, diskSnapshot], image_usage: imageUsage }; break;
     case "/v1/console/projects/fixture-project": body = { project, project_id: project.id, project_name: project.name, apps: [app] }; break;
     case "/v1/console/projects/fixture-recovered-project": body = {
       project: recoveredProject, project_id: recoveredProject.id, project_name: recoveredProject.name, apps: [recoveredApp],
     }; break;
+    case "/v1/console/projects/fixture-disk-project": body = {
+      project: diskProject, project_id: diskProject.id, project_name: diskProject.name, apps: [diskApp, diskWorker],
+    }; break;
+    case "/v1/console/projects/fixture-partial-disk-project": body = {
+      project: partialDiskProject, project_id: partialDiskProject.id,
+      project_name: partialDiskProject.name, apps: [partialDiskApp],
+    }; break;
+    case "/v1/apps/fixture-disk-app": body = { app: diskApp }; break;
+    case "/v1/apps/fixture-disk-worker": body = { app: diskWorker }; break;
+    case "/v1/apps/fixture-partial-disk-app": body = { app: partialDiskApp }; break;
     case "/v1/apps": body = { apps: [app] }; break;
     case "/v1/apps/fixture-app": body = { app: {
       ...app,

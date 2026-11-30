@@ -2135,6 +2135,73 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.disk-usage-trigger {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: inherit;
+  gap: inherit;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.disk-usage-trigger > :is(.pstat-v, .stat-v, .v) {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.25em;
+}
+
+.disk-usage-popover {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: min(13rem, calc(100vw - 16px));
+  max-width: min(19rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 12px;
+  text-align: start;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 20%);
+}
+
+.disk-usage-popover dl,
+.disk-usage-popover dd {
+  margin: 0;
+}
+
+.disk-usage-popover dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 12px;
+}
+
+.disk-usage-popover dl > div + div,
+.disk-usage-popover p {
+  margin: 6px 0 0;
+}
+
+.disk-usage-popover dt,
+.disk-usage-popover p {
+  color: var(--muted);
+}
+
+.disk-usage-popover dd {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 @media (max-width: 720px) {
   .pstat-item {
     flex-basis: 33%;
@@ -2204,6 +2271,7 @@ button {
 }
 
 .proj-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -2214,6 +2282,22 @@ button {
   color: inherit;
   text-decoration: none;
   transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.proj-card-link {
+  text-decoration: none;
+}
+
+.proj-card-link::after,
+.svc-card-open::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.proj-card-stats .disk-usage-trigger {
+  align-items: center;
+  align-self: center;
 }
 
 .proj-card:hover {
@@ -2250,7 +2334,7 @@ button {
 
 .proj-card-stats {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
   background: var(--line);
   border: 1px solid var(--line);
@@ -2619,11 +2703,17 @@ button {
 }
 
 .svc-card-body {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 14px 15px;
   cursor: pointer;
+  text-align: left;
+}
+
+.svc-card-open {
+  align-self: stretch;
   text-align: left;
 }
 
@@ -2683,6 +2773,7 @@ button {
 
 .svc-card-metrics {
   display: flex;
+  flex-wrap: wrap;
   gap: 18px;
 }
 

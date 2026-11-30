@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { withPageTiming } from '@/lib/server/with-page-timing';
 import AppLayout from '@/components/AppLayout';
 import TechLogo from '@/components/TechLogo';
+import DiskUsageMetric from '@/components/ui/DiskUsageMetric';
 import { requireActivePageSession } from '@/lib/auth/page-access';
 import { getCachedWorkspaceAccessByEmail } from '@/lib/server/session-state-cache';
 import {
@@ -9,12 +10,12 @@ import {
   type ConsoleProjectSummary,
   type ProjectResourceRollup,
 } from '@/lib/fugue/console';
+import { readDiskUsage } from '@/lib/fugue/disk-usage';
 import {
   fmtBytes,
   fmtImageMeasurementTitle,
   fmtImageUsage,
   fmtMillicores,
-  fmtStorageUsage,
 } from '@/lib/format';
 import { getRequestI18n } from '@/lib/i18n/server';
 
@@ -113,15 +114,11 @@ export default withPageTiming('/projects', async function ProjectsPage() {
               const tone = toneClass(p.lifecycle?.tone, p.lifecycle?.live);
               const imageMeasurementStatus = res?.image_measurement_status;
               return (
-                <Link
-                  key={p.id}
-                  href={`/projects/${encodeURIComponent(p.id)}`}
-                  className="proj-card"
-                >
+                <div key={p.id} className="proj-card">
                   <div className="proj-card-h">
                     <span className={`dot ${tone}`}></span>
                     <div className="proj-card-title">
-                      <div className="nm">{p.name}</div>
+                      <Link href={`/projects/${encodeURIComponent(p.id)}`} className="nm proj-card-link">{p.name}</Link>
                       <div className="id">{p.id}</div>
                     </div>
                     {p.lifecycle?.label && (
@@ -138,24 +135,12 @@ export default withPageTiming('/projects', async function ProjectsPage() {
                       <div className="stat-k">{t("Memory")}</div>
                     </div>
                     <div className="stat">
-                      <div className="stat-v">
-                        {fmtBytes(res?.ephemeral_storage_bytes)}
-                      </div>
-                      <div className="stat-k">{t("Ephemeral disk")}</div>
-                    </div>
-                    <div className="stat">
-                      <div
-                        className="stat-v"
-                        title={fmtStorageUsage(
-                          res?.persistent_storage_used_bytes,
-                          res?.persistent_storage_capacity_bytes,
-                        )}
-                      >
-                        {res?.persistent_storage_used_bytes == null
-                          ? '—'
-                          : fmtBytes(res.persistent_storage_used_bytes)}
-                      </div>
-                      <div className="stat-k">{t("Persistent disk")}</div>
+                      <DiskUsageMetric
+                        usage={readDiskUsage(p.resource_usage_snapshot)}
+                        labelClassName="stat-k"
+                        valueClassName="stat-v"
+                        valueFirst
+                      />
                     </div>
                     <div className="stat">
                       <div
@@ -186,7 +171,7 @@ export default withPageTiming('/projects', async function ProjectsPage() {
                       </div>
                     )}
                   </div>
-                </Link>
+                </div>
               );
             })}
           </div>

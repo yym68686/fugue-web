@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import AppLayout from '@/components/AppLayout';
 import CopyValue from '@/components/ui/CopyValue';
+import DiskUsageMetric from '@/components/ui/DiskUsageMetric';
 import ProjectWorkbench, {
   type WorkbenchService,
 } from '@/components/workbench/ProjectWorkbench';
@@ -20,13 +21,13 @@ import {
   type ProjectImageMeasurement,
 } from '@/lib/fugue/console';
 import { DATABASE_RESIZE_OPERATION, lastFailedOperation, observedFailureNotice } from '@/lib/fugue/observed-status';
+import { readAppDiskUsage, readDiskUsage, sumDiskUsage } from '@/lib/fugue/disk-usage';
 import {
   fmtBytes,
   fmtDate,
   fmtImageMeasurementTitle,
   fmtImageUsage,
   fmtMillicores,
-  fmtStorageUsage,
 } from '@/lib/format';
 import { getRequestI18n } from '@/lib/i18n/server';
 
@@ -131,24 +132,13 @@ export default async function ProjectDetailPage({
   );
   const totalCpu = usages.reduce((sum, u) => sum + (u?.cpu_millicores ?? 0), 0);
   const totalMem = usages.reduce((sum, u) => sum + (u?.memory_bytes ?? 0), 0);
-  const totalEphemeralStorage = usages.reduce(
-    (sum, u) => sum + (u?.ephemeral_storage_bytes ?? 0),
-    0,
-  );
-  const hasPersistentStorageUsed = usages.some(
-    (u) => u?.persistent_storage_used_bytes != null,
-  );
-  const hasPersistentStorageCapacity = usages.some(
-    (u) => u?.persistent_storage_capacity_bytes != null,
-  );
-  const totalPersistentStorageUsed = usages.reduce(
-    (sum, u) => sum + (u?.persistent_storage_used_bytes ?? 0),
-    0,
-  );
-  const totalPersistentStorageCapacity = usages.reduce(
-    (sum, u) => sum + (u?.persistent_storage_capacity_bytes ?? 0),
-    0,
-  );
+  const disks = services.map((service) => (
+    service.kind === 'app'
+      ? readAppDiskUsage(service.app)
+      : readDiskUsage(service.svc.current_resource_usage)
+  ));
+  if (appCount < detail.apps.length) disks.push(readDiskUsage(undefined));
+  const diskUsage = sumDiskUsage(disks);
 
   return (
     <AppLayout>
@@ -194,19 +184,7 @@ export default async function ProjectDetailPage({
               <span className="pstat-v">{fmtBytes(totalMem)}</span>
             </div>
             <div className="pstat-item">
-              <span className="pstat-k">{t("Persistent disk usage")}</span>
-              <span className="pstat-v">
-                {fmtStorageUsage(
-                  hasPersistentStorageUsed ? totalPersistentStorageUsed : undefined,
-                  hasPersistentStorageCapacity
-                    ? totalPersistentStorageCapacity
-                    : undefined,
-                )}
-              </span>
-            </div>
-            <div className="pstat-item">
-              <span className="pstat-k">{t("Ephemeral disk usage")}</span>
-              <span className="pstat-v">{fmtBytes(totalEphemeralStorage)}</span>
+              <DiskUsageMetric usage={diskUsage} labelClassName="pstat-k" valueClassName="pstat-v" />
             </div>
             <div className="pstat-item">
               <span className="pstat-k">{t("Image size")}</span>

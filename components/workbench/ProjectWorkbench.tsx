@@ -10,9 +10,11 @@ import {
 } from "@/lib/fugue/observed-status";
 import AppFailureNotice from "./AppFailureNotice";
 import { useObservedStatusNow } from "@/lib/fugue/use-observed-status-now";
-import { fmtBytes, fmtDate, fmtMillicores, fmtStorageUsage } from "@/lib/format";
+import { fmtBytes, fmtDate, fmtMillicores } from "@/lib/format";
+import { readAppDiskUsage, readDiskUsage } from "@/lib/fugue/disk-usage";
 import { readRuntimeCountryCode } from "@/lib/geo/country";
 import CountryLabel from "@/components/geo/CountryLabel";
+import DiskUsageMetric from "@/components/ui/DiskUsageMetric";
 import { useT } from "@/lib/i18n/client";
 import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
@@ -270,18 +272,7 @@ function ServiceCard({
       : readRuntimeCountryCode(svc.svc.database_runtime_id, svc.svc.location_label);
   const usage =
     svc.kind === "app" ? svc.app.current_resource_usage : svc.svc.current_resource_usage;
-  const hasPersistentStorage =
-    usage?.persistent_storage_used_bytes != null ||
-    usage?.persistent_storage_capacity_bytes != null;
-  const storageLabel = hasPersistentStorage ? t("Persistent disk") : t("Ephemeral disk");
-  const storageValue = !usage
-    ? "—"
-    : hasPersistentStorage
-      ? fmtStorageUsage(
-          usage.persistent_storage_used_bytes,
-          usage.persistent_storage_capacity_bytes,
-        )
-      : fmtBytes(usage.ephemeral_storage_bytes ?? 0);
+  const diskUsage = svc.kind === "app" ? readAppDiskUsage(svc.app) : readDiskUsage(usage);
   const cardFailure = svc.kind === "app" && svc.failureNotice?.supersededBy !== "database-resize"
     ? svc.failureNotice
     : null;
@@ -289,13 +280,13 @@ function ServiceCard({
 
   return (
     <div className="svc-card intent-row">
-      <button type="button" className="svc-card-body" onClick={() => onOpen(svc.id)}>
-        <div className="svc-card-top">
+      <div className="svc-card-body">
+        <button type="button" className="svc-card-top svc-card-open" onClick={() => onOpen(svc.id)}>
           {isDb ? <DbIcon /> : <AppIcon />}
           <span className="svc-card-nm" title={svc.name}>
             {svc.name}
           </span>
-        </div>
+        </button>
         <div className="svc-card-phase">
           <span className={`dot ${serviceTone(svc, observedNow)}`} />
           {isDb ? t("Database") : t("App")}
@@ -317,11 +308,10 @@ function ServiceCard({
             <span className="v">{usage ? fmtBytes(usage.memory_bytes ?? 0) : "—"}</span>
           </div>
           <div className="svc-card-metric">
-            <span className="k">{storageLabel}</span>
-            <span className="v">{storageValue}</span>
+            <DiskUsageMetric usage={diskUsage} labelClassName="k" valueClassName="v" />
           </div>
         </div>
-      </button>
+      </div>
       <div className="svc-card-foot">
         <button type="button" className="btn primary" onClick={() => onOpen(svc.id)}>
           {t("Manage")}

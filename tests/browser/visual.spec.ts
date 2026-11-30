@@ -184,6 +184,70 @@ test("a recovered database resize appears only as history in the app details", a
   await expect(history).toContainText("fixture-recovered-failure");
 });
 
+test("disk usage is consistent across the project gallery, overview and service cards", async ({ page, browser }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, false, "en", "light");
+  await page.goto("/projects");
+  const project = page.locator(".proj-card").filter({ hasText: "Disk usage fixture" });
+  const galleryMetric = project.getByRole("button", { name: /Disk usage/ });
+  await expect(galleryMetric).toContainText("5.0 MiB");
+  await galleryMetric.hover();
+  const galleryPanel = project.locator(".disk-usage-popover");
+  await expect(galleryPanel).toBeVisible();
+  await expect(galleryPanel).toContainText("4.0 MiB / 1.0 GiB");
+  await expect(galleryPanel).toContainText("1.0 MiB");
+  await page.keyboard.press("Escape");
+  await expect(galleryPanel).toBeHidden();
+  await project.getByRole("link", { name: "Disk usage fixture" }).click();
+
+  const overviewMetric = page.locator(".pstat").getByRole("button", { name: /Disk usage/ });
+  await expect(overviewMetric).toContainText("5.0 MiB");
+  await expect(page.locator(".pstat-k").filter({ hasText: /Persistent disk|Ephemeral disk/ })).toHaveCount(0);
+  const db = page.locator(".svc-card").filter({ hasText: "Disk database" });
+  const metric = db.getByRole("button", { name: /Disk usage/ });
+  await expect(metric).toContainText("4.3 MiB");
+  await expect(page.locator(".svc-card").filter({ hasText: "Disk workload" }).getByRole("button", { name: /Disk usage/ })).toContainText("512 KiB");
+  await expect(page.locator(".svc-card").filter({ hasText: "Disk worker" }).getByRole("button", { name: /Disk usage/ })).toContainText("256 KiB");
+  await metric.focus();
+  await metric.press("Enter");
+  const dbPanel = db.locator(".disk-usage-popover");
+  await expect(dbPanel).toBeVisible();
+  await expect(dbPanel).toContainText("4.0 MiB / 1.0 GiB");
+  await expect(dbPanel).toContainText("256 KiB");
+  await expect(dbPanel).not.toContainText("Some disk usage measurements are unavailable.");
+  await expect(page.locator(".svc-card")).toHaveCount(3);
+  await metric.press("Escape");
+  await expect(dbPanel).toBeHidden();
+  await expect(metric).toBeFocused();
+  await db.getByRole("button", { name: "Manage", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Overview", exact: true })).toBeVisible();
+
+  const touch = await browser.newPage({ baseURL: url, viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true });
+  try {
+    await signIn(touch, false, "zh-CN", "dark");
+    await touch.goto("/projects/fixture-partial-disk-project");
+    const total = touch.locator(".pstat").getByRole("button", { name: /磁盘用量/ });
+    await expect(total).toContainText("≥ 4.2 MiB");
+    const appCard = touch.locator(".svc-card").filter({ hasText: "Partial disk workload" });
+    await expect(appCard.getByRole("button", { name: /磁盘用量/ })).toContainText("—");
+    await total.tap();
+    const popover = touch.locator(".pstat .disk-usage-popover");
+    await expect(popover).toBeVisible();
+    await expect(popover).toContainText("持久盘");
+    await expect(popover).toContainText("临时盘");
+    await expect(popover).toContainText("部分磁盘用量未采集到。");
+    const box = (await popover.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    await noPageOverflow(touch);
+    await total.tap();
+    await expect(popover).toBeHidden();
+  } finally {
+    await touch.close();
+  }
+});
+
 test("the console footer reaches the viewport bottom and follows overflowing content", async ({ page }) => {
   test.skip(!hasFixture, "Requires the local visual fixture");
   await page.setViewportSize({ width: 1440, height: 1000 });
