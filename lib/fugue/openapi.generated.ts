@@ -7773,6 +7773,12 @@ export interface components {
       ssh?: components["schemas"]["AppSSHSpec"];
       network_mode?: components["schemas"]["AppNetworkMode"];
       network_policy?: components["schemas"]["AppNetworkPolicySpec"];
+      /** @description Optional TCP endpoints that must accept a connection from a new Pod before the app starts. Uses the Pod's existing network policy and does not send application traffic or continuously monitor dependencies. */
+      startup_tcp_dependencies?: {
+          /** @description DNS hostname or IP address of the dependency as seen by the Pod. */
+          host: string;
+          port: number;
+        }[];
       workload_class?: components["schemas"]["WorkloadClass"];
       ports?: number[];
       /** Format: int32 */
@@ -23978,6 +23984,7 @@ export interface operations {
         until?: components["parameters"]["UntilQueryParam"];
         limit?: components["parameters"]["LimitQueryParam"];
         trace_id?: components["parameters"]["TraceIdQueryParam"];
+        /** @description Case-sensitive literal substring. Matches plain log lines and text inside JSON-encoded log messages. */
         grep?: string;
         level?: string;
       };
