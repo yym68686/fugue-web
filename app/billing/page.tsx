@@ -137,7 +137,12 @@ export default withPageTiming('/billing', async function BillingPage() {
       <div className="page">
         <div className="phead">
           <div>
+            <div className="eyebrow">Billing</div>
             <h1>{t('Billing & credits')}</h1>
+            <div className="meta">
+              <span>{billing ? t('{count} balance changes', { count: events.length }) : t('{count} top-up records', { count: topups.length })}</span>
+              <span>provider · creem</span>
+            </div>
           </div>
           <div className="actions">
             <Suspense fallback={
@@ -151,7 +156,7 @@ export default withPageTiming('/billing', async function BillingPage() {
           </div>
         </div>
 
-        <div className="kpi-row">
+        <div className="kpi-row kpi-row-four">
           <div className="kpi">
             <div className="k">{billing ? t('Credit balance') : t('Total purchased')}</div>
             <div className="v">

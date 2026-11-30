@@ -75,6 +75,7 @@ export function BillingCapEditor({ initial }: { initial: BillingSummary }) {
     <div className="panel">
       <div className="panel-h">
         <h3>{t("Resource caps")}</h3>
+        <div className="tail eyebrow">{t("Billed hourly")}</div>
       </div>
       <form
         className="form"

@@ -15,7 +15,13 @@ export default async function Docs() {
 
       <main className="lp-main doc-main">
         <section className="doc-hero">
-          <h1>{locale === "zh-CN" ? "文档" : "Documentation"}</h1>
+          <div className="lp-eyebrow">Docs</div>
+          <h1>{t("Deploy from your terminal")}</h1>
+          <p className="lp-lede">
+            {t(
+              "Install the fugue CLI, create your first API key, and ship a service from your terminal in a few minutes.",
+            )}
+          </p>
           <nav className="doc-toc" aria-label={t("On this page")}>
             <a href="#install">{t("Install the CLI")}</a>
             <a href="#key">{t("Get your first API key")}</a>

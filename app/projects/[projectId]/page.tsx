@@ -149,56 +149,77 @@ export default async function ProjectDetailPage({
           <span>{projectName}</span>
         </div>
 
-        <details id={`project-overview-${detail.project_id}`} className="project-overview" open={!initialServiceId}>
-          <summary><h1><span className="project-overview-name">{projectName}</span><span className="project-overview-short">{t("Project overview")}</span></h1></summary>
+        <div className="phead">
+          <div>
+            <div className="eyebrow">Project</div>
+            <h1>{projectName}</h1>
+            <div className="meta project-heading-id">
+              <CopyValue value={detail.project_id} label={t("Project ID")} />
+              {detail.project?.slug && <span>· {detail.project.slug}</span>}
+            </div>
+          </div>
+          <div className="actions">
+            <Link href="/projects" className="btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+              {t("Back to projects")}
+            </Link>
+          </div>
+        </div>
+
+        <details id={`project-overview-${detail.project_id}`} className="project-overview" open>
+          <summary>{t("Project overview")}</summary>
           <div className="pstat">
-          <div className="pstat-item">
-            <span className="pstat-k">{t("Apps")}</span>
-            <span className="pstat-v">{apps.length}</span>
+            <div className="pstat-item">
+              <span className="pstat-k">{t("Apps")}</span>
+              <span className="pstat-v">{apps.length}</span>
+            </div>
+            <div className="pstat-item">
+              <span className="pstat-k">{t("CPU usage")}</span>
+              <span className="pstat-v">{fmtMillicores(totalCpu)}</span>
+            </div>
+            <div className="pstat-item">
+              <span className="pstat-k">{t("Memory usage")}</span>
+              <span className="pstat-v">{fmtBytes(totalMem)}</span>
+            </div>
+            <div className="pstat-item">
+              <span className="pstat-k">{t("Persistent disk usage")}</span>
+              <span className="pstat-v">
+                {fmtStorageUsage(
+                  hasPersistentStorageUsed ? totalPersistentStorageUsed : undefined,
+                  hasPersistentStorageCapacity
+                    ? totalPersistentStorageCapacity
+                    : undefined,
+                )}
+              </span>
+            </div>
+            <div className="pstat-item">
+              <span className="pstat-k">{t("Ephemeral disk usage")}</span>
+              <span className="pstat-v">{fmtBytes(totalEphemeralStorage)}</span>
+            </div>
+            <div className="pstat-item">
+              <span className="pstat-k">{t("Image size")}</span>
+              <span
+                className="pstat-v"
+                title={fmtImageMeasurementTitle(
+                  imageMeasurement.measurement_status,
+                  imageMeasurement.measurement_reasons,
+                  imageMeasurement.measurement_note,
+                  t,
+                )}
+              >
+                {fmtImageUsage(
+                  imageMeasurement.total_size_bytes,
+                  imageMeasurement.measurement_status,
+                )}
+              </span>
+            </div>
+            <div className="pstat-item">
+              <span className="pstat-k">{t("Updated")}</span>
+              <span className="pstat-v">{fmtDate(detail.project?.updated_at)}</span>
+            </div>
           </div>
-          <div className="pstat-item">
-            <span className="pstat-k">{t("CPU usage")}</span>
-            <span className="pstat-v">{fmtMillicores(totalCpu)}</span>
-          </div>
-          <div className="pstat-item">
-            <span className="pstat-k">{t("Memory usage")}</span>
-            <span className="pstat-v">{fmtBytes(totalMem)}</span>
-          </div>
-          <div className="pstat-item">
-            <span className="pstat-k">{t("Persistent disk usage")}</span>
-            <span className="pstat-v">
-              {fmtStorageUsage(
-                hasPersistentStorageUsed ? totalPersistentStorageUsed : undefined,
-                hasPersistentStorageCapacity
-                  ? totalPersistentStorageCapacity
-                  : undefined,
-              )}
-            </span>
-          </div>
-          <div className="pstat-item">
-            <span className="pstat-k">{t("Ephemeral disk usage")}</span>
-            <span className="pstat-v">{fmtBytes(totalEphemeralStorage)}</span>
-          </div>
-          <div className="pstat-item">
-            <span className="pstat-k">{t("Image size")}</span>
-            <span
-              className="pstat-v"
-              title={fmtImageMeasurementTitle(
-                imageMeasurement.measurement_status,
-                imageMeasurement.measurement_reasons,
-                imageMeasurement.measurement_note,
-                t,
-              )}
-            >
-              {fmtImageUsage(
-                imageMeasurement.total_size_bytes,
-                imageMeasurement.measurement_status,
-              )}
-            </span>
-          </div>
-          </div>
-          <p className="muted">{t("Updated")}: {fmtDate(detail.project?.updated_at)}</p>
-          <details><summary>{t("Project ID")}</summary><CopyValue value={detail.project_id} label={t("Project ID")} /></details>
         </details>
 
         <ProjectWorkbench

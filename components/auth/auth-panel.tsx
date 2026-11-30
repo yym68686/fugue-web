@@ -225,6 +225,11 @@ export function AuthPanel({
     <div className="auth-card">
       <div className="auth-head">
         <h1>{isSignUp ? t("Create account") : t("Sign in to Fugue")}</h1>
+        <p>
+          {isSignUp
+            ? t("Sign up to deploy apps and manage secrets and billing.")
+            : t("Use your account to continue to the console.")}
+        </p>
       </div>
 
       <p className="auth-policy">
@@ -258,6 +263,8 @@ export function AuthPanel({
           {loading === "google" ? t("Redirecting…") : t("Continue with Google")}
         </button>
       </div>
+
+      <div className="auth-sep">{t("Or use email")}</div>
 
       <div className="auth-tabs">
         <button

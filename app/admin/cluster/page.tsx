@@ -53,6 +53,7 @@ export default withPageTiming('/admin/cluster', async function AdminClusterPage(
       <div className="page">
         <div className="phead">
           <div>
+            <div className="eyebrow">Platform · Cluster</div>
             <h1>{t('Cluster')}</h1>
             <div className="meta">
               <span>
@@ -63,7 +64,7 @@ export default withPageTiming('/admin/cluster', async function AdminClusterPage(
           </div>
         </div>
 
-        <div className="kpi-row">
+        <div className="kpi-row kpi-row-four">
           <div className="kpi">
             <div className="k">{t('Nodes')}</div>
             <div className="v">
@@ -89,6 +90,7 @@ export default withPageTiming('/admin/cluster', async function AdminClusterPage(
         <div className="panel">
           <div className="panel-h">
             <h3>{t('Cluster nodes')}</h3>
+            <div className="tail eyebrow">{t('{count} nodes', { count: nodes.length })}</div>
           </div>
           {nodes.length > 0 && <ClusterNodeTable nodes={nodes} />}
           {nodes.length === 0 && !loadError && (

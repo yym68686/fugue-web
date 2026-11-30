@@ -221,7 +221,7 @@ export default function ProjectWorkbench({
   return (
     <div>
       <div className="wb-sec">
-        <h2>{t("Services")}</h2>
+        <h2 className="eyebrow">{t("Services")}</h2>
         <span className="wb-sec-n">{services.length}</span>
         <button
           type="button"
@@ -325,13 +325,16 @@ function ServiceCard({
           </div>
         )}
       </button>
-      {svc.kind === "app" && (
-        <div className="svc-card-foot">
+      <div className="svc-card-foot">
+        <button type="button" className="btn primary" onClick={() => onOpen(svc.id)}>
+          {t("Manage")}
+        </button>
+        {svc.kind === "app" && (
           <button type="button" className="btn" onClick={() => onOpen(svc.id, "Logs")}>
             {t("Logs")}
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

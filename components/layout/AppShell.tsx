@@ -55,8 +55,8 @@ function ShellInner({
   const menuButton = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLElement>(null);
   const labels = locale === "zh-CN"
-    ? { navigation: "主导航", workspace: "工作区" }
-    : { navigation: "Main navigation", workspace: "Workspace" };
+    ? { navigation: "主导航" }
+    : { navigation: "Main navigation" };
 
   useEffect(() => {
     if (!navOpen) return;
@@ -73,10 +73,10 @@ function ShellInner({
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(href + "/");
 
-  function renderGroup(items: NavDef[], label: string) {
+  function renderGroup(items: NavDef[], label: string, role: string) {
     return (
       <div className="rail-group">
-        <div className="rail-label">{label}</div>
+        <div className="eyebrow">{label} <span className="role">{role}</span></div>
         {items.map((item) => (
           <Link
             key={item.href}
@@ -119,6 +119,7 @@ function ShellInner({
           <span className="name">
             <b>fugue</b>
           </span>
+          <span className="badge">CLOUD</span>
         </Link>
         <div className="top-spacer"></div>
         <UserMenu
@@ -142,8 +143,8 @@ function ShellInner({
           }
         }}
       >
-        {renderGroup(consoleNav, labels.workspace)}
-        {user.isAdmin && renderGroup(platformNav, t("Platform"))}
+        {renderGroup(consoleNav, t("Console"), t("Developer"))}
+        {user.isAdmin && renderGroup(platformNav, t("Platform"), t("Platform admin"))}
       </nav>
 
       <main className="main">

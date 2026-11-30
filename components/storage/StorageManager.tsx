@@ -119,9 +119,9 @@ export default function StorageManager() {
       {loading && !data ? <p role="status">{t("Loading…")}</p> : data && (
         visibleStores.length ? <ul className="storage-list">
           {visibleStores.map((s) => <li key={s.id}>
-            <button type="button" onClick={() => { setSelected(s.id); setApp(""); setGrantName(""); setPermission("read-only"); setError(""); }}>
+            <button type="button" className="panel" onClick={() => { setSelected(s.id); setApp(""); setGrantName(""); setPermission("read-only"); setError(""); }}>
               <strong>{s.name}</strong>
-              <span>{t(s.status === "active" ? "Enabled" : "Disabled")}</span>
+              <span className={`chip ${s.status === "active" ? "ok" : "idle"}`}>{t(s.status === "active" ? "Enabled" : "Disabled")}</span>
               <small>{projectName(s.project_id)} · {s.provider === "backblaze-b2" ? "Backblaze B2" : "Cloudflare R2"}</small>
               <small>{s.usage_measured_at ? fmtBytes(s.used_bytes) : t("Not measured")}
                 {stale(s.usage_measured_at) && ` · ${t("Stale measurement")}`}
@@ -132,7 +132,7 @@ export default function StorageManager() {
       )}
     </>}
 
-    {current && <section className="storage-detail">
+    {current && <section className="panel storage-detail">
       <button type="button" className="btn ghost" onClick={() => { setSelected(""); setError(""); }}>{bin("Back to buckets", "返回桶清单")}</button>
       <div className="storage-detail-head intent-row">
         <h2>{current.name}</h2>

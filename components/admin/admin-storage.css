@@ -1,10 +1,10 @@
 .admin-storage-page { max-width: 1600px; margin: auto; }
 .admin-storage-page .muted { color: var(--muted); line-height: 1.6; overflow-wrap: anywhere; }
 .admin-storage-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 24px 0; }
-.admin-storage-summary > div { padding: 0; display: grid; align-content: start; gap: 8px; min-width: 0; }
-.admin-storage-summary strong { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.admin-storage-summary > div { padding: 24px; display: grid; align-content: start; gap: 12px; min-width: 0; }
+.admin-storage-summary strong { font-size: 30px; overflow-wrap: anywhere; }
 .admin-storage-summary small, .admin-storage-table small { display: block; color: var(--muted); margin-top: 4px; }
-.admin-storage-section, .storage-warning { padding: 0; margin: 32px 0; }
+.admin-storage-section, .storage-warning { padding: 24px; margin: 20px 0; }
 .admin-storage-section h2 { font-size: 18px; font-weight: 600; }
 .admin-maintenance > summary { cursor: pointer; width: fit-content; }
 .storage-job-result { max-height: 224px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -25,7 +25,8 @@
 .admin-storage-mobile .storage-state { padding: 0; border: 0; }
 .admin-storage-mobile { display: none; }
 @media (max-width: 600px) {
-  .admin-storage-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-storage-summary { grid-template-columns: minmax(0, 1fr); }
+  .admin-storage-section, .storage-warning, .admin-storage-summary > div { padding: 16px; }
   .admin-storage-heading label { display: grid; min-width: 0; }
   .admin-storage-table { display: none; }
   .admin-storage-mobile { display: grid; gap: 16px; margin-top: 24px; overflow-wrap: anywhere; }

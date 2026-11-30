@@ -237,7 +237,8 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
       {/* source selector */}
       <section className="panel wizard-block">
         <div className="wizard-block-h">
-          <h2 id="deploy-source">{t("Source")}</h2>
+          <span className="eyebrow">{t("Source")}</span>
+          <h2 id="deploy-source">{t("Where to deploy from")}</h2>
         </div>
         <div className="wizard-src" role="group" aria-labelledby="deploy-source">
           {SOURCES.map((s) => (
@@ -249,6 +250,7 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
               aria-pressed={source === s.id}
             >
               <span className="src-card-label">{t(s.label)}</span>
+              <span className="src-card-hint">{t(s.hint)}</span>
             </button>
           ))}
         </div>
@@ -256,6 +258,11 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
 
       {/* per-source fields */}
       <section className="panel wizard-block">
+        <div className="wizard-block-h">
+          <span className="eyebrow">{t("Source configuration")}</span>
+          <h2>{t(source === "github" ? "GitHub repository" : source === "image" ? "Container image" : "Source archive")}</h2>
+        </div>
+
         {source === "github" && (
           <div className="form">
             <div className="form-row">
@@ -345,6 +352,7 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
         >
           <span className={`chev${advOpen ? " open" : ""}`}>›</span>
           {t("Advanced configuration")}
+          <span className="form-hint">{t("Runtime, port, build strategy, environment variables")}</span>
         </button>
 
         {advOpen && (

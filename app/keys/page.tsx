@@ -110,6 +110,7 @@ export default withPageTiming('/keys', async function KeysPage() {
       <div className="page">
         <div className="phead">
           <div>
+            <div className="eyebrow">Access Keys</div>
             <h1>{t("Access keys")}</h1>
             <div className="meta">
               <span>
@@ -135,6 +136,7 @@ export default withPageTiming('/keys', async function KeysPage() {
             {keys.length === 0 && <div className="empty">{t("No keys yet")}</div>}
             {keys.map((k) => (
               <div key={k.fugue_key_id} className="row-item key-row intent-row">
+                <span className={`dot ${k.status === 'active' ? 'ok' : 'idle'} dot-lead`} aria-hidden="true" />
                 <div className="main-col">
                   <div className="nm">
                     {k.label}

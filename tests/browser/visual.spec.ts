@@ -82,6 +82,12 @@ for (const width of widths) {
       expect((await page.goto(route))?.ok()).toBe(true);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
+      if (route === "/") {
+        await expect(page.locator(".lp-hero")).toBeVisible();
+        expect(await page.evaluate(() => [...document.fonts].some((font) => (
+          font.family === "Space Grotesk" && font.status === "loaded"
+        )))).toBe(true);
+      }
       await noPageOverflow(page);
       await page.screenshot({ path: info.outputPath(`public-${route.replace(/[^a-z]+/g, "-")}.png`) });
     }
