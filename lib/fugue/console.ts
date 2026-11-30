@@ -58,6 +58,7 @@ export type BillingSummary = {
   byo_vps_free?: boolean;
   over_cap?: boolean;
   balance_restricted?: boolean;
+  paused_workloads?: FugueAPIComponents["schemas"]["BillingWorkloadPause"][];
   managed_cap: BillingResourceSpec;
   managed_committed?: BillingResourceSpec;
   managed_available?: BillingResourceSpec;
@@ -1828,6 +1829,10 @@ export async function getBillingSummary(
     `/v1/billing?include_current_usage=${includeCurrentUsage}`,
   );
   return data.billing;
+}
+
+export async function resumeBillingWorkload(adminKey: string, workloadID: string) {
+  return fugueSend<void>(adminKey, "POST", `/v1/billing/paused-workloads/${encodeURIComponent(workloadID)}/resume`);
 }
 
 

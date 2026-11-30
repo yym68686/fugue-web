@@ -8,6 +8,7 @@ import { requireActivePageSession } from '@/lib/auth/page-access';
 import { getCachedWorkspaceAccessByEmail } from '@/lib/server/session-state-cache';
 import { getBillingSummary, type BillingSummary } from '@/lib/fugue/console';
 import { BillingCapEditor } from '@/components/billing/BillingCapEditor';
+import { BillingPausedWorkloads } from '@/components/billing/BillingPausedWorkloads';
 import { AddCreditsButton } from '@/components/billing/AddCreditsButton';
 import { getRequestI18n } from '@/lib/i18n/server';
 import type { TranslateFn } from '@/lib/i18n/translate';
@@ -186,6 +187,8 @@ export default withPageTiming('/billing', async function BillingPage() {
           </div>
         </div>
 
+        {billing && <BillingPausedWorkloads workloads={billing.paused_workloads ?? []}
+          balancePositive={billing.balance_microcents > 0} chinese={locale === 'zh-CN'} />}
         {billing && <BillingCapEditor initial={billing} />}
 
         {billing && (

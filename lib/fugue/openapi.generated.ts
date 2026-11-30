@@ -951,6 +951,10 @@ export interface paths {
     /** Update managed capacity limits (platform administrator) */
     patch: operations["updateBilling"];
   };
+  "/v1/billing/paused-workloads/{id}/resume": {
+    /** Release a verified billing pause after the workspace balance becomes positive */
+    post: operations["resumeBillingWorkload"];
+  };
   "/v1/billing/balance": {
     /** Set Billing Balance */
     patch: operations["setBillingBalance"];
@@ -4511,6 +4515,16 @@ export interface components {
       /** Format: date-time */
       created_at: string;
     };
+    BillingWorkloadPause: {
+      id: string;
+      /** @enum {string} */
+      kind: "app" | "postgres";
+      name: string;
+      /** @enum {string} */
+      phase: "pausing" | "paused";
+      /** Format: date-time */
+      paused_at: string;
+    };
     TenantBillingSummary: {
       tenant_id: string;
       /** @description Number of non-deleted tenant applications in the billing snapshot, including disabled applications. */
@@ -4520,6 +4534,8 @@ export interface components {
       byo_vps_free: boolean;
       over_cap: boolean;
       balance_restricted: boolean;
+      /** @description Current billing pauses. A positive balance permits manual recovery after shutdown is observed. */
+      paused_workloads?: components["schemas"]["BillingWorkloadPause"][];
       managed_cap: components["schemas"]["BillingResourceSpec"];
       managed_committed: components["schemas"]["BillingResourceSpec"];
       /** @description Authorized recovery overlap reserved for admission. A reservation alone does not activate ledger charges. */
@@ -20598,6 +20614,24 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["BillingResponse"];
         };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Release a verified billing pause after the workspace balance becomes positive */
+  resumeBillingWorkload: {
+    parameters: {
+      query?: {
+        tenant_id?: components["parameters"]["TenantIdQueryParam"];
+      };
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    responses: {
+      /** @description Pause released. Normal reconciliation restores the saved workload configuration. */
+      204: {
+        content: never;
       };
       default: components["responses"]["ErrorResponse"];
     };
