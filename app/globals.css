@@ -2202,6 +2202,12 @@ button {
   white-space: nowrap;
 }
 
+.disk-usage-popover .disk-usage-image-ref dd {
+  flex-basis: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 720px) {
   .pstat-item {
     flex-basis: 33%;

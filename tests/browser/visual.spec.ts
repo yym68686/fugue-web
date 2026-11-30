@@ -210,17 +210,29 @@ test("disk usage is consistent across the project gallery, overview and service 
   await expect(page.locator(".pstat-k").filter({ hasText: /Persistent disk|Ephemeral disk|Image size/ })).toHaveCount(0);
   const db = page.locator(".svc-card").filter({ hasText: "Disk database" });
   const metric = db.getByRole("button", { name: /Disk usage/ });
-  await expect(metric).toContainText("4.3 MiB");
-  await expect(page.locator(".svc-card").filter({ hasText: "Disk workload" }).getByRole("button", { name: /Disk usage/ })).toContainText("512 KiB");
-  await expect(page.locator(".svc-card").filter({ hasText: "Disk worker" }).getByRole("button", { name: /Disk usage/ })).toContainText("256 KiB");
+  await expect(metric).toContainText("≥ 4.2 MiB");
+  for (const [name, total] of [["Disk workload", "2.5 MiB"], ["Disk worker", "2.3 MiB"]]) {
+    const card = page.locator(".svc-card").filter({ hasText: name });
+    const appMetric = card.getByRole("button", { name: /Disk usage/ });
+    await expect(appMetric).toContainText(total);
+    await appMetric.hover();
+    const panel = card.locator(".disk-usage-popover");
+    await expect(panel).toBeVisible();
+    await expect(panel.locator("dl > div").filter({ has: page.getByText("Image size", { exact: true }) }).locator("dd")).toHaveText("2.0 MiB");
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+  }
   await metric.focus();
   await metric.press("Enter");
   const dbPanel = db.locator(".disk-usage-popover");
   await expect(dbPanel).toBeVisible();
   await expect(dbPanel).toContainText("4.0 MiB / 1.0 GiB");
   await expect(dbPanel).toContainText("256 KiB");
-  await expect(dbPanel.getByText("Image size", { exact: true })).toHaveCount(0);
-  await expect(dbPanel).not.toContainText("Some disk usage measurements are unavailable.");
+  await expect(dbPanel.getByText("Image size", { exact: true })).toBeVisible();
+  await expect(dbPanel.getByText("Not measured", { exact: true })).toBeVisible();
+  await expect(dbPanel.getByText("Configured image", { exact: true })).toBeVisible();
+  await expect(dbPanel.locator("code")).toContainText("ghcr.io/example/managed-postgres:18-test@sha256:");
+  await expect(dbPanel).toContainText("Database images are not included in project image usage.");
   await expect(page.locator(".svc-card")).toHaveCount(3);
   await metric.press("Escape");
   await expect(dbPanel).toBeHidden();
@@ -235,7 +247,13 @@ test("disk usage is consistent across the project gallery, overview and service 
     const total = touch.locator(".pstat").getByRole("button", { name: /磁盘用量/ });
     await expect(total).toContainText("≥ 6.2 MiB");
     const appCard = touch.locator(".svc-card").filter({ hasText: "Partial disk workload" });
-    await expect(appCard.getByRole("button", { name: /磁盘用量/ })).toContainText("—");
+    const appMetric = appCard.getByRole("button", { name: /磁盘用量/ });
+    await expect(appMetric).toContainText("≥ 2.0 MiB");
+    await appMetric.tap();
+    await expect(appCard.locator(".disk-usage-popover")).toBeVisible();
+    await expect(appCard.locator(".disk-usage-popover")).toContainText("镜像占用");
+    await appMetric.tap();
+    await expect(appCard.locator(".disk-usage-popover")).toBeHidden();
     await total.tap();
     const popover = touch.locator(".pstat .disk-usage-popover");
     await expect(popover).toBeVisible();
@@ -250,6 +268,14 @@ test("disk usage is consistent across the project gallery, overview and service 
     await noPageOverflow(touch);
     await total.tap();
     await expect(popover).toBeHidden();
+    const database = touch.locator(".svc-card").filter({ hasText: "Disk database" });
+    await database.getByRole("button", { name: /磁盘用量/ }).tap();
+    const databasePanel = database.locator(".disk-usage-popover");
+    await expect(databasePanel).toBeVisible();
+    await expect(databasePanel).toContainText("尚未测量");
+    await expect(databasePanel).toContainText("配置镜像");
+    expect(await databasePanel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await noPageOverflow(touch);
   } finally {
     await touch.close();
   }

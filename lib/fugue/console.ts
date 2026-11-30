@@ -188,6 +188,7 @@ export type ProjectImageUsage = {
   measurement_status?: ImageMeasurementStatus;
   measurement_note?: string;
   measurement_reasons?: ImageMeasurementReason[];
+  apps?: AppImageUsageMeasurement[];
 };
 
 export type ProjectImageUsageResponse = {
@@ -208,6 +209,8 @@ export type ProjectImageMeasurement = {
   measurement_note?: string;
   measurement_reasons?: ImageMeasurementReason[];
 };
+
+type AppImageUsageMeasurement = ProjectImageMeasurement & { app_id: string };
 
 /** Aggregated resource usage for a single project, computed on the frontend. */
 export type ProjectResourceRollup = {
@@ -592,6 +595,28 @@ export function unavailableProjectImageUsageResponse(
   };
 }
 
+function normalizeAppImageUsageMeasurements(
+  apps: unknown,
+  fallback: ImageMeasurementStatus,
+): AppImageUsageMeasurement[] | undefined {
+  if (!Array.isArray(apps)) return undefined;
+  return apps.filter(isRecord).flatMap((app) => {
+    const appId = optionalString(app.app_id);
+    if (!appId) return [];
+    const bytes = optionalNonNegativeNumber(app.total_size_bytes);
+    const status = bytes === undefined
+      ? "unavailable"
+      : normalizeImageMeasurementStatus(app.measurement_status, fallback);
+    return [{
+      app_id: appId,
+      total_size_bytes: status === "unavailable" ? undefined : bytes,
+      measurement_status: status,
+      measurement_reasons: status === "complete"
+        ? undefined : normalizeImageMeasurementReasons(app.measurement_reasons),
+    }];
+  });
+}
+
 /** Normalize both the current contract and older responses safely. */
 export function normalizeProjectImageUsageResponse(data: unknown): ProjectImageUsageResponse {
   if (!isRecord(data)) return unavailableProjectImageUsageResponse();
@@ -633,6 +658,7 @@ export function normalizeProjectImageUsageResponse(data: unknown): ProjectImageU
               normalizedProjectStatus === "complete"
                 ? undefined
                 : normalizeImageMeasurementReasons(project.measurement_reasons),
+            apps: normalizeAppImageUsageMeasurements(project.apps, normalizedProjectStatus),
           };
         })
         .filter((project): project is ProjectImageUsage => project !== null)
@@ -695,6 +721,17 @@ export function projectImageMeasurement(
     measurement_reasons:
       status === "complete" ? undefined : project.measurement_reasons,
   };
+}
+
+export function projectAppImageMeasurements(
+  response: ProjectImageUsageResponse,
+  projectId: string,
+): ReadonlyMap<string, ProjectImageMeasurement> {
+  const project = response.projects.find((entry) => entry.project_id === projectId);
+  return new Map(project?.apps?.map(({ app_id, ...measurement }) => [app_id, {
+    ...measurement,
+    measurement_note: project.measurement_note ?? response.measurement_note,
+  }]));
 }
 
 /** Per-project container-image disk usage. */
@@ -900,6 +937,7 @@ export type BackingService = {
   status?: string;
   owner_app_id?: string;
   owner_app_name?: string;
+  spec?: { postgres?: { image?: string } };
   current_resource_usage?: ConsoleResourceUsage | null;
   database_runtime_id?: string;
   location_label?: string;

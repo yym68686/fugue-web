@@ -14,6 +14,7 @@ import {
   getDatabaseResizeRecovery,
   listProjectImageUsage,
   isFugueNotFound,
+  projectAppImageMeasurements,
   projectImageMeasurement,
   unavailableProjectImageUsageResponse,
   type ConsoleAppDetail,
@@ -56,7 +57,11 @@ async function loadProject(
     );
     return {
       detail,
-      services: await buildServices(key, apps.filter((a): a is ConsoleAppDetail => a !== null)),
+      services: await buildServices(
+        key,
+        apps.filter((a): a is ConsoleAppDetail => a !== null),
+        projectAppImageMeasurements(imageUsage, projectId),
+      ),
       imageMeasurement: projectImageMeasurement(imageUsage, projectId),
     };
   } catch (error) {
@@ -65,7 +70,11 @@ async function loadProject(
   }
 }
 
-async function buildServices(key: string, apps: ConsoleAppDetail[]): Promise<WorkbenchService[]> {
+async function buildServices(
+  key: string,
+  apps: ConsoleAppDetail[],
+  appImages: ReadonlyMap<string, ProjectImageMeasurement>,
+): Promise<WorkbenchService[]> {
   const appServices = await Promise.all(apps.map(async (app): Promise<Extract<WorkbenchService, { kind: 'app' }>> => {
     const failure = lastFailedOperation(app);
     const databaseResizeRecovered = failure?.type === DATABASE_RESIZE_OPERATION && failure.id
@@ -77,6 +86,7 @@ async function buildServices(key: string, apps: ConsoleAppDetail[]): Promise<Wor
       name: app.name,
       app,
       phase: app.status?.phase,
+      imageMeasurement: appImages.get(app.id) ?? { measurement_status: 'unavailable' },
       failureNotice: observedFailureNotice(app, databaseResizeRecovered),
     };
   }));
@@ -94,6 +104,7 @@ async function buildServices(key: string, apps: ConsoleAppDetail[]): Promise<Wor
         name: svc.name || svc.type || 'database',
         svc,
         phase: svc.status,
+        configuredImageRef: svc.spec?.postgres?.image?.trim() || undefined,
       });
     }
   }

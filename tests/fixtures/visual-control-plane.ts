@@ -26,6 +26,7 @@ const diskApp = {
   current_resource_usage: { cpu_millicores: 2, memory_bytes: 8388608, ephemeral_storage_bytes: 524288 },
   backing_services: [{
     id: "fixture-disk-db", name: "Disk database", type: "postgres", status: "active",
+    spec: { postgres: { image: `ghcr.io/example/managed-postgres:18-test@sha256:${"a".repeat(64)}` } },
     current_resource_usage: {
       cpu_millicores: 3, memory_bytes: 8388608, persistent_storage_used_bytes: 4194304,
       persistent_storage_capacity_bytes: 1073741824, ephemeral_storage_bytes: 262144,
@@ -78,8 +79,13 @@ const diskSnapshot = {
 };
 const imageUsage = { projects: [
   { project_id: project.id, measurement_status: "unavailable", measurement_reasons: ["no_storage_evidence"], total_size_bytes: 0 },
-  { project_id: diskProject.id, measurement_status: "complete", total_size_bytes: 3145728 },
-  { project_id: partialDiskProject.id, measurement_status: "partial", measurement_reasons: ["missing_blob"], total_size_bytes: 2097152 },
+  { project_id: diskProject.id, measurement_status: "complete", total_size_bytes: 3145728, apps: [
+    { app_id: diskApp.id, measurement_status: "complete", total_size_bytes: 2097152 },
+    { app_id: diskWorker.id, measurement_status: "complete", total_size_bytes: 2097152 },
+  ] },
+  { project_id: partialDiskProject.id, measurement_status: "partial", measurement_reasons: ["missing_blob"], total_size_bytes: 2097152, apps: [
+    { app_id: partialDiskApp.id, measurement_status: "partial", measurement_reasons: ["missing_blob"], total_size_bytes: 2097152 },
+  ] },
 ], measurement_status: "partial" };
 const worktree = { pod: "fixture-app-0123456789-abcde", workspace_root: "/workspace/long-directory-name/fixture-service" };
 

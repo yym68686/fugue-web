@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { BackingService, ConsoleAppDetail } from "@/lib/fugue/console";
+import type { BackingService, ConsoleAppDetail, ProjectImageMeasurement } from "@/lib/fugue/console";
 import {
   type ObservedFailureNotice,
   observedStatusLabel,
@@ -31,8 +31,8 @@ import { DbFailoverTab, DbOverviewTab, SettingsTab } from "./settings-tabs";
 
 /** A workbench entry: either a deployed app or a backing (database) service. */
 export type WorkbenchService =
-  | { kind: "app"; id: string; name: string; app: ConsoleAppDetail; phase?: string; failureNotice: ObservedFailureNotice | null }
-  | { kind: "db"; id: string; name: string; svc: BackingService; phase?: string };
+  | { kind: "app"; id: string; name: string; app: ConsoleAppDetail; phase?: string; failureNotice: ObservedFailureNotice | null; imageMeasurement: ProjectImageMeasurement }
+  | { kind: "db"; id: string; name: string; svc: BackingService; phase?: string; configuredImageRef?: string };
 
 const APP_TABS = ["Route", "Environment variables", "Logs", "Files", "Images", "Observability", "Settings"] as const;
 const DB_TABS = ["Overview", "Failover", "Settings"] as const;
@@ -308,7 +308,15 @@ function ServiceCard({
             <span className="v">{usage ? fmtBytes(usage.memory_bytes ?? 0) : "—"}</span>
           </div>
           <div className="svc-card-metric">
-            <DiskUsageMetric usage={diskUsage} labelClassName="k" valueClassName="v" />
+            <DiskUsageMetric
+              usage={diskUsage}
+              image={svc.kind === "app" ? svc.imageMeasurement : {
+                measurement_status: "unavailable",
+                database: { configuredRef: svc.configuredImageRef },
+              }}
+              labelClassName="k"
+              valueClassName="v"
+            />
           </div>
         </div>
       </div>

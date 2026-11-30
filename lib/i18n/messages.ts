@@ -776,6 +776,8 @@ export const zhCN = {
   "Persistent disk usage": "持久盘用量",
   "Ephemeral disk usage": "临时盘用量",
   "Image size": "镜像占用",
+  "Configured image": "配置镜像",
+  "Database images are not included in project image usage.": "数据库镜像不计入项目镜像用量。",
   Updated: "更新于",
 
   // --- new-project wizard ---

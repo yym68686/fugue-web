@@ -14,7 +14,7 @@ export default function DiskUsageMetric({
   valueFirst = false,
 }: {
   usage: DiskUsage;
-  image?: ProjectImageMeasurement;
+  image?: ProjectImageMeasurement & { database?: { configuredRef?: string } };
   labelClassName: string;
   valueClassName: string;
   valueFirst?: boolean;
@@ -137,11 +137,18 @@ export default function DiskUsageMetric({
               <dd title={fmtImageMeasurementTitle(
                 image.measurement_status, image.measurement_reasons, image.measurement_note, t,
               )}>
-                {formatDiskMeasurement(imageUsage)}
+                {image.database ? t("Not measured") : formatDiskMeasurement(imageUsage)}
               </dd>
             </div>
           )}
+          {image?.database?.configuredRef && (
+            <div className="disk-usage-image-ref">
+              <dt>{t("Configured image")}</dt>
+              <dd><code>{image.database.configuredRef}</code></dd>
+            </div>
+          )}
         </dl>
+        {image?.database && <p>{t("Database images are not included in project image usage.")}</p>}
         {total.incomplete && <p>{t("Some disk usage measurements are unavailable.")}</p>}
       </div>
     </>
