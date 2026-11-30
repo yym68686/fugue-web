@@ -79,6 +79,7 @@ function billing(tenant: number) {
     tenant_id: `fixture-tenant-${tenant}`, status: "active", app_count: 1, managed_cap: cap,
     managed_committed: {}, balance_microcents: balance, hourly_rate_microcents: hourly,
     monthly_estimate_microcents: hourly * priceBook.hours_per_month, runway_hours: balance / hourly,
+    current_usage: { cpu_millicores: 250, memory_bytes: 1073741824 },
     price_book: priceBook, events: events[tenant],
   };
 }
@@ -98,6 +99,21 @@ const imageUsage = { projects: [
     { app_id: partialDiskApp.id, measurement_status: "partial", measurement_reasons: ["missing_blob"], total_size_bytes: 2097152 },
   ] },
 ], measurement_status: "partial" };
+const platformDiskApps = [diskApp, diskWorker, {
+  ...app, id: "fixture-member-worker", tenant_id: "fixture-tenant-1", project_id: "fixture-member-project",
+  current_resource_usage: { ephemeral_storage_bytes: 1048576 },
+}];
+const platformDiskImages = { projects: [
+  imageUsage.projects[1],
+  { project_id: "fixture-member-project", measurement_status: "unavailable" },
+], measurement_status: "partial" };
+const platformDiskServices = [
+  { ...diskApp.backing_services[0], tenant_id: "fixture-tenant-0" },
+  {
+    id: "fixture-standalone-db", type: "postgres", tenant_id: "fixture-tenant-1",
+    current_resource_usage: { persistent_storage_used_bytes: 2097152, persistent_storage_capacity_bytes: 1073741824 },
+  },
+];
 const worktree = { pod: "fixture-app-0123456789-abcde", workspace_root: "/workspace/long-directory-name/fixture-service" };
 
 await ensureDbSchema();
@@ -114,6 +130,7 @@ for (let i = 0; i < 2; i++) {
 createServer(async (req, res) => {
   const { pathname: path, searchParams } = new URL(req.url ?? "/", "http://127.0.0.1");
   const tenant = req.headers.authorization?.endsWith("-1") ? 1 : 0;
+  const platform = req.headers.authorization === "Bearer fixture-operator";
   let body: unknown;
   res.setHeader("content-type","application/json");
   if (mutableBilling && req.method === "PATCH" && path === "/v1/billing") {
@@ -159,8 +176,13 @@ createServer(async (req, res) => {
     case "/v1/apps/fixture-disk-app": body = { app: liveDiskApp() }; break;
     case "/v1/apps/fixture-disk-worker": body = { app: diskWorker }; break;
     case "/v1/apps/fixture-partial-disk-app": body = { app: partialDiskApp }; break;
-    case "/v1/apps": body = { apps: searchParams.get("project_id") === diskProject.id
-      ? [liveDiskApp(), diskWorker, app] : [app] }; break;
+    case "/v1/apps": {
+      const readingPlatformDisk = platform && searchParams.get("include_resource_usage") === "true";
+      const scopedApps = searchParams.get("project_id") === diskProject.id ? [liveDiskApp(), diskWorker, app] : [app];
+      body = { apps: readingPlatformDisk ? platformDiskApps : scopedApps };
+      break;
+    }
+    case "/v1/backing-services": body = { backing_services: platform ? platformDiskServices : [] }; break;
     case "/v1/apps/fixture-app": body = { app: {
       ...app,
       status: {
@@ -199,7 +221,7 @@ createServer(async (req, res) => {
       { name: "node-draining", region: node.region, roles: [], status: "Draining" },
       { name: "node-unavailable", region: node.region, roles: [], status: "NotReady" },
     ] }; break;
-    case "/v1/projects/image-usage": body = imageUsage; break;
+    case "/v1/projects/image-usage": body = platform ? platformDiskImages : imageUsage; break;
     case "/v1/projects": body = { projects: [project] }; break;
     case "/v1/runtimes": body = { runtimes: [] }; break;
     case "/v1/object-stores": body = { stores: [store] }; break;

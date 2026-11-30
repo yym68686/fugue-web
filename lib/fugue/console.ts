@@ -521,6 +521,26 @@ export async function listAllAppsWithStatus(): Promise<ConsoleApp[]> {
   return Array.isArray(data.apps) ? data.apps : [];
 }
 
+/** Read disk evidence for the platform user list with a fixed number of requests. */
+export async function getPlatformDiskUsageSnapshot() {
+  const key = readBootstrapKey();
+  const options = { signal: AbortSignal.timeout(8_000) };
+  const [apps, services, images] = await Promise.all([
+    fugueGet<{ apps: ConsoleApp[] }>(
+      key, "/v1/apps?view=summary&include_resource_usage=true&include_live_status=false", options,
+    ).then((data) => Array.isArray(data?.apps) ? data.apps : null, () => null),
+    fugueGet<{ backing_services: BackingService[] | null }>(
+      key, "/v1/backing-services?include_resource_usage=true&include_live_status=false", options,
+    ).then((data) => {
+      if (data?.backing_services === null) return [];
+      return Array.isArray(data?.backing_services) ? data.backing_services : null;
+    }, () => null),
+    fugueGet<unknown>(key, "/v1/projects/image-usage", options)
+      .then(normalizeProjectImageUsageResponse, () => null),
+  ]);
+  return { apps, services, images };
+}
+
 const IMAGE_USAGE_UNAVAILABLE_NOTE =
   "Fugue did not return fresh image storage evidence for this request";
 
@@ -948,8 +968,10 @@ export type AppDetailStatus = ConsoleAppStatus;
 /** A backing service (database) attached to an app/project. */
 export type BackingService = {
   id?: string;
+  tenant_id?: string;
   name?: string;
   type?: string;
+  provisioner?: string;
   status?: string;
   owner_app_id?: string;
   owner_app_name?: string;

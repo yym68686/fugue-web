@@ -11,12 +11,14 @@ export default function DiskUsageMetric({
   image,
   labelClassName,
   valueClassName,
+  imageLabel,
   valueFirst = false,
 }: {
   usage: DiskUsage;
   image?: ProjectImageMeasurement & { database?: { configuredRef?: string } };
   labelClassName: string;
   valueClassName: string;
+  imageLabel?: string;
   valueFirst?: boolean;
 }) {
   const t = useT();
@@ -82,7 +84,7 @@ export default function DiskUsageMetric({
   const imageUsage = image ? readDiskImageUsage(image.total_size_bytes, image.measurement_status) : undefined;
   const total = totalDiskUsage(usage, imageUsage);
   const label = <span className={labelClassName}>{t("Disk usage")}</span>;
-  const value = <span className={valueClassName}>{formatDiskMeasurement(total)}</span>;
+  const value = <span className={`disk-usage-value ${valueClassName}`}>{formatDiskMeasurement(total)}</span>;
 
   return (
     <>
@@ -133,7 +135,7 @@ export default function DiskUsageMetric({
           </div>
           {image && imageUsage && (
             <div>
-              <dt>{t("Image size")}</dt>
+              <dt>{imageLabel ?? t("Image size")}</dt>
               <dd title={fmtImageMeasurementTitle(
                 image.measurement_status, image.measurement_reasons, image.measurement_note, t,
               )}>

@@ -691,6 +691,7 @@ export const zhCN = {
     "还没有项目，点击「新建项目」开始",
   Memory: "内存",
   "Disk usage": "磁盘用量",
+  "Application images": "应用镜像",
   "Ephemeral disk": "临时盘",
   "Persistent disk": "持久盘",
   "Some disk usage measurements are unavailable.": "部分磁盘用量未采集到。",

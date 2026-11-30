@@ -134,6 +134,39 @@ for (const width of widths) {
   });
 }
 
+test("admin users can inspect measured and partial disk usage", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await signIn(page, true, "en", "dark");
+  await page.goto("/admin/users");
+  const headings = await page.getByRole("columnheader").allTextContents();
+  expect(headings[headings.indexOf("Current usage") + 1]).toBe("Disk usage");
+  const admin = page.getByRole("row", { name: /Visual test administrator/ });
+  await expect(admin.getByText("0.25 cores · 1.00 GiB")).toBeVisible();
+  const adminDisk = admin.getByRole("button", { name: "Disk usage 8.0 MiB" });
+  await adminDisk.hover();
+  const details = admin.locator(".disk-usage-popover");
+  await expect(details.getByText("4.0 MiB / 1.0 GiB")).toBeVisible();
+  await expect(details.getByText("1.0 MiB", { exact: true })).toBeVisible();
+  await expect(details.getByText("3.0 MiB", { exact: true })).toBeVisible();
+  await page.getByRole("heading", { name: "User management" }).hover();
+  await expect(details).toBeHidden();
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  const member = page.getByRole("row", { name: /Visual test member/ });
+  const memberDisk = member.getByRole("button", { name: "Disk usage ≥ 3.0 MiB" });
+  await memberDisk.scrollIntoViewIfNeeded();
+  await memberDisk.focus();
+  await memberDisk.press("Enter");
+  const partial = member.locator(".disk-usage-popover");
+  await expect(partial.getByText("2.0 MiB / 1.0 GiB")).toBeVisible();
+  await expect(partial.getByText("≥ 1.0 MiB")).toBeVisible();
+  await expect(partial.getByText("Application images")).toBeVisible();
+  await expect(partial.getByText("—", { exact: true })).toBeVisible();
+  await noPageOverflow(page);
+  await page.keyboard.press("Escape");
+  await expect(partial).toBeHidden();
+});
+
 test("a service card opens the last failure separately from Manage and Logs", async ({ page }) => {
   test.skip(!hasFixture, "Requires the local visual fixture");
   await page.setViewportSize({ width: 320, height: 568 });

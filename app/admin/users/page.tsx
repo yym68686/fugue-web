@@ -2,13 +2,16 @@ import { queryDb } from '@/lib/db/pool';
 import { withPageTiming } from '@/lib/server/with-page-timing';
 import AppLayout from '@/components/AppLayout';
 import UserRowActions from '@/components/admin/UserRowActions';
+import DiskUsageMetric from '@/components/ui/DiskUsageMetric';
 import RowActions from '@/components/ui/RowActions';
+import { rollupTenantDiskUsage } from '@/lib/admin/tenant-disk-usage';
 import { listAppUsers } from '@/lib/app-users/store';
 import { requireActiveAdminPageSession } from '@/lib/auth/page-access';
 import { getRequestI18n } from '@/lib/i18n/server';
 import type { TranslateFn } from '@/lib/i18n/translate';
 import { listWorkspaceSnapshots } from '@/lib/workspace/store';
 import {
+  getPlatformDiskUsageSnapshot,
   listTenantBillingSummaries,
   type BillingSummary,
 } from '@/lib/fugue/console';
@@ -101,13 +104,19 @@ export default withPageTiming('/admin/users', async function AdminUsersPage() {
   // The platform aggregates complete ledger and usage snapshots in one request.
   const tenantIds = [...new Set([...tenantByEmail.values()])];
   const billingByTenant = new Map<string, BillingSummary>();
-  const snapshot = await listTenantBillingSummaries(tenantIds, true).catch(() => null);
+  const [snapshot, diskSnapshot] = await Promise.all([
+    listTenantBillingSummaries(tenantIds, true).catch(() => null),
+    tenantIds.length ? getPlatformDiskUsageSnapshot().catch(() => null) : null,
+  ]);
   const { billings, missingTenantIds } = snapshot ?? { billings: [], missingTenantIds: [] };
   for (const summary of billings) billingByTenant.set(summary.tenant_id, summary);
   const missingTenants = new Set(missingTenantIds);
   for (const [email, tenantId] of tenantByEmail) {
     if (missingTenants.has(tenantId)) tenantByEmail.delete(email);
   }
+  const diskByTenant = diskSnapshot && rollupTenantDiskUsage(
+    tenantIds.filter((id) => !missingTenants.has(id)), diskSnapshot,
+  );
 
   const adminCount = users.filter((u) => u.isAdmin).length;
   const activeCount = users.filter((u) => u.status === 'active').length;
@@ -142,6 +151,7 @@ export default withPageTiming('/admin/users', async function AdminUsersPage() {
                 <th>{t('Topped up')}</th>
                 <th>{t('Services')}</th>
                 <th>{t('Current usage')}</th>
+                <th scope="col">{t('Disk usage')}</th>
                 <th>{t('Last sign-in')}</th>
                 <th className="ta-r">{t('Actions')}</th>
               </tr>
@@ -154,6 +164,7 @@ export default withPageTiming('/admin/users', async function AdminUsersPage() {
                   : null;
                 const toppedUp = topups.get(u.email) ?? 0;
                 const serviceCount = billing?.app_count;
+                const disk = tenantId ? diskByTenant?.get(tenantId) : undefined;
                 const cap = billing?.managed_cap;
 
                 return (
@@ -162,15 +173,6 @@ export default withPageTiming('/admin/users', async function AdminUsersPage() {
                       <div className="user-cell">
                         <span className="user-name">{u.name || '—'}</span>
                         <span className="user-email">{u.email}</span>
-                        <details className="user-mobile-detail">
-                          <summary>{t('Details')}</summary>
-                          <dl>
-                            <dt>{t('Topped up')}</dt><dd>{toppedUp ? fmtUsd(toppedUp) : '—'}</dd>
-                            <dt>{t('Services')}</dt><dd>{serviceCount ?? '—'}</dd>
-                            <dt>{t('Current usage')}</dt><dd>{fmtUsage(billing)}</dd>
-                            <dt>{t('Last sign-in')}</dt><dd>{relTime(u.lastLoginAt, t)}</dd>
-                          </dl>
-                        </details>
                       </div>
                     </td>
                     <td>
@@ -191,6 +193,17 @@ export default withPageTiming('/admin/users', async function AdminUsersPage() {
                     <td className="mono">{toppedUp ? fmtUsd(toppedUp) : '—'}</td>
                     <td className="mono">{serviceCount ?? '—'}</td>
                     <td className="faint mono">{fmtUsage(billing)}</td>
+                    <td className="admin-user-disk">
+                      {disk ? (
+                        <DiskUsageMetric
+                          usage={disk.usage}
+                          image={disk.image}
+                          imageLabel={t('Application images')}
+                          labelClassName="sr-only"
+                          valueClassName="mono"
+                        />
+                      ) : '—'}
+                    </td>
                     <td className="faint">{relTime(u.lastLoginAt, t)}</td>
                     <td className="ta-r">
                       {u.status !== 'deleted' && (!u.isAdmin || billing) && <RowActions inline>

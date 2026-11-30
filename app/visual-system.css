@@ -98,7 +98,8 @@
 .row-actions-content > .btn, .row-actions-content .row-acts > .btn { justify-content: start; }
 .row-actions-inline .row-actions-content { position: static; min-width: 0; max-width: 100%; border: 0; padding: var(--space-2) 0; }
 .admin-users-table .user-email { white-space: normal; overflow-wrap: anywhere; }
-.user-mobile-detail { display: none; }
+.admin-users-table { min-width: 740px; }
+.admin-user-disk { white-space: nowrap; }
 .key-row .stats, .key-row .nm { flex-wrap: wrap; min-width: 0; }
 .key-row .main-col { overflow-wrap: anywhere; }
 .key-row .scope-tag { padding: var(--space-1) var(--space-2); white-space: normal; overflow-wrap: anywhere; }
@@ -223,16 +224,6 @@ button.services-stat:hover .services-stat-label { color: var(--accent-fg); }
   .node-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .kvedit .kvedit-row { grid-template-columns: minmax(0, 1fr) auto; }
   .kvedit-row > input:first-child { grid-column: 1 / -1; }
-  .admin-users-table :is(td, th):nth-child(n+4):nth-child(-n+7) { display: none; }
-  .admin-users-table :is(td, th) { padding-inline: var(--space-1); }
-  .admin-users-table th:nth-child(2) { width: 56px; }
-  .admin-users-table th:nth-child(3) { width: 108px; }
-  .admin-users-table th:last-child { width: 48px; }
-  .admin-users-table :is(td, th):nth-child(3) { text-align: end; white-space: nowrap; }
-  .admin-users-table .chip { white-space: normal; overflow-wrap: anywhere; padding-inline: var(--space-1); }
-  .admin-users-table .user-mobile-detail { display: block; margin-top: var(--space-2); }
-  .admin-users-table .user-mobile-detail summary { cursor: pointer; }
-  .admin-users-table .user-mobile-detail dt { color: var(--muted); }
   .billing-events { table-layout: fixed; }
   .billing-events :is(td, th):is(:nth-child(3), :nth-child(4)) { display: none; }
   .billing-events :is(td, th) { padding-inline: var(--space-1); overflow-wrap: anywhere; }

@@ -1,6 +1,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { formatDiskMeasurement, readAppDiskUsage, readDiskImageUsage, readDiskUsage, sumDiskUsage, totalDiskUsage } from "@/lib/fugue/disk-usage";
+import { rollupTenantDiskUsage } from "@/lib/admin/tenant-disk-usage";
+
+test("tenant disk usage excludes a shared unassigned image bucket from each tenant total", () => {
+  const imageProject = {
+    project_id: "unassigned", version_count: 2, current_version_count: 2, stale_version_count: 0,
+    total_size_bytes: 900, measurement_status: "complete" as const,
+  };
+  const tenants = rollupTenantDiskUsage(["a", "b", "empty"], {
+    apps: [
+      { id: "first", tenant_id: "a", name: "First", spec: {}, current_resource_usage: { ephemeral_storage_bytes: 512 } },
+      { id: "second", tenant_id: "b", name: "Second", spec: {}, current_resource_usage: { ephemeral_storage_bytes: 256 } },
+    ],
+    services: [],
+    images: { projects: [imageProject], measurement_status: "complete" },
+  });
+  for (const [id, disk] of tenants) {
+    const images = readDiskImageUsage(disk.image.total_size_bytes, disk.image.measurement_status);
+    assert.equal(formatDiskMeasurement(totalDiskUsage(disk.usage, images)),
+      { a: "≥ 512 B", b: "≥ 256 B", empty: "0 B" }[id]);
+  }
+});
 
 test("disk usage sums raw bytes across both storage categories before formatting", () => {
   const app = readAppDiskUsage({ spec: {}, current_resource_usage: { ephemeral_storage_bytes: 512 * 1024 } });

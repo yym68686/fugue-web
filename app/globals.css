@@ -2177,7 +2177,7 @@ button {
   cursor: pointer;
 }
 
-.disk-usage-trigger > :is(.pstat-v, .stat-v, .v) {
+.disk-usage-value {
   text-decoration: underline dotted;
   text-underline-offset: 0.25em;
 }
