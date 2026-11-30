@@ -134,6 +134,41 @@ for (const width of widths) {
   });
 }
 
+test("a service card opens the last failure separately from Manage and Logs", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await signIn(page, false, "zh-CN", "dark");
+  await page.goto("/projects/fixture-project");
+
+  const cards = page.locator(".svc-card");
+  const app = cards.filter({ hasText: "release-verification-console-worker" });
+  const actions = app.locator(".svc-card-foot");
+  const failure = actions.getByRole("button", { name: "最近一次失败" });
+  const summary = "Database resize could not lower the effective memory request.";
+  await expect(actions.getByRole("button")).toHaveText(["管理", "日志", "最近一次失败"]);
+  await expect(cards.filter({ hasText: "Fixture database" }).getByRole("button", { name: "最近一次失败" })).toHaveCount(0);
+  await expect(app).not.toContainText(summary);
+  await noPageOverflow(page);
+
+  await failure.focus();
+  await failure.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "最近一次失败" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(summary);
+  await expect(dialog).toContainText("long-diagnostic-token-".repeat(32));
+  await expect(dialog).toContainText("fixture-failed-resize");
+  expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(failure).toBeFocused();
+
+  await failure.click();
+  await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(failure).toBeFocused();
+  await actions.getByRole("button", { name: "日志", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "日志", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
 test("the console grid keeps its shading when the cluster page scrolls", async ({ page }) => {
   test.skip(!hasFixture, "Requires the local visual fixture");
   await page.setViewportSize({ width: 1440, height: 400 });

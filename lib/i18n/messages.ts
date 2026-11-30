@@ -1095,7 +1095,6 @@ export const zhCN = {
   "Check repository access and branch settings, then resume source sync.": "请检查仓库权限和分支设置，然后恢复源码同步。",
   "checked {time}": "上次检查 {time}",
   "next {time}": "下次检查 {time}",
-  "last failure": "最近一次失败",
   "Route unavailable": "路由不可用",
   "runtime evidence required": "需要运行时证据",
   "The route is not marked ready because fresh runtime and endpoint evidence is missing.":

@@ -89,7 +89,19 @@ createServer(async (req, res) => {
     case "/v1/console/projects/snapshot": body = { projects: [snapshot], image_usage: imageUsage }; break;
     case "/v1/console/projects/fixture-project": body = { project, project_id: project.id, project_name: project.name, apps: [app] }; break;
     case "/v1/apps": body = { apps: [app] }; break;
-    case "/v1/apps/fixture-app": body = { app }; break;
+    case "/v1/apps/fixture-app": body = { app: {
+      ...app,
+      status: {
+        ...app.status,
+        last_failed_operation: {
+          id: "fixture-failed-resize",
+          type: "database-resize",
+          completed_at: "2026-11-25T23:00:00Z",
+          error_message: "Database resize could not lower the effective memory request.\n" + "long-diagnostic-token-".repeat(32),
+        },
+      },
+      backing_services: [{ id: "fixture-db", name: "Fixture database", type: "postgres", status: "active" }],
+    } }; break;
     case "/v1/apps/fixture-app/domains": body = { domains: [{ hostname: "verify-this-long-domain-for-visual-regression.example.invalid", tls_status: "pending", verification_txt_name: "_fugue.example.invalid", verification_txt_value: "synthetic-txt-value" }] }; break;
     case "/v1/apps/fixture-app/env": body = { env: { DEMO_CREDENTIAL: "fake-example", LONG_CONFIGURATION_NAME: "long-example" } }; break;
     case "/v1/apps/fixture-app/runtime-logs": body = { logs: "Synthetic runtime log: " + "line-without-breaks-".repeat(16), pods: [worktree.pod] }; break;

@@ -2700,24 +2700,11 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-.svc-card-failure {
-  color: var(--warn, #c58b2a);
-  font-size: 11px;
-  line-height: 1.35;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Superseded by a later ready release: still worth showing, but not as a
-   warning about the app's current state. */
-.svc-card-failure.past {
-  color: var(--faint);
-}
-
 .svc-card-foot {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  margin-top: auto;
   padding: 10px 15px;
   border-top: 1px solid var(--line);
   background: var(--bg-2);
@@ -2726,6 +2713,20 @@ button {
 .svc-card-foot .btn {
   padding: 6px 12px;
   font-size: 12px;
+}
+
+.btn.svc-card-failure-button {
+  color: var(--warn);
+  border-color: var(--warn-line);
+}
+
+.btn.svc-card-failure-button:hover {
+  border-color: var(--warn);
+}
+
+.svc-card-failure-message {
+  margin-top: 8px;
+  white-space: pre-wrap;
 }
 
 /* ---- Level 2: drill-in detail header (back + name + phase) ---- */

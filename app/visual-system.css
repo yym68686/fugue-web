@@ -170,7 +170,6 @@ button.services-stat[aria-pressed="true"] { background: var(--accent-dim); }
 button.services-stat:hover .services-stat-label { color: var(--accent-fg); }
 .svc-detail-head { flex-wrap: wrap; }
 .svc-detail-head h2 { overflow-wrap: anywhere; white-space: normal; }
-.svc-card-failure { white-space: normal; overflow-wrap: anywhere; }
 
 @media (max-width: 940px) {
   .app { grid-template-columns: minmax(0, 1fr); }

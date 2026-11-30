@@ -10,11 +10,12 @@ import {
 } from "@/lib/fugue/observed-status";
 import AppFailureNotice from "./AppFailureNotice";
 import { useObservedStatusNow } from "@/lib/fugue/use-observed-status-now";
-import { fmtBytes, fmtMillicores, fmtStorageUsage } from "@/lib/format";
+import { fmtBytes, fmtDate, fmtMillicores, fmtStorageUsage } from "@/lib/format";
 import { readRuntimeCountryCode } from "@/lib/geo/country";
 import CountryLabel from "@/components/geo/CountryLabel";
 import { useT } from "@/lib/i18n/client";
 import Icon from "@/components/ui/Icon";
+import Modal from "@/components/ui/Modal";
 import ProjectSettings from "./ProjectSettings";
 import {
   EnvTab,
@@ -257,6 +258,7 @@ function ServiceCard({
 }) {
   const t = useT();
   const isDb = svc.kind === "db";
+  const [failureOpen, setFailureOpen] = useState(false);
   const countryCode =
     svc.kind === "app"
       ? readRuntimeCountryCode(
@@ -279,6 +281,7 @@ function ServiceCard({
         )
       : fmtBytes(usage.ephemeral_storage_bytes ?? 0);
   const cardFailure = svc.kind === "app" ? observedFailureNotice(svc.app) : null;
+  const failureLabel = t("Last failure");
 
   return (
     <div className="svc-card intent-row">
@@ -314,16 +317,6 @@ function ServiceCard({
             <span className="v">{storageValue}</span>
           </div>
         </div>
-        {svc.kind === "app" && cardFailure && (
-          // Amber would claim the app is broken now. A failure a later ready
-          // release has already overtaken is history, so it stays muted.
-          <div
-            className={`svc-card-failure ${cardFailure.superseded ? "past" : ""}`}
-            title={cardFailure.summary}
-          >
-            {t("last failure")}: {cardFailure.summary}
-          </div>
-        )}
       </button>
       <div className="svc-card-foot">
         <button type="button" className="btn primary" onClick={() => onOpen(svc.id)}>
@@ -334,7 +327,39 @@ function ServiceCard({
             {t("Logs")}
           </button>
         )}
+        {cardFailure && (
+          <button
+            type="button"
+            className={cardFailure.superseded ? "btn" : "btn svc-card-failure-button"}
+            aria-haspopup="dialog"
+            onClick={() => setFailureOpen(true)}
+          >
+            {failureLabel}
+          </button>
+        )}
       </div>
+      {cardFailure && failureOpen && (
+        <Modal title={failureLabel} onDismiss={() => setFailureOpen(false)}>
+          <div className="modal-h">
+            <h3>{failureLabel}</h3>
+          </div>
+          <div className="modal-b">
+            <p>
+              <strong>{svc.name}</strong>
+              {cardFailure.type && ` · ${cardFailure.type}`}
+              {cardFailure.occurredAt && ` · ${fmtDate(cardFailure.occurredAt)}`}
+            </p>
+            {cardFailure.superseded && <p>{t("An earlier operation failed. A later release has since deployed successfully.")}</p>}
+            <p className="mono svc-card-failure-message">{cardFailure.summary}</p>
+            {cardFailure.id && <p className="wb-failure-id mono">{cardFailure.id}</p>}
+          </div>
+          <div className="modal-f">
+            <button type="button" className="btn" onClick={() => setFailureOpen(false)} autoFocus>
+              {t("Close")}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
