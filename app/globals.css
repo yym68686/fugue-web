@@ -570,6 +570,8 @@ button {
 /* ---- main scroll area with score-paper grid ---- */
 .main {
   grid-row: 2;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   position: relative;
   min-width: 0;
@@ -584,6 +586,10 @@ button {
     linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0/30px 100%,
     radial-gradient(120% 80% at 80% -10%, rgba(50, 108, 229, 0.06), transparent 60%),
     var(--bg);
+}
+
+.main > main {
+  flex: 1 0 auto;
 }
 
 .page {
@@ -1821,7 +1827,7 @@ button {
 .public-footer a, .public-links a:not(.btn), .public-main a:not(.btn), .lp-pricing a:not(.btn) { color: var(--accent-fg); }
 .public-footer a { text-decoration: none; }
 .public-footer a:hover { text-decoration: underline; }
-.console-footer { display: flex; justify-content: space-between; margin-top: 32px; padding: 20px 0; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.console-footer { display: flex; flex: none; justify-content: space-between; margin-top: 32px; padding: 20px 0; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .public-main .doc-section { scroll-margin-top: 110px; }
 .public-main .doc-p { overflow-wrap: anywhere; }
 .lp-pricing { margin-top: clamp(56px, 9vw, 104px); scroll-margin-top: 100px; }

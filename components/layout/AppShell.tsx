@@ -147,10 +147,10 @@ function ShellInner({
         {user.isAdmin && renderGroup(platformNav, t("Platform"), t("Platform admin"))}
       </nav>
 
-      <main className="main">
-        {children}
+      <div className="main">
+        <main>{children}</main>
         <PublicFooter locale={locale} compact />
-      </main>
+      </div>
     </div>
   );
 }

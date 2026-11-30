@@ -169,6 +169,29 @@ test("a service card opens the last failure separately from Manage and Logs", as
   await expect(page.getByRole("tab", { name: "日志", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
+test("the console footer reaches the viewport bottom and follows overflowing content", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await signIn(page, false, "zh-CN", "dark");
+  await page.goto("/projects/fixture-project");
+
+  const scroller = page.locator(".main:visible");
+  const footer = scroller.locator(".console-footer");
+  const footerBottom = () => footer.evaluate((element) => element.getBoundingClientRect().bottom);
+  await expect(footer.getByRole("link")).toHaveCount(6);
+  await expect.poll(footerBottom).toBe(1000);
+
+  await page.setViewportSize({ width: 320, height: 1500 });
+  await expect.poll(footerBottom).toBe(1500);
+  await noPageOverflow(page);
+
+  await page.setViewportSize({ width: 320, height: 400 });
+  await expect(footer).not.toBeInViewport();
+  await scroller.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await expect.poll(async () => Math.abs(await footerBottom() - 400)).toBeLessThanOrEqual(1);
+  await expect(footer.getByRole("link", { name: "support@fugue.pro" })).toBeInViewport();
+});
+
 test("the console grid keeps its shading when the cluster page scrolls", async ({ page }) => {
   test.skip(!hasFixture, "Requires the local visual fixture");
   await page.setViewportSize({ width: 1440, height: 400 });
@@ -177,7 +200,7 @@ test("the console grid keeps its shading when the cluster page scrolls", async (
   await page.getByRole("button", { name: /Expand: node-abcdefghij/ }).click();
   await expect(page.locator(".tbl-cluster .row-detail")).toBeVisible();
 
-  const main = page.locator("main.main");
+  const main = page.locator(".main:visible");
   const box = (await main.boundingBox())!;
   // Sample the unobstructed gutter where scrolling used to expose the raw grid.
   const clip = { x: box.x + 4, y: box.y + box.height - 160, width: 20, height: 60 };
