@@ -7779,6 +7779,23 @@ export interface components {
           host: string;
           port: number;
         }[];
+      /** @description Runtime checks derived from the imported Compose or Fugue topology. */
+      compose_runtime?: {
+        readonly healthy_services?: string[];
+        readonly readiness?: {
+          command: string[];
+          /** Format: int32 */
+          period_seconds: number;
+          /** Format: int32 */
+          timeout_seconds: number;
+          /** Format: int32 */
+          failure_threshold: number;
+        };
+        readonly startup_endpoints?: {
+            host: string;
+            port: number;
+          }[];
+      };
       workload_class?: components["schemas"]["WorkloadClass"];
       ports?: number[];
       /** Format: int32 */
