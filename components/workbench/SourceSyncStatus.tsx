@@ -9,6 +9,8 @@ export function SourceSyncStatus({ app, now }: { app: Pick<ConsoleAppDetail, 'or
   const view = sourceSyncView(app, now);
   if (!view) return null;
   const status = view.status;
+  const topology = status?.topology;
+  const showTopology = topology && topology.phase !== 'no_descriptor';
   const dates = [
     ['Last GitHub check', status?.last_checked_at],
     ['Last successful GitHub check', status?.last_success_at],
@@ -27,8 +29,29 @@ export function SourceSyncStatus({ app, now }: { app: Pick<ConsoleAppDetail, 'or
           </div>
         ))}
       </dl>
-      {status?.last_error_message && status.phase !== 'ok' && <p role="status">{status.last_error_message}</p>}
-      {status?.needs_user_action && <p>{t('Check repository access and branch settings, then resume source sync.')}</p>}
+      {showTopology && (
+        <details style={{ overflowWrap: 'anywhere' }}>
+          <summary>{t('Compose release preview')}</summary>
+          <dl>
+            <div className="form-row"><dt>{t('Commit')}</dt><dd><code title={topology.commit_sha}>{topology.commit_sha.slice(0, 12)}</code></dd></div>
+            {topology.service && (
+              <div className="form-row"><dt>{t('Compose service')}</dt><dd><code>{topology.service}</code></dd></div>
+            )}
+          </dl>
+          {topology.dependency_apps && Object.keys(topology.dependency_apps).length > 0 && (
+            <>
+              <p>{t('Apps required before deployment')}</p>
+              <ul>
+                {Object.entries(topology.dependency_apps).sort(([left], [right]) => left.localeCompare(right)).map(([service, appId]) => (
+                  <li key={service}>{service} · <code>{appId}</code></li>
+                ))}
+              </ul>
+            </>
+          )}
+        </details>
+      )}
+      {status?.last_error_message && status.phase !== 'ok' && <p role="status" style={{ overflowWrap: 'anywhere' }}>{status.last_error_message}</p>}
+      {status?.needs_user_action && status.last_error_code !== 'github_topology_blocked' && <p>{t('Check repository access and branch settings, then resume source sync.')}</p>}
     </div>
   );
 }

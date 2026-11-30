@@ -25,3 +25,13 @@ test('GitHub status distinguishes recent success, stale facts, retries and suspe
  }
  assert.equal(sourceSyncView({...app,spec:{replicas:0}},now)?.tone,'idle');
 });
+
+test('a topology conflict points to confirmation instead of a repository retry', () => {
+ const view = sourceSyncView({...app, status: {source_sync: {
+  phase: 'degraded',
+  needs_user_action: true,
+  topology: {commit_sha: 'target', phase: 'needs_confirmation', service: 'api'},
+ }}}, now);
+ assert.equal(view?.label, 'Compose topology needs confirmation');
+ assert.equal(view?.tone, 'warn');
+});

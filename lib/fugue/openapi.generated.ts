@@ -7525,6 +7525,17 @@ export interface components {
       /** Format: date-time */
       suspended_at?: string;
       needs_user_action?: boolean;
+      /** @description Read-only plan for matching existing applications to the repository topology. A plan never creates applications, databases, domains, or routes. */
+      topology?: {
+        commit_sha: string;
+        /** @enum {string} */
+        phase: "ready" | "needs_confirmation" | "retrying" | "no_descriptor";
+        service?: string;
+        dependency_apps?: {
+          [key: string]: string;
+        };
+        message?: string;
+      };
     };
     /** @description Legacy effective status projection. Use stored_status for durable control-plane state and observed_status for fresh runtime decisions. */
     AppStatus: {
@@ -7798,6 +7809,12 @@ export interface components {
       /** @description Runtime checks derived from the imported Compose or Fugue topology. */
       compose_runtime?: {
         readonly healthy_services?: string[];
+        /** @description Maps required service names to stable App IDs. GitHub automatic deploys require these apps to serve the same Git commit before activation. */
+        readonly github_dependency_apps?: {
+          [key: string]: string;
+        };
+        /** @description Existing-app topology was resolved against this release's Git commit. */
+        readonly github_topology_managed?: boolean;
         readonly readiness?: {
           command: string[];
           /** Format: int32 */

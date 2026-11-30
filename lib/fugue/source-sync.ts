@@ -21,7 +21,10 @@ export function sourceSyncView(app: Pick<ConsoleAppDetail, 'origin_source' | 'bu
   } else if (status?.phase === 'suspended') {
     label = 'GitHub sync suspended'; tone = 'err';
   } else if (status?.phase === 'degraded') {
-    label = 'GitHub check failed; retry pending'; tone = 'warn';
+    label = status.topology?.phase === 'needs_confirmation'
+      ? 'Compose topology needs confirmation'
+      : 'GitHub check failed; retry pending';
+    tone = 'warn';
   } else if (status?.phase === 'ok') {
     const checked = Date.parse(status.last_checked_at ?? '');
     // The controller checks repositories serially; this is stale evidence,
