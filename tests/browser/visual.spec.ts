@@ -22,6 +22,20 @@ async function signIn(page: Page, admin: boolean, locale: "en" | "zh-CN", theme:
   ]);
 }
 
+test("the homepage and legacy console entry point route separately", async ({ page }) => {
+  expect((await page.request.get("/", { maxRedirects: 0 })).status()).toBe(200);
+  const legacy = await page.request.get("/app", { maxRedirects: 0 });
+  expect(legacy.status()).toBe(307);
+  expect(legacy.headers()["location"]).toBe("/projects");
+
+  if (hasFixture) {
+    await signIn(page, false, "en", "light");
+    const home = await page.request.get("/", { maxRedirects: 0 });
+    expect(home.status()).toBe(307);
+    expect(home.headers()["location"]).toBe("/projects");
+  }
+});
+
 test("members can save a storage cap only for their own workspace", async ({ page, browser }) => {
   test.skip(!hasFixture || process.env.FUGUE_TEST_BILLING_WRITE !== "1", "Requires the local mutable billing fixture");
   const headers = { origin: fixtureOrigin.origin, "sec-fetch-site": "same-origin" };
