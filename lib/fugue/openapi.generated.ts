@@ -2043,6 +2043,7 @@ export interface paths {
     /**
      * Get Operation Diagnosis
      * @description A safe deployment waiting for Edge traffic publication or canonical handoff has already executed. Its diagnosis reports the specific retry stage rather than an unclaimed queue position.
+     * GitHub topology deployments report waits against the bound applications. An automatic deployment waits for its dependencies to serve the same Git revision with the required readiness.
      */
     get: operations["getOperationDiagnosis"];
   };
@@ -25818,6 +25819,7 @@ export interface operations {
   /**
    * Get Operation Diagnosis
    * @description A safe deployment waiting for Edge traffic publication or canonical handoff has already executed. Its diagnosis reports the specific retry stage rather than an unclaimed queue position.
+   * GitHub topology deployments report waits against the bound applications. An automatic deployment waits for its dependencies to serve the same Git revision with the required readiness.
    */
   getOperationDiagnosis: {
     parameters: {
