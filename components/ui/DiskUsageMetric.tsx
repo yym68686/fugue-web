@@ -1,16 +1,20 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type MouseEvent, type PointerEvent } from "react";
-import { formatDiskMeasurement, totalDiskUsage, type DiskUsage } from "@/lib/fugue/disk-usage";
+import { formatDiskMeasurement, readDiskImageUsage, totalDiskUsage, type DiskUsage } from "@/lib/fugue/disk-usage";
+import { fmtImageMeasurementTitle } from "@/lib/format";
+import type { ProjectImageMeasurement } from "@/lib/fugue/console";
 import { useT } from "@/lib/i18n/client";
 
 export default function DiskUsageMetric({
   usage,
+  image,
   labelClassName,
   valueClassName,
   valueFirst = false,
 }: {
   usage: DiskUsage;
+  image?: ProjectImageMeasurement;
   labelClassName: string;
   valueClassName: string;
   valueFirst?: boolean;
@@ -75,7 +79,8 @@ export default function DiskUsageMetric({
     }
   }
 
-  const total = totalDiskUsage(usage);
+  const imageUsage = image ? readDiskImageUsage(image.total_size_bytes, image.measurement_status) : undefined;
+  const total = totalDiskUsage(usage, imageUsage);
   const label = <span className={labelClassName}>{t("Disk usage")}</span>;
   const value = <span className={valueClassName}>{formatDiskMeasurement(total)}</span>;
 
@@ -126,6 +131,16 @@ export default function DiskUsageMetric({
             <dt>{t("Ephemeral disk")}</dt>
             <dd>{formatDiskMeasurement(usage.ephemeral)}</dd>
           </div>
+          {image && imageUsage && (
+            <div>
+              <dt>{t("Image size")}</dt>
+              <dd title={fmtImageMeasurementTitle(
+                image.measurement_status, image.measurement_reasons, image.measurement_note, t,
+              )}>
+                {formatDiskMeasurement(imageUsage)}
+              </dd>
+            </div>
+          )}
         </dl>
         {total.incomplete && <p>{t("Some disk usage measurements are unavailable.")}</p>}
       </div>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatDiskMeasurement, readAppDiskUsage, readDiskUsage, sumDiskUsage, totalDiskUsage } from "@/lib/fugue/disk-usage";
+import { formatDiskMeasurement, readAppDiskUsage, readDiskImageUsage, readDiskUsage, sumDiskUsage, totalDiskUsage } from "@/lib/fugue/disk-usage";
 
 test("disk usage sums raw bytes across both storage categories before formatting", () => {
   const app = readAppDiskUsage({ spec: {}, current_resource_usage: { ephemeral_storage_bytes: 512 * 1024 } });
@@ -27,6 +27,16 @@ test("known zero and missing observations are distinct; capacity does not count 
   const db = readDiskUsage({ persistent_storage_capacity_bytes: 1024 ** 3, ephemeral_storage_bytes: 3072 });
   assert.equal(formatDiskMeasurement(totalDiskUsage(db)), "≥ 3.0 KiB");
   assert.equal(formatDiskMeasurement(db.persistent), "—");
+});
+
+test("project totals add image bytes once and preserve incomplete image evidence", () => {
+  const storage = readDiskUsage({ persistent_storage_used_bytes: 8192, ephemeral_storage_bytes: 2048 });
+  assert.equal(formatDiskMeasurement(totalDiskUsage(storage, readDiskImageUsage(1024, "complete"))), "11.0 KiB");
+  assert.equal(formatDiskMeasurement(totalDiskUsage(storage, readDiskImageUsage(1024, "partial"))), "≥ 11.0 KiB");
+  assert.equal(formatDiskMeasurement(totalDiskUsage(storage, readDiskImageUsage(1024, "unavailable"))), "≥ 10.0 KiB");
+  assert.equal(formatDiskMeasurement(totalDiskUsage(storage, readDiskImageUsage(0, "complete"))), "10.0 KiB");
+  assert.equal(formatDiskMeasurement(readDiskImageUsage(0, "partial")), "—");
+  assert.equal(formatDiskMeasurement(totalDiskUsage(storage)), "10.0 KiB");
 });
 
 test("incomplete disk totals across services and the aggregate snapshot remain lower bounds", () => {

@@ -1,3 +1,5 @@
+import type { ImageMeasurementStatus } from "@/lib/format";
+
 type StorageEvidence = {
   ephemeral_storage_bytes?: number | null;
   persistent_storage_used_bytes?: number | null;
@@ -14,6 +16,15 @@ export type DiskUsage = {
   ephemeral: Measurement;
   capacity: Measurement;
 };
+
+export function readDiskImageUsage(
+  bytes: number | null | undefined,
+  status: ImageMeasurementStatus | undefined,
+): Measurement {
+  if (status === "complete") return measured(bytes);
+  if (status === "partial" && bytes != null && bytes > 0) return { bytes, incomplete: true };
+  return measured(undefined);
+}
 
 function measured(bytes?: number | null): Measurement {
   return { bytes: bytes ?? null, incomplete: bytes == null };
@@ -61,8 +72,8 @@ export function sumDiskUsage(usages: readonly DiskUsage[]): DiskUsage {
   };
 }
 
-export function totalDiskUsage(usage: DiskUsage): Measurement {
-  return sum([usage.persistent, usage.ephemeral]);
+export function totalDiskUsage(usage: DiskUsage, image?: Measurement): Measurement {
+  return sum(image ? [usage.persistent, usage.ephemeral, image] : [usage.persistent, usage.ephemeral]);
 }
 
 export function formatDiskMeasurement({ bytes, incomplete }: Measurement): string {

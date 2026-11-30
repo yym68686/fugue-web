@@ -191,19 +191,23 @@ test("disk usage is consistent across the project gallery, overview and service 
   await page.goto("/projects");
   const project = page.locator(".proj-card").filter({ hasText: "Disk usage fixture" });
   const galleryMetric = project.getByRole("button", { name: /Disk usage/ });
-  await expect(galleryMetric).toContainText("5.0 MiB");
+  await expect(galleryMetric).toContainText("8.0 MiB");
   await galleryMetric.hover();
   const galleryPanel = project.locator(".disk-usage-popover");
   await expect(galleryPanel).toBeVisible();
   await expect(galleryPanel).toContainText("4.0 MiB / 1.0 GiB");
   await expect(galleryPanel).toContainText("1.0 MiB");
+  await expect(galleryPanel.getByText("Image size", { exact: true })).toBeVisible();
+  await expect(galleryPanel).toContainText("3.0 MiB");
+  const unavailable = page.locator(".proj-card").filter({ hasText: "International production platform" });
+  await expect(unavailable.getByRole("button", { name: /Disk usage/ })).toContainText("≥ 10.8 GiB");
   await page.keyboard.press("Escape");
   await expect(galleryPanel).toBeHidden();
   await project.getByRole("link", { name: "Disk usage fixture" }).click();
 
   const overviewMetric = page.locator(".pstat").getByRole("button", { name: /Disk usage/ });
-  await expect(overviewMetric).toContainText("5.0 MiB");
-  await expect(page.locator(".pstat-k").filter({ hasText: /Persistent disk|Ephemeral disk/ })).toHaveCount(0);
+  await expect(overviewMetric).toContainText("8.0 MiB");
+  await expect(page.locator(".pstat-k").filter({ hasText: /Persistent disk|Ephemeral disk|Image size/ })).toHaveCount(0);
   const db = page.locator(".svc-card").filter({ hasText: "Disk database" });
   const metric = db.getByRole("button", { name: /Disk usage/ });
   await expect(metric).toContainText("4.3 MiB");
@@ -215,6 +219,7 @@ test("disk usage is consistent across the project gallery, overview and service 
   await expect(dbPanel).toBeVisible();
   await expect(dbPanel).toContainText("4.0 MiB / 1.0 GiB");
   await expect(dbPanel).toContainText("256 KiB");
+  await expect(dbPanel.getByText("Image size", { exact: true })).toHaveCount(0);
   await expect(dbPanel).not.toContainText("Some disk usage measurements are unavailable.");
   await expect(page.locator(".svc-card")).toHaveCount(3);
   await metric.press("Escape");
@@ -228,7 +233,7 @@ test("disk usage is consistent across the project gallery, overview and service 
     await signIn(touch, false, "zh-CN", "dark");
     await touch.goto("/projects/fixture-partial-disk-project");
     const total = touch.locator(".pstat").getByRole("button", { name: /磁盘用量/ });
-    await expect(total).toContainText("≥ 4.2 MiB");
+    await expect(total).toContainText("≥ 6.2 MiB");
     const appCard = touch.locator(".svc-card").filter({ hasText: "Partial disk workload" });
     await expect(appCard.getByRole("button", { name: /磁盘用量/ })).toContainText("—");
     await total.tap();
@@ -236,6 +241,8 @@ test("disk usage is consistent across the project gallery, overview and service 
     await expect(popover).toBeVisible();
     await expect(popover).toContainText("持久盘");
     await expect(popover).toContainText("临时盘");
+    await expect(popover).toContainText("镜像占用");
+    await expect(popover).toContainText("≥ 2.0 MiB");
     await expect(popover).toContainText("部分磁盘用量未采集到。");
     const box = (await popover.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);

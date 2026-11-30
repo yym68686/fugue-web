@@ -13,8 +13,6 @@ import {
 import { readDiskUsage } from '@/lib/fugue/disk-usage';
 import {
   fmtBytes,
-  fmtImageMeasurementTitle,
-  fmtImageUsage,
   fmtMillicores,
 } from '@/lib/format';
 import { getRequestI18n } from '@/lib/i18n/server';
@@ -112,7 +110,6 @@ export default withPageTiming('/projects', async function ProjectsPage() {
             {projects.map((p) => {
               const res = resources.get(p.id);
               const tone = toneClass(p.lifecycle?.tone, p.lifecycle?.live);
-              const imageMeasurementStatus = res?.image_measurement_status;
               return (
                 <div key={p.id} className="proj-card">
                   <div className="proj-card-h">
@@ -137,24 +134,16 @@ export default withPageTiming('/projects', async function ProjectsPage() {
                     <div className="stat">
                       <DiskUsageMetric
                         usage={readDiskUsage(p.resource_usage_snapshot)}
+                        image={{
+                          total_size_bytes: res?.image_total_bytes,
+                          measurement_status: res?.image_measurement_status ?? "unavailable",
+                          measurement_reasons: res?.image_measurement_reasons,
+                          measurement_note: res?.image_measurement_note,
+                        }}
                         labelClassName="stat-k"
                         valueClassName="stat-v"
                         valueFirst
                       />
-                    </div>
-                    <div className="stat">
-                      <div
-                        className="stat-v"
-                        title={fmtImageMeasurementTitle(
-                          imageMeasurementStatus,
-                          res?.image_measurement_reasons,
-                          res?.image_measurement_note,
-                          t,
-                        )}
-                      >
-                        {fmtImageUsage(res?.image_total_bytes, imageMeasurementStatus)}
-                      </div>
-                      <div className="stat-k">{t("Image")}</div>
                     </div>
                   </div>
                   <div className="proj-card-foot">

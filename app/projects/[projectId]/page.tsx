@@ -25,8 +25,6 @@ import { readAppDiskUsage, readDiskUsage, sumDiskUsage } from '@/lib/fugue/disk-
 import {
   fmtBytes,
   fmtDate,
-  fmtImageMeasurementTitle,
-  fmtImageUsage,
   fmtMillicores,
 } from '@/lib/format';
 import { getRequestI18n } from '@/lib/i18n/server';
@@ -125,8 +123,8 @@ export default async function ProjectDetailPage({
   const projectName = detail.project_name || detail.project?.name || projectId;
   const appCount = services.filter((service) => service.kind === 'app').length;
 
-  // Sum usage across every service in the project — apps and their backing
-  // services (databases) alike — so the header totals match the service cards.
+  // Add app and backing-service volumes; the deduplicated project image
+  // measurement is passed to the project metric separately.
   const usages = services.map((s) =>
     s.kind === 'app' ? s.app.current_resource_usage : s.svc.current_resource_usage,
   );
@@ -184,24 +182,7 @@ export default async function ProjectDetailPage({
               <span className="pstat-v">{fmtBytes(totalMem)}</span>
             </div>
             <div className="pstat-item">
-              <DiskUsageMetric usage={diskUsage} labelClassName="pstat-k" valueClassName="pstat-v" />
-            </div>
-            <div className="pstat-item">
-              <span className="pstat-k">{t("Image size")}</span>
-              <span
-                className="pstat-v"
-                title={fmtImageMeasurementTitle(
-                  imageMeasurement.measurement_status,
-                  imageMeasurement.measurement_reasons,
-                  imageMeasurement.measurement_note,
-                  t,
-                )}
-              >
-                {fmtImageUsage(
-                  imageMeasurement.total_size_bytes,
-                  imageMeasurement.measurement_status,
-                )}
-              </span>
+              <DiskUsageMetric usage={diskUsage} image={imageMeasurement} labelClassName="pstat-k" valueClassName="pstat-v" />
             </div>
             <div className="pstat-item">
               <span className="pstat-k">{t("Updated")}</span>

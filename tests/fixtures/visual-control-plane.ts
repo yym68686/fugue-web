@@ -76,7 +76,11 @@ const diskSnapshot = {
   resource_usage_snapshot: { cpu_millicores: 6, memory_bytes: 25165824, ephemeral_storage_bytes: 1048576,
     persistent_storage_used_bytes: 4194304, persistent_storage_capacity_bytes: 1073741824 },
 };
-const imageUsage = { projects: [{ project_id: project.id, measurement_status: "unavailable", measurement_reasons: ["no_storage_evidence"], total_size_bytes: 0 }], measurement_status: "unavailable" };
+const imageUsage = { projects: [
+  { project_id: project.id, measurement_status: "unavailable", measurement_reasons: ["no_storage_evidence"], total_size_bytes: 0 },
+  { project_id: diskProject.id, measurement_status: "complete", total_size_bytes: 3145728 },
+  { project_id: partialDiskProject.id, measurement_status: "partial", measurement_reasons: ["missing_blob"], total_size_bytes: 2097152 },
+], measurement_status: "partial" };
 const worktree = { pod: "fixture-app-0123456789-abcde", workspace_root: "/workspace/long-directory-name/fixture-service" };
 
 await ensureDbSchema();
