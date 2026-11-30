@@ -2557,7 +2557,10 @@ export interface paths {
     get: operations["getDataWorkspace"];
     /** Delete Data Workspace */
     delete: operations["deleteDataWorkspace"];
-    /** Patch Data Workspace */
+    /**
+     * Patch Data Workspace
+     * @description Changing the storage backend requires the backend migration operation when the workspace contains snapshot files or has an active transfer.
+     */
     patch: operations["patchDataWorkspace"];
   };
   "/v1/data/workspaces/{workspace_id}/snapshots": {
@@ -2627,11 +2630,17 @@ export interface paths {
     post: operations["sweepDataWorkspaceGC"];
   };
   "/v1/data/workspaces/{workspace_id}/backend-migrations": {
-    /** Create Data Backend Migration */
+    /**
+     * Create Data Backend Migration
+     * @description Cutover requires a complete copy of live snapshot objects and no other active transfer in the workspace.
+     */
     post: operations["createDataBackendMigration"];
   };
   "/v1/data/workspaces/{workspace_id}/backend-migrations/{transfer_id}/rollback": {
-    /** Rollback Data Backend Migration */
+    /**
+     * Rollback Data Backend Migration
+     * @description Restores the source backend when the migration target is current, its copy record covers every live snapshot object, and the workspace has no active transfer.
+     */
     post: operations["rollbackDataBackendMigration"];
   };
   "/v1/data/transfers": {
@@ -2643,13 +2652,16 @@ export interface paths {
     get: operations["getDataTransfer"];
   };
   "/v1/data/transfers/{transfer_id}/refresh": {
-    /** Refresh Data Transfer Authorization */
+    /**
+     * Refresh Data Transfer Authorization
+     * @description Refreshes client transfer authorization. Backend migrations are server managed and return 409.
+     */
     post: operations["refreshDataTransferAuthorization"];
   };
   "/v1/data/transfers/{transfer_id}/checkpoint": {
     /**
      * Checkpoint Data Transfer
-     * @description Accepts progress only for client driven transfers; runtime prewarm returns 409.
+     * @description Accepts progress for client-driven transfers. Runtime prewarm and backend migrations return 409.
      */
     post: operations["checkpointDataTransfer"];
   };
@@ -2668,7 +2680,7 @@ export interface paths {
   "/v1/data/transfers/{transfer_id}/complete": {
     /**
      * Complete Data Transfer
-     * @description Completes client driven transfers. Runtime prewarm completion is accepted only from controller observations; user completion returns 409.
+     * @description Completes client-driven transfers. Runtime prewarm and backend migrations return 409 because their coordinators own completion.
      */
     post: operations["completeDataTransfer"];
   };
@@ -27911,7 +27923,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Patch Data Workspace */
+  /**
+   * Patch Data Workspace
+   * @description Changing the storage backend requires the backend migration operation when the workspace contains snapshot files or has an active transfer.
+   */
   patchDataWorkspace: {
     parameters: {
       query?: {
@@ -27934,6 +27949,7 @@ export interface operations {
           "application/json": components["schemas"]["DataUploadPlanResponse"];
         };
       };
+      409: components["responses"]["ErrorResponse"];
       default: components["responses"]["ErrorResponse"];
     };
   };
@@ -28318,7 +28334,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Create Data Backend Migration */
+  /**
+   * Create Data Backend Migration
+   * @description Cutover requires a complete copy of live snapshot objects and no other active transfer in the workspace.
+   */
   createDataBackendMigration: {
     parameters: {
       path: {
@@ -28340,7 +28359,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Rollback Data Backend Migration */
+  /**
+   * Rollback Data Backend Migration
+   * @description Restores the source backend when the migration target is current, its copy record covers every live snapshot object, and the workspace has no active transfer.
+   */
   rollbackDataBackendMigration: {
     parameters: {
       path: {
@@ -28355,6 +28377,7 @@ export interface operations {
           "application/json": components["schemas"]["DataTransferActionResponse"];
         };
       };
+      409: components["responses"]["ErrorResponse"];
       default: components["responses"]["ErrorResponse"];
     };
   };
@@ -28394,7 +28417,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Refresh Data Transfer Authorization */
+  /**
+   * Refresh Data Transfer Authorization
+   * @description Refreshes client transfer authorization. Backend migrations are server managed and return 409.
+   */
   refreshDataTransferAuthorization: {
     parameters: {
       path: {
@@ -28408,12 +28434,13 @@ export interface operations {
           "application/json": components["schemas"]["DataTransferAuthorizationResponse"];
         };
       };
+      409: components["responses"]["ErrorResponse"];
       default: components["responses"]["ErrorResponse"];
     };
   };
   /**
    * Checkpoint Data Transfer
-   * @description Accepts progress only for client driven transfers; runtime prewarm returns 409.
+   * @description Accepts progress for client-driven transfers. Runtime prewarm and backend migrations return 409.
    */
   checkpointDataTransfer: {
     parameters: {
@@ -28433,6 +28460,7 @@ export interface operations {
           "application/json": components["schemas"]["DataTransferActionResponse"];
         };
       };
+      409: components["responses"]["ErrorResponse"];
       default: components["responses"]["ErrorResponse"];
     };
   };
@@ -28504,7 +28532,7 @@ export interface operations {
   };
   /**
    * Complete Data Transfer
-   * @description Completes client driven transfers. Runtime prewarm completion is accepted only from controller observations; user completion returns 409.
+   * @description Completes client-driven transfers. Runtime prewarm and backend migrations return 409 because their coordinators own completion.
    */
   completeDataTransfer: {
     parameters: {
@@ -28524,6 +28552,7 @@ export interface operations {
           "application/json": components["schemas"]["DataTransferActionResponse"];
         };
       };
+      409: components["responses"]["ErrorResponse"];
       default: components["responses"]["ErrorResponse"];
     };
   };
