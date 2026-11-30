@@ -575,22 +575,15 @@ button {
   min-width: 0;
   min-height: 0;
   background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 72%, transparent),
+      color-mix(in srgb, var(--bg) 94%, transparent)
+    ),
     linear-gradient(var(--line) 1px, transparent 1px) 0 0/100% 30px,
     linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0/30px 100%,
     radial-gradient(120% 80% at 80% -10%, rgba(50, 108, 229, 0.06), transparent 60%),
     var(--bg);
-}
-
-.main::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--bg) 72%, transparent),
-    color-mix(in srgb, var(--bg) 94%, transparent)
-  );
 }
 
 .page {

@@ -134,6 +134,26 @@ for (const width of widths) {
   });
 }
 
+test("the console grid keeps its shading when the cluster page scrolls", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await page.setViewportSize({ width: 1440, height: 400 });
+  await signIn(page, true, "en", "dark");
+  await page.goto("/admin/cluster");
+  await page.getByRole("button", { name: /Expand: node-abcdefghij/ }).click();
+  await expect(page.locator(".tbl-cluster .row-detail")).toBeVisible();
+
+  const main = page.locator("main.main");
+  const box = (await main.boundingBox())!;
+  // Sample the unobstructed gutter where scrolling used to expose the raw grid.
+  const clip = { x: box.x + 4, y: box.y + box.height - 160, width: 20, height: 60 };
+  await main.evaluate((element) => { element.scrollTop = 0; });
+  const before = await page.screenshot({ clip });
+  await main.evaluate((element) => { element.scrollTop = 180; });
+  await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(180);
+  const after = await page.screenshot({ clip });
+  expect(after.equals(before)).toBe(true);
+});
+
 test("mobile disclosure, focus-safe modal and member roles", async ({ page, browser }, info) => {
   test.skip(!hasFixture, "Requires the local visual fixture");
   await page.setViewportSize({ width: 320, height: 568 });
