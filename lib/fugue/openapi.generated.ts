@@ -7815,6 +7815,8 @@ export interface components {
         };
         /** @description Existing-app topology was resolved against this release's Git commit. */
         readonly github_topology_managed?: boolean;
+        /** @description This existing application was matched without changing its live Kubernetes service names. */
+        readonly github_canonical_service_only?: boolean;
         readonly readiness?: {
           command: string[];
           /** Format: int32 */
