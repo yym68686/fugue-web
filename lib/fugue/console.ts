@@ -491,6 +491,21 @@ export async function listAppsWithUsage(adminKey: string): Promise<ConsoleApp[]>
   return Array.isArray(data.apps) ? data.apps : [];
 }
 
+/** Refresh only live app status for the requested project. */
+export async function listProjectAppsWithLiveStatus(
+  adminKey: string,
+  projectId: string,
+  signal: AbortSignal,
+): Promise<ConsoleApp[]> {
+  const params = new URLSearchParams({
+    view: "summary", include_resource_usage: "false", include_live_status: "true",
+  });
+  if (projectId !== "unassigned") params.set("project_id", projectId);
+  const { apps } = await fugueGet<{ apps: ConsoleApp[] }>(adminKey, `/v1/apps?${params}`, { signal });
+  const expectedProject = projectId === "unassigned" ? "" : projectId;
+  return apps.filter((app) => (app.project_id ?? "") === expectedProject);
+}
+
 /**
  * List apps across ALL tenants for the platform admin console. Authenticates
  * with the bootstrap key and omits `tenant_id`, which the backend interprets

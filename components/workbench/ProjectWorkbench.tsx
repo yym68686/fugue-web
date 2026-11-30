@@ -4,12 +4,13 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BackingService, ConsoleAppDetail, ProjectImageMeasurement } from "@/lib/fugue/console";
 import {
+  appRuntimeIndicator,
+  type ObservedAppShape,
   type ObservedFailureNotice,
-  observedStatusLabel,
-  observedStatusTone,
 } from "@/lib/fugue/observed-status";
 import AppFailureNotice from "./AppFailureNotice";
 import { useObservedStatusNow } from "@/lib/fugue/use-observed-status-now";
+import { useProjectLiveStatus } from "@/lib/fugue/use-project-live-status";
 import { fmtBytes, fmtDate, fmtMillicores } from "@/lib/format";
 import { readAppDiskUsage, readDiskUsage } from "@/lib/fugue/disk-usage";
 import { readRuntimeCountryCode } from "@/lib/geo/country";
@@ -48,14 +49,10 @@ function phaseTone(phase?: string): string {
   return "idle";
 }
 
-function serviceTone(service: WorkbenchService, now: number): string {
+function serviceIndicator(service: WorkbenchService, runtime: ObservedAppShape | undefined, now: number) {
   return service.kind === "app"
-    ? observedStatusTone(service.app, now)
-    : phaseTone(service.phase);
-}
-
-function servicePhase(service: WorkbenchService): string {
-  return service.kind === "app" ? observedStatusLabel(service.app) : service.phase || "database";
+    ? appRuntimeIndicator(runtime ?? service.app, now)
+    : { tone: phaseTone(service.phase), label: service.phase || "database" };
 }
 
 function AppIcon() {
@@ -86,7 +83,13 @@ export default function ProjectWorkbench({
   const t = useT();
   const router = useRouter();
   const observedNow = useObservedStatusNow(initialObservedNow);
+  const liveApps = useProjectLiveStatus(projectId, services.some((service) => service.kind === "app"));
   const tabListId = useId();
+
+  function liveRuntime(id: string): ObservedAppShape | undefined {
+    if (!liveApps) return undefined;
+    return liveApps.get(id) ?? { status: { phase: "unknown" } };
+  }
 
   // selectedId: null = overview grid; PROJECT_KEY = project settings; else a service id.
   const [selectedId, setSelectedId] = useState<string | null>(() => {
@@ -167,6 +170,8 @@ export default function ProjectWorkbench({
 
   // ---- Level 2: a single service ----
   if (selected) {
+    const runtime = liveRuntime(selected.id);
+    const indicator = serviceIndicator(selected, runtime, observedNow);
     return (
       <div className="wb-main workbench-detail">
         <div className="svc-detail-head">
@@ -175,8 +180,8 @@ export default function ProjectWorkbench({
             {t("Back")}
           </button>
           <h2>{selected.name}</h2>
-          <span className={`chip ${serviceTone(selected, observedNow)}`}>
-            {servicePhase(selected)}
+          <span className={`chip ${indicator.tone}`}>
+            {indicator.label}
           </span>
           <span className="kind">{selected.kind === "db" ? t("Database") : t("App")}</span>
         </div>
@@ -215,7 +220,7 @@ export default function ProjectWorkbench({
         )}
 
         <div id={`${tabListId}-panel`} role="tabpanel" tabIndex={0} aria-labelledby={`${tabListId}-${tabs.findIndex((name) => name === tab)}`}>
-          {selected.kind === "app" && renderAppTab(tab, selected.app, () => router.push("/projects"), observedNow)}
+          {selected.kind === "app" && renderAppTab(tab, selected.app, () => router.push("/projects"), observedNow, runtime)}
           {selected.kind === "db" && renderDbTab(tab, selected.svc)}
         </div>
       </div>
@@ -243,7 +248,7 @@ export default function ProjectWorkbench({
       ) : (
         <div className="svc-grid">
           {services.map((s) => (
-            <ServiceCard key={s.id} svc={s} onOpen={openService} observedNow={observedNow} />
+            <ServiceCard key={s.id} svc={s} runtime={liveRuntime(s.id)} onOpen={openService} observedNow={observedNow} />
           ))}
         </div>
       )}
@@ -253,15 +258,18 @@ export default function ProjectWorkbench({
 
 function ServiceCard({
   svc,
+  runtime,
   onOpen,
   observedNow,
 }: {
   svc: WorkbenchService;
+  runtime?: ObservedAppShape;
   onOpen: (id: string, tab?: string) => void;
   observedNow: number;
 }) {
   const t = useT();
   const isDb = svc.kind === "db";
+  const indicator = serviceIndicator(svc, runtime, observedNow);
   const [failureOpen, setFailureOpen] = useState(false);
   const countryCode =
     svc.kind === "app"
@@ -288,9 +296,9 @@ function ServiceCard({
           </span>
         </button>
         <div className="svc-card-phase">
-          <span className={`dot ${serviceTone(svc, observedNow)}`} />
+          <span aria-hidden="true" className={`dot ${indicator.tone}${!isDb && indicator.tone === "ok" ? " live" : ""}`} />
           {isDb ? t("Database") : t("App")}
-          {` · ${servicePhase(svc)}`}
+          {` · ${indicator.label}`}
           {countryCode && (
             <>
               <span className="svc-card-sep">·</span>
@@ -366,10 +374,10 @@ function ServiceCard({
   );
 }
 
-function renderAppTab(tab: string, app: ConsoleAppDetail, onDeleted: () => void, observedNow: number) {
+function renderAppTab(tab: string, app: ConsoleAppDetail, onDeleted: () => void, observedNow: number, runtime?: ObservedAppShape) {
   switch (tab) {
     case "Route":
-      return <RouteTab app={app} observedNow={observedNow} />;
+      return <RouteTab app={app} runtime={runtime} observedNow={observedNow} />;
     case "Environment variables":
       return <EnvTab app={app} />;
     case "Logs":

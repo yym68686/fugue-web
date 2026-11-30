@@ -8,6 +8,7 @@ import type { components } from "@/lib/fugue/openapi.generated";
 export type ObservedStatusTone = "ok" | "run" | "err" | "warn" | "idle";
 
 const DEFAULT_MAX_AGE_MS = 60_000;
+const READY_PHASES = ["deployed", "ready", "running", "active", "healthy"];
 type ConsoleStatus = ConsoleAppStatus | AppDetailStatus;
 export type ObservedAppShape = {
   spec?: ConsoleAppDetail["spec"];
@@ -100,7 +101,7 @@ export function observedStatusTone(
   if (["disabled", "paused", "stopped", "unavailable", "unknown", "deleting"].includes(phase)) {
     return "warn";
   }
-  if (["deployed", "ready", "running", "active", "healthy"].includes(phase)) return "warn";
+  if (READY_PHASES.includes(phase)) return "warn";
   return "idle";
 }
 
@@ -109,10 +110,20 @@ export function observedStatusLabel(
 ): string {
   if (app.observed_status?.phase) return app.observed_status.phase;
   const legacy = String(app.status?.phase ?? "").trim();
-  if (["deployed", "running", "ready", "active", "healthy"].includes(legacy.toLowerCase())) {
+  if (READY_PHASES.includes(legacy.toLowerCase())) {
     return "unknown";
   }
   return legacy || "unknown";
+}
+
+export function appRuntimeIndicator(app: ObservedAppShape, now: number) {
+  const tone = observedStatusTone(app, now);
+  if (tone === "ok") return { tone, label: "running" };
+  const phase = observedStatusLabel(app);
+  const label = READY_PHASES.includes(phase.toLowerCase())
+    ? tone === "err" ? "unavailable" : "unknown"
+    : phase;
+  return { tone, label };
 }
 
 export function lastFailedOperation(

@@ -38,6 +38,17 @@ const diskWorker = {
   current_resource_usage: { cpu_millicores: 1, memory_bytes: 8388608, ephemeral_storage_bytes: 262144 },
 };
 const partialDiskProject = { ...project, id: "fixture-partial-disk-project", name: "Partial disk fixture" };
+function liveDiskApp() {
+  return {
+    ...diskApp,
+    observed_status: {
+      phase: "deployed", desired_replicas: 1, ready_replicas: 1, physical_replicas: 1,
+      runtime_object_present: true, namespace_present: true, endpoint_present: true,
+      endpoint_ready: true, image_present: true, fresh: true, observed_at: new Date().toISOString(),
+      cluster_id: "fixture-cluster", evidence_source: "kubernetes_api", generation: 1, observed_generation: 1,
+    },
+  };
+}
 const partialDiskApp = {
   ...diskApp, project_id: partialDiskProject.id, id: "fixture-partial-disk-app", name: "Partial disk workload",
   current_resource_usage: { cpu_millicores: 2, memory_bytes: 8388608 },
@@ -145,10 +156,11 @@ createServer(async (req, res) => {
       project: partialDiskProject, project_id: partialDiskProject.id,
       project_name: partialDiskProject.name, apps: [partialDiskApp],
     }; break;
-    case "/v1/apps/fixture-disk-app": body = { app: diskApp }; break;
+    case "/v1/apps/fixture-disk-app": body = { app: liveDiskApp() }; break;
     case "/v1/apps/fixture-disk-worker": body = { app: diskWorker }; break;
     case "/v1/apps/fixture-partial-disk-app": body = { app: partialDiskApp }; break;
-    case "/v1/apps": body = { apps: [app] }; break;
+    case "/v1/apps": body = { apps: searchParams.get("project_id") === diskProject.id
+      ? [liveDiskApp(), diskWorker, app] : [app] }; break;
     case "/v1/apps/fixture-app": body = { app: {
       ...app,
       status: {

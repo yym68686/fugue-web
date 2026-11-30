@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  appRuntimeIndicator,
   hasSuccessfulDatabaseResize,
   isObservedReady,
   type ObservedAppShape,
@@ -47,6 +48,16 @@ function healthy(overrides: Partial<ConsoleObservedStatus> = {}): ObservedAppSha
 test("only complete fresh runtime evidence is green", () => {
   assert.equal(isObservedReady(healthy(), now), true);
   assert.equal(observedStatusTone(healthy(), now), "ok");
+});
+
+test("only verified app readiness is labeled running", () => {
+  const app = healthy();
+  assert.deepEqual(appRuntimeIndicator(app, now), { tone: "ok", label: "running" });
+  assert.deepEqual(appRuntimeIndicator(app, now + 31_000), { tone: "warn", label: "unknown" });
+  assert.deepEqual(appRuntimeIndicator(healthy({ endpoint_ready: false }), now), { tone: "warn", label: "unknown" });
+  assert.deepEqual(appRuntimeIndicator(healthy({ phase: "deploying" }), now), { tone: "run", label: "deploying" });
+  assert.deepEqual(appRuntimeIndicator(healthy({ phase: "failed" }), now), { tone: "err", label: "failed" });
+  assert.deepEqual(appRuntimeIndicator({ status: { phase: "deployed" } }, now), { tone: "warn", label: "unknown" });
 });
 
 test("a stale or incomplete observation cannot reuse deployed state", () => {

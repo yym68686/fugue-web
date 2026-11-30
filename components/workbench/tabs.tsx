@@ -18,7 +18,7 @@ import CodeBlock from "@/components/landing/CodeBlock";
 import Icon from "@/components/ui/Icon";
 import CopyValue from "@/components/ui/CopyValue";
 import RowActions from "@/components/ui/RowActions";
-import { isObservedReady, observedUnreadyReason } from "@/lib/fugue/observed-status";
+import { isObservedReady, observedUnreadyReason, type ObservedAppShape } from "@/lib/fugue/observed-status";
 import { unreadyReasonText } from "@/lib/fugue/unready-reason";
 import {
   ActionButton,
@@ -108,15 +108,15 @@ function AddDomainForm({
 
 /* ============================ Route tab ============================ */
 
-export function RouteTab({ app, observedNow }: { app: ConsoleAppDetail; observedNow?: number }) {
+export function RouteTab({ app, runtime = app, observedNow }: { app: ConsoleAppDetail; runtime?: ObservedAppShape; observedNow?: number }) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const route = app.route ?? {};
   const [hostname, setHostname] = useState(route.hostname ?? "");
   const [pathPrefix, setPathPrefix] = useState(route.path_prefix ?? "");
   const publicUrl = route.public_url || (route.hostname ? `https://${route.hostname}` : "");
-  const routeUnavailable = Boolean(publicUrl) && !isObservedReady(app, observedNow);
-  const unreadyReason = unreadyReasonText(observedUnreadyReason(app), t);
+  const routeUnavailable = Boolean(publicUrl) && !isObservedReady(runtime, observedNow);
+  const unreadyReason = unreadyReasonText(observedUnreadyReason(runtime, observedNow), t);
 
   const domains = useEndpointData<AppDomain[]>(
     `/api/console/apps/${encodeURIComponent(app.id)}/domains`,

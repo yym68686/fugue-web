@@ -281,6 +281,48 @@ test("disk usage is consistent across the project gallery, overview and service 
   }
 });
 
+test("app status refreshes from project-scoped evidence and animates only while running", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  const statusPath = "/api/console/projects/fixture-disk-project/live-status";
+  expect((await page.request.get(statusPath)).status()).toBe(401);
+  await signIn(page, false, "en", "dark");
+  const status = await page.request.get(statusPath);
+  expect(status.ok()).toBe(true);
+  expect(status.headers()["cache-control"]).toBe("private, no-store");
+  const { result } = await status.json();
+  expect(result.map((app: { id: string }) => app.id)).toEqual(["fixture-disk-app", "fixture-disk-worker"]);
+
+  await page.clock.install();
+  await page.goto("/projects/fixture-disk-project");
+  const workload = page.locator(".svc-card").filter({ hasText: "Disk workload" });
+  const worker = page.locator(".svc-card").filter({ hasText: "Disk worker" });
+  const indicator = workload.locator(".svc-card-phase");
+  const dot = indicator.locator(".dot");
+  await expect(indicator).toContainText("running");
+  await expect(dot).toHaveClass("dot ok live");
+  await expect(worker.locator(".svc-card-phase")).toContainText("unknown");
+  await expect(worker.locator(".dot.live")).toHaveCount(0);
+  expect(await dot.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("service-running-pulse");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await dot.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("none");
+
+  await page.route(statusPath, (route) => route.fulfill({ json: { ok: true, result: [{
+    ...result[0], observed_status: { ...result[0].observed_status, fresh: false },
+  }] } }));
+  await page.clock.runFor(20_000);
+  await expect(indicator).toContainText("unknown");
+  await expect(dot).toHaveClass("dot warn");
+  await workload.getByRole("button", { name: "Manage", exact: true }).click();
+  await expect(page.locator(".svc-detail-head .chip")).toHaveText("unknown");
+  await expect(page.getByRole("heading", { name: "Route unavailable" })).toBeVisible();
+
+  await page.unroute(statusPath);
+  await page.clock.runFor(20_000);
+  await expect(page.locator(".svc-detail-head .chip")).toHaveText("running");
+  await expect(page.getByRole("heading", { name: "Route unavailable" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Route", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
 test("the console footer reaches the viewport bottom and follows overflowing content", async ({ page }) => {
   test.skip(!hasFixture, "Requires the local visual fixture");
   await page.setViewportSize({ width: 1440, height: 1000 });
