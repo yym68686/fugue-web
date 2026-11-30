@@ -16,7 +16,10 @@ const app = { id: "fixture-app", project_id: project.id, tenant_id: "fixture-ten
   spec: { replicas: 1 }, build_source: { repo_url: "https://example.invalid/a-long-owner/a-long-service", type: "git" }, tech_stack: [{ name: "Next.js" }],
   current_resource_usage: { cpu_millicores: 100, memory_bytes: 129000000, persistent_storage_used_bytes: 11600000000, persistent_storage_capacity_bytes: 20000000000 },
 };
-const recoveredApp = { ...app, id: "fixture-recovered-app", name: "Recovered resize service" };
+const recoveredProject = { ...project, id: "fixture-recovered-project" };
+const recoveredApp = {
+  ...app, project_id: recoveredProject.id, id: "fixture-recovered-app", name: "Recovered resize service",
+};
 const failedResize = {
   id: "fixture-recovered-failure", app_id: recoveredApp.id, service_id: "fixture-recovered-db",
   type: "database-resize", status: "failed", requested_by_type: "system",
@@ -95,7 +98,10 @@ createServer(async (req, res) => {
     case "/v1/auth/context": body = { principal: { scopes, tenant_id: `fixture-tenant-${tenant}`, actor_type: "api_key", actor_id: `fixture-key-${tenant}` } }; break;
     case "/v1/console/gallery": body = { projects: [{ ...project, app_count: 1, service_count: 0, service_badges: [] }] }; break;
     case "/v1/console/projects/snapshot": body = { projects: [snapshot], image_usage: imageUsage }; break;
-    case "/v1/console/projects/fixture-project": body = { project, project_id: project.id, project_name: project.name, apps: [app, recoveredApp] }; break;
+    case "/v1/console/projects/fixture-project": body = { project, project_id: project.id, project_name: project.name, apps: [app] }; break;
+    case "/v1/console/projects/fixture-recovered-project": body = {
+      project: recoveredProject, project_id: recoveredProject.id, project_name: recoveredProject.name, apps: [recoveredApp],
+    }; break;
     case "/v1/apps": body = { apps: [app] }; break;
     case "/v1/apps/fixture-app": body = { app: {
       ...app,

@@ -172,7 +172,7 @@ test("a service card opens the last failure separately from Manage and Logs", as
 test("a recovered database resize appears only as history in the app details", async ({ page }) => {
   test.skip(!hasFixture, "Requires the local visual fixture");
   await signIn(page, false, "en", "light");
-  await page.goto("/projects/fixture-project");
+  await page.goto("/projects/fixture-recovered-project");
 
   const card = page.locator(".svc-card").filter({ hasText: "Recovered resize service" });
   await expect(card.locator(".svc-card-foot").getByRole("button")).toHaveText(["Manage", "Logs"]);
