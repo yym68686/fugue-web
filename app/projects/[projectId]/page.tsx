@@ -160,7 +160,7 @@ export default async function ProjectDetailPage({
 
         <div className="phead">
           <div>
-            <div className="eyebrow">Project</div>
+            <div className="eyebrow">{t("Project")}</div>
             <h1>{projectName}</h1>
             <div className="meta project-heading-id">
               <CopyValue value={detail.project_id} label={t("Project ID")} />

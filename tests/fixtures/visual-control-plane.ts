@@ -83,7 +83,11 @@ function billing(tenant: number) {
     price_book: priceBook, events: events[tenant],
   };
 }
-const snapshot = { ...project, app_count: 1, service_count: 0, service_badges: [], resource_usage_snapshot: app.current_resource_usage };
+const snapshot = {
+  ...project, app_count: 1, service_count: 0, service_badges: [],
+  resource_usage_snapshot: app.current_resource_usage,
+  lifecycle: { label: "Running", tone: "positive", live: false, sync_mode: "idle" },
+};
 const diskSnapshot = {
   ...diskProject, app_count: 2, service_count: 3, service_badges: [],
   resource_usage_snapshot: { cpu_millicores: 6, memory_bytes: 25165824, ephemeral_storage_bytes: 1048576,
@@ -160,7 +164,7 @@ createServer(async (req, res) => {
   if (req.method !== "GET") return res.writeHead(405).end('{"error":"Synthetic test data are read-only"}');
   switch (path) {
     case "/v1/auth/context": body = { principal: { scopes, tenant_id: `fixture-tenant-${tenant}`, actor_type: "api_key", actor_id: `fixture-key-${tenant}` } }; break;
-    case "/v1/console/gallery": body = { projects: [{ ...project, app_count: 1, service_count: 0, service_badges: [] }] }; break;
+    case "/v1/console/gallery": body = { projects: [snapshot] }; break;
     case "/v1/console/projects/snapshot": body = { projects: [snapshot, diskSnapshot], image_usage: imageUsage }; break;
     case "/v1/console/projects/fixture-project": body = { project, project_id: project.id, project_name: project.name, apps: [app] }; break;
     case "/v1/console/projects/fixture-recovered-project": body = {

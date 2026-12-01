@@ -6,7 +6,8 @@ import { useI18n, useT } from "@/lib/i18n/client";
 import Icon from "@/components/ui/Icon";
 import CopyValue from "@/components/ui/CopyValue";
 import type { TranslateFn } from "@/lib/i18n/translate";
-import { isObservedReady, observedFailureSummary, observedStatusTone } from "@/lib/fugue/observed-status";
+import { translateRuntimeStatus } from "@/lib/i18n/status";
+import { appRuntimeIndicator, isObservedReady, observedFailureSummary } from "@/lib/fugue/observed-status";
 import { useObservedStatusNow } from "@/lib/fugue/use-observed-status-now";
 
 import { SourceSyncStatus } from "@/components/workbench/SourceSyncStatus";
@@ -22,8 +23,8 @@ function rowIsObservedReady(row: ServiceRow, now: number): boolean {
   }, now);
 }
 
-function rowTone(row: ServiceRow, now: number): string {
-  return observedStatusTone({
+function rowRuntimeIndicator(row: ServiceRow, now: number) {
+  return appRuntimeIndicator({
     spec: row.spec ?? { replicas: row.desiredReplicas ?? undefined },
     route: row.routeUrl ? { public_url: row.routeUrl } : null,
     status: row.storedStatus,
@@ -237,6 +238,7 @@ export default function ServicesTable({
         <tbody role="rowgroup">
           {filtered.map((r) => {
             const isOpen = expanded.has(r.id);
+            const indicator = rowRuntimeIndicator(r, now);
             return (
               <Fragment key={r.id}>
                 <tr
@@ -274,7 +276,7 @@ export default function ServicesTable({
                     )}
                   </td>
                   <td role="cell">
-                    <span className={`chip ${rowTone(r, now)}`}>{r.phase}</span>
+                    <span className={`chip ${indicator.tone}`}>{translateRuntimeStatus(t, indicator.label)}</span>
                     {r.replicas != null && (
                       <span className="faint" style={{ marginLeft: 6 }}>
                         ×{r.replicas}

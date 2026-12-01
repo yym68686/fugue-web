@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ObjectStore, ObjectStorageCredential, ObjectStoreProvider } from "@/lib/fugue/console";
 import { useI18n } from "@/lib/i18n/client";
+import { translateRuntimeStatus } from "@/lib/i18n/status";
 import { fmtBytes } from "@/lib/format";
 import Modal from "@/components/ui/Modal";
 import RowActions from "@/components/ui/RowActions";
@@ -172,7 +173,10 @@ export default function StorageManager() {
         <div className="storage-credentials">
           {currentCredentials.data.length === 0 && <p className="muted">{t("No credentials issued.")}</p>}
           {currentCredentials.data.map((c) => <div key={c.id} className="intent-row">
-            <span><strong>{c.name}</strong><small>{appName(c.app_id)} · {c.permission} · {c.status}</small></span>
+            <span>
+              <strong>{c.name}</strong>
+              <small>{appName(c.app_id)} · {t(c.permission === "read-only" ? "Read only" : "Read and write")} · {translateRuntimeStatus(t, c.status)}</small>
+            </span>
             {c.status !== "revoked" && <button type="button" className="btn ghost intent-action" disabled={busy} onClick={() => setConfirmation({
               body: { action: "revoke", id: current.id, credential_id: c.id },
               description: `${current.name} / ${appName(c.app_id)} — ${t("Revoke this credential? The application will lose bucket access.")}`,

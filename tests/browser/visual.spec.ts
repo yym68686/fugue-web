@@ -123,6 +123,12 @@ for (const width of widths) {
       expect((await page.goto(route))?.ok()).toBe(true);
       await expect(page.locator(".app:visible")).toHaveCount(1);
       await expect(page.locator(".page-skeleton:visible")).toHaveCount(0);
+      if (route === "/projects") {
+        const project = page.locator(".proj-card").filter({ hasText: "International production platform" });
+        await expect(project.locator(".chip.ok")).toHaveText(useChinese ? "运行中" : "Running");
+        await expect(project.getByText("fixture-project", { exact: true })).toHaveCount(0);
+        await expect(project.getByRole("link")).toHaveAttribute("href", "/projects/fixture-project");
+      }
       if (route === "/storage") await expect(page.locator(".storage-list button").first()).toBeVisible();
       if (route === "/admin/cluster") await expect(page.locator(".tbl-cluster tbody .node-nm").first()).toBeVisible();
       if (route === "/admin/services") await expect(page.locator(".tbl-services tbody .node-nm").first()).toBeVisible();
@@ -354,6 +360,13 @@ test("app status refreshes from project-scoped evidence and animates only while 
   await expect(page.locator(".svc-detail-head .chip")).toHaveText("running");
   await expect(page.getByRole("heading", { name: "Route unavailable" })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Route", exact: true })).toHaveAttribute("aria-selected", "true");
+
+  await signIn(page, false, "zh-CN", "dark");
+  await page.goto("/projects/fixture-disk-project");
+  await expect(workload.locator(".svc-card-phase")).toContainText("运行中");
+  await expect(worker.locator(".svc-card-phase")).toContainText("未知");
+  await workload.getByRole("button", { name: "管理", exact: true }).click();
+  await expect(page.locator(".svc-detail-head .chip")).toHaveText("运行中");
 });
 
 test("the console footer reaches the viewport bottom and follows overflowing content", async ({ page }) => {

@@ -69,7 +69,6 @@ export default withPageTiming('/projects', async function ProjectsPage() {
       <div className="page">
         <div className="phead">
           <div>
-            <div className="eyebrow">Projects</div>
             <h1>{t("Projects")}</h1>
             <div className="meta">
               <span>
@@ -116,10 +115,9 @@ export default withPageTiming('/projects', async function ProjectsPage() {
                     <span className={`dot ${tone}`}></span>
                     <div className="proj-card-title">
                       <Link href={`/projects/${encodeURIComponent(p.id)}`} className="nm proj-card-link">{p.name}</Link>
-                      <div className="id">{p.id}</div>
                     </div>
                     {p.lifecycle?.label && (
-                      <span className={`chip ${tone}`}>{p.lifecycle.label}</span>
+                      <span className={`chip ${tone}`}>{t(p.lifecycle.label)}</span>
                     )}
                   </div>
                   <div className="proj-card-stats">

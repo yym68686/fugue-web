@@ -20,7 +20,7 @@ export async function AuthShell({ children }: { children: ReactNode }) {
         </a>
 
         <div className="auth-aside-body">
-          <div className="eyebrow">Multi-tenant PaaS on k3s</div>
+          <div className="eyebrow">{t("Multi-tenant PaaS on k3s")}</div>
           <h2>{t("Hand your code to Fugue and focus on your product.")}</h2>
           <p>
             {t(

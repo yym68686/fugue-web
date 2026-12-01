@@ -7,6 +7,7 @@ import { fmtBytes, fmtMillicores } from "@/lib/format";
 import UsageCell from "@/components/ResourceUsage";
 import Icon from "@/components/ui/Icon";
 import { useT } from "@/lib/i18n/client";
+import { translateRuntimeStatus } from "@/lib/i18n/status";
 import type { TranslateFn } from "@/lib/i18n/translate";
 
 const STATUS_CHIP: Record<string, string> = {
@@ -278,7 +279,7 @@ export default function ClusterNodeTable({ nodes }: { nodes: ClusterNode[] }) {
                   </div>
                 </td>
                 <td role="cell">
-                  <span className={`chip ${statusChipClass(n.status)}`}>{n.status}</span>
+                  <span className={`chip ${statusChipClass(n.status)}`}>{translateRuntimeStatus(t, n.status)}</span>
                 </td>
                 <td role="cell">
                   <UsageCell

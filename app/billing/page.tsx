@@ -138,11 +138,11 @@ export default withPageTiming('/billing', async function BillingPage() {
       <div className="page">
         <div className="phead">
           <div>
-            <div className="eyebrow">Billing</div>
+            <div className="eyebrow">{t('Billing')}</div>
             <h1>{t('Billing & credits')}</h1>
             <div className="meta">
               <span>{billing ? t('{count} balance changes', { count: events.length }) : t('{count} top-up records', { count: topups.length })}</span>
-              <span>provider · creem</span>
+              <span>{t('Payment provider')} · Creem</span>
             </div>
           </div>
           <div className="actions">
@@ -195,7 +195,7 @@ export default withPageTiming('/billing', async function BillingPage() {
           <div className="panel">
             <div className="panel-h">
               <h3>{t('Pricing')}</h3>
-              <div className="tail eyebrow">price book · {currency}</div>
+              <div className="tail eyebrow">{t('Price book')} · {currency}</div>
             </div>
             <table className="tbl">
               <thead>
@@ -296,7 +296,7 @@ export default withPageTiming('/billing', async function BillingPage() {
           <div className="panel">
             <div className="panel-h">
               <h3>{t('Top-up history')}</h3>
-              <div className="tail eyebrow">{topups.length} total</div>
+              <div className="tail eyebrow">{t('{count} total', { count: topups.length })}</div>
             </div>
             <table className="tbl">
               <thead>
@@ -314,7 +314,7 @@ export default withPageTiming('/billing', async function BillingPage() {
                   <tr key={tp.request_id}>
                     <td>{tp.request_id}</td>
                     <td>{tp.user_email}</td>
-                    <td>{tp.units} units</td>
+                    <td>{t('{count} units', { count: tp.units })}</td>
                     <td>{fmtMoney(tp.amount_cents, tp.currency || 'USD')}</td>
                     <td>
                       <span className={`chip ${statusChip[tp.status] || 'idle'}`}>

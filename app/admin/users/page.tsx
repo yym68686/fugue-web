@@ -72,12 +72,12 @@ function fmtUsd(cents: number): string {
 }
 
 /** Compact CPU/memory usage line, e.g. "1.2 cores · 3.4 GiB". */
-function fmtUsage(summary: BillingSummary | null): string {
+function fmtUsage(summary: BillingSummary | null, t: TranslateFn): string {
   if (!summary?.current_usage) return '—';
   const u = summary.current_usage;
   const parts: string[] = [];
   if (typeof u.cpu_millicores === 'number') {
-    parts.push(`${(u.cpu_millicores / 1000).toFixed(2)} cores`);
+    parts.push(t('{count} cores', { count: (u.cpu_millicores / 1000).toFixed(2) }));
   }
   if (typeof u.memory_bytes === 'number') {
     parts.push(`${(u.memory_bytes / 1024 ** 3).toFixed(2)} GiB`);
@@ -126,7 +126,7 @@ export default withPageTiming('/admin/users', async function AdminUsersPage() {
       <div className="page">
         <div className="phead">
           <div>
-            <div className="eyebrow">Platform · Users</div>
+            <div className="eyebrow">{t("Platform")} · {t("Users")}</div>
             <h1>{t('User management')}</h1>
             <div className="meta">
               <span>{t('{count} users', { count: users.length })}</span>
@@ -192,7 +192,7 @@ export default withPageTiming('/admin/users', async function AdminUsersPage() {
                     </td>
                     <td className="mono">{toppedUp ? fmtUsd(toppedUp) : '—'}</td>
                     <td className="mono">{serviceCount ?? '—'}</td>
-                    <td className="faint mono">{fmtUsage(billing)}</td>
+                    <td className="faint mono">{fmtUsage(billing, t)}</td>
                     <td className="admin-user-disk">
                       {disk ? (
                         <DiskUsageMetric

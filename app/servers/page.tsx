@@ -20,7 +20,7 @@ export default withPageTiming("/servers", async function ServersPage() {
       <div className="page">
         <div className="phead">
           <div>
-            <div className="eyebrow">Servers</div>
+            <div className="eyebrow">{t("Servers")}</div>
             <h1>{t("Server nodes")}</h1>
           </div>
           {workspace && (

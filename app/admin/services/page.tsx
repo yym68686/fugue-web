@@ -146,7 +146,7 @@ export default withPageTiming('/admin/services', async function AdminServicesPag
       <div className="page services-page">
         <div className="phead">
           <div>
-            <div className="eyebrow">Platform · Services</div>
+            <div className="eyebrow">{t("Platform")} · {t("Services")}</div>
             <h1>{t('All services')}</h1>
           </div>
         </div>

@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
+import { translateRuntimeStatus } from "@/lib/i18n/status";
 import {
   fmtBytes,
   fmtDate,
@@ -203,7 +204,7 @@ function ServerCard({ server, now }: { server: ServerView; now: number }) {
             ))}
           </dl>
           <p className="form-hint">
-            {t("Runtime status")}: {r.status}
+            {t("Runtime status")}: {translateRuntimeStatus(t, r.status)}
           </p>
           {r.sharing === "public" && (
             <p>

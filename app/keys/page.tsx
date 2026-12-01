@@ -110,7 +110,7 @@ export default withPageTiming('/keys', async function KeysPage() {
       <div className="page">
         <div className="phead">
           <div>
-            <div className="eyebrow">Access Keys</div>
+            <div className="eyebrow">{t("Access keys")}</div>
             <h1>{t("Access keys")}</h1>
             <div className="meta">
               <span>
@@ -141,7 +141,7 @@ export default withPageTiming('/keys', async function KeysPage() {
                   <div className="nm">
                     {k.label}
                     {k.is_workspace_admin && (
-                      <span className="chip run">admin</span>
+                      <span className="chip run">{t("Admin")}</span>
                     )}
                   </div>
                   <div className="id">

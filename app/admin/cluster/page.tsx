@@ -53,7 +53,7 @@ export default withPageTiming('/admin/cluster', async function AdminClusterPage(
       <div className="page">
         <div className="phead">
           <div>
-            <div className="eyebrow">Platform · Cluster</div>
+            <div className="eyebrow">{t("Platform")} · {t("Cluster")}</div>
             <h1>{t('Cluster')}</h1>
             <div className="meta">
               <span>

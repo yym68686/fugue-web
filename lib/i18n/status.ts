@@ -1,0 +1,44 @@
+import type { TranslateFn } from "./translate";
+
+const statusLabels = new Map([
+  ["active", "Active"],
+  ["building", "Building"],
+  ["database", "Database"],
+  ["degraded", "Degraded"],
+  ["deleting", "Deleting"],
+  ["deployed", "Deployment complete"],
+  ["deploying", "Deploying"],
+  ["disabled", "Disabled"],
+  ["down", "Offline"],
+  ["drain", "Draining"],
+  ["draining", "Draining"],
+  ["error", "Error"],
+  ["failed", "Failed"],
+  ["healthy", "Healthy"],
+  ["idle", "Idle"],
+  ["importing", "Importing"],
+  ["migrating", "Migrating"],
+  ["not ready", "Not ready"],
+  ["notready", "Not ready"],
+  ["not_ready", "Not ready"],
+  ["offline", "Offline"],
+  ["online", "Online"],
+  ["paused", "Paused"],
+  ["pending", "Pending"],
+  ["progressing", "Progressing"],
+  ["queued", "Queued"],
+  ["ready", "Ready"],
+  ["revoked", "Revoked"],
+  ["running", "Running"],
+  ["stopped", "Stopped"],
+  ["unavailable", "Unavailable"],
+  ["unknown", "Unknown"],
+  ["updating", "Updating"],
+]);
+
+export function translateRuntimeStatus(t: TranslateFn, status: string): string {
+  const label = statusLabels.get(status.trim().toLowerCase());
+  if (!label) return status;
+  const translated = t(label);
+  return translated === label ? status : translated;
+}

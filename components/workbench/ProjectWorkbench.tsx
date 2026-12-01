@@ -17,6 +17,7 @@ import { readRuntimeCountryCode } from "@/lib/geo/country";
 import CountryLabel from "@/components/geo/CountryLabel";
 import DiskUsageMetric from "@/components/ui/DiskUsageMetric";
 import { useT } from "@/lib/i18n/client";
+import { translateRuntimeStatus } from "@/lib/i18n/status";
 import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import ProjectSettings from "./ProjectSettings";
@@ -181,7 +182,7 @@ export default function ProjectWorkbench({
           </button>
           <h2>{selected.name}</h2>
           <span className={`chip ${indicator.tone}`}>
-            {indicator.label}
+            {translateRuntimeStatus(t, indicator.label)}
           </span>
           <span className="kind">{selected.kind === "db" ? t("Database") : t("App")}</span>
         </div>
@@ -298,7 +299,7 @@ function ServiceCard({
         <div className="svc-card-phase">
           <span aria-hidden="true" className={`dot ${indicator.tone}${!isDb && indicator.tone === "ok" ? " live" : ""}`} />
           {isDb ? t("Database") : t("App")}
-          {` · ${indicator.label}`}
+          {" · "}{translateRuntimeStatus(t, indicator.label)}
           {countryCode && (
             <>
               <span className="svc-card-sep">·</span>

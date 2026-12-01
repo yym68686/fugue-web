@@ -1,4 +1,5 @@
 import type { ObservedUnreadyReason } from "@/lib/fugue/observed-status";
+import { translateRuntimeStatus } from "@/lib/i18n/status";
 import type { TranslateFn } from "@/lib/i18n/translate";
 
 function shortAge(ms: number): string {
@@ -39,7 +40,7 @@ export function unreadyReasonText(
     case "converging":
       return t("A rollout is still converging on the desired spec.");
     case "phase":
-      return t("The observed phase is {phase}, not deployed.", { phase: reason.phase });
+      return t("The observed phase is {phase}, not deployed.", { phase: translateRuntimeStatus(t, reason.phase) });
     case "endpoint":
       return t("The endpoint has not been proven to be present and ready.");
     case "replicas":

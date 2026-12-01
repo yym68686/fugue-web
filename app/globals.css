@@ -2338,7 +2338,7 @@ button {
 
 .proj-card-h {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
 }
 
@@ -2351,16 +2351,6 @@ button {
   font-size: 14px;
   color: var(--fg);
   font-weight: 500;
-}
-
-.proj-card-title .id {
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--faint);
-  margin-top: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .proj-card-stats {
