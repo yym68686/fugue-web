@@ -31,16 +31,13 @@ export default async function Landing() {
       <main className="lp-main">
         <section className="lp-hero">
           <div className="lp-hero-copy">
-            <div className="lp-eyebrow">Multi-tenant PaaS · on k3s</div>
             <h1>
               {t("Hand your code to Fugue,")}
               <br />
               {t("focus on your ")}<span className="lp-hl">{t("product")}</span>{t(".")}
             </h1>
             <p className="lp-lede">
-              {t(
-                "Connect a GitHub repository to build and deploy automatically. Built-in multi-tenant isolation, secret management, real-time usage and cluster observability — like conducting a fugue, every service is its own voice.",
-              )}
+              {t("Build and deploy automatically from GitHub.")}
             </p>
             <div className="lp-cta">
               <a className="btn primary block" href="/auth/sign-up">
@@ -49,9 +46,6 @@ export default async function Landing() {
               <a className="btn block" href="/auth/sign-in">
                 {t("I already have an account")}
               </a>
-            </div>
-            <div className="lp-trust">
-              <span className="dot ok"></span> {t("One-click sign-in with Google / GitHub, or sign up with email")}
             </div>
           </div>
 
@@ -141,7 +135,6 @@ export default async function Landing() {
 
         <section className="lp-final">
           <h2>{t("Ready to deploy?")}</h2>
-          <p>{t("From blank to a live service in minutes.")}</p>
           <a className="btn primary" href="/auth/sign-up">
             {t("Create account")}
           </a>

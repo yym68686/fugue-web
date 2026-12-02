@@ -14,7 +14,6 @@ export function PricingDetails({ locale }: { locale: Locale }) {
   return <div className="pricing-details">
     <div className="pricing-intro">
       <div>
-        <div className="lp-eyebrow">{text("PREPAID HOSTING", "预付费托管")}</div>
         <h2>{text("Start with $5 in credits", "$5 起充值")}</h2>
         <p className="doc-p">{text("Buy credits once. Hosting charges are deducted hourly from your balance. No automatic renewal or automatic top-up.", "一次性购买额度，托管费用逐小时从余额扣除。没有自动续订或自动充值。")}</p>
       </div>
@@ -22,7 +21,7 @@ export function PricingDetails({ locale }: { locale: Locale }) {
         <span>{text("Preset credit amounts", "预设充值金额")}</span>
         <div className="pricing-amounts">{TOPUP_PRESETS.map((amount) => <span key={amount}>${amount}</span>)}</div>
         <p>{text(`Custom top-ups: $${MIN_TOPUP_USD}–$${MAX_TOPUP_USD.toLocaleString("en-US")} in whole USD.`, `自定义充值：$${MIN_TOPUP_USD}–$${MAX_TOPUP_USD.toLocaleString("en-US")}，以整数美元为单位。`)}</p>
-        <p>{text("These are credit purchases, not monthly plans. Applicable taxes are shown at checkout.", "以上为额度购买金额，不是包月套餐。适用税费在收银台展示。")}</p>
+        <p>{text("Applicable taxes are shown at checkout.", "适用税费在收银台展示。")}</p>
       </div>
     </div>
     {book ? <>

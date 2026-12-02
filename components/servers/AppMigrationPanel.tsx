@@ -86,11 +86,6 @@ export default function AppMigrationPanel({
         <h3>{t("Move service to another server")}</h3>
       </div>
       <div className="runtime-management">
-        <p className="form-hint">
-          {t(
-            "Preview checks storage, databases, images and placement. A successful preview does not move the service.",
-          )}
-        </p>
         {settings.loading && !settings.data && <LoadingRegion name="migration-target" label={t("Loading…")}><FormSkeleton layout="stacked" rows={1} /></LoadingRegion>}
         {settings.error && (
           <div className="wb-alert err" role="alert">

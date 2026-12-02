@@ -110,7 +110,6 @@ export default withPageTiming('/keys', async function KeysPage() {
       <div className="page">
         <div className="phead">
           <div>
-            <div className="eyebrow">{t("Access keys")}</div>
             <h1>{t("Access keys")}</h1>
             <div className="meta">
               <span>

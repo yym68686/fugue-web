@@ -165,9 +165,6 @@ function EmailLinkPanel({
         <h3>{t("Email sign-in link")}</h3>
       </div>
       <div className="prof-body">
-        <p className="prof-desc">
-          {t("Receive a one-time sign-in link by email. No password required.")}
-        </p>
         {notice && <div className="prof-alert ok">{notice}</div>}
         {error && <div className="prof-alert err">{error}</div>}
         <div className="prof-actions">

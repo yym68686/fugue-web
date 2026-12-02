@@ -43,7 +43,6 @@ export default function GitHubAppPanel({ appId }: { appId: string }) {
   return <section className="panel">
     <div className="panel-h"><h3>{t("GitHub App image notifications")}</h3></div>
     <div className="form">
-      <p className="sub">{t("After a successful workflow publishes your image, GitHub notifies Fugue to sync it immediately. Image polling remains a fallback.")}</p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{t(notice)}</p>}
       {loading && !data && <LoadingRegion name="github-image-settings" label={t("Loading…")}><FormSkeleton layout="stacked" rows={3} /></LoadingRegion>}

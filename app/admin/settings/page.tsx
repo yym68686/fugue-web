@@ -30,12 +30,12 @@ async function AdminSettingsContent() {
   ]);
   return (
     <div className="page">
-      <div className="phead"><div><h1>{t("Platform settings")}</h1><p className="muted">{t("Configure management credentials for project object storage. Saved secrets are never displayed.")}</p></div></div>
+      <div className="phead"><h1>{t("Platform settings")}</h1></div>
       <ObjectStorageSettings provider="cloudflare-r2" initial={r2} />
       <ObjectStorageSettings provider="backblaze-b2" initial={b2} />
       <section className="panel mt-4 p-4">
         <h2>{t("External integrations")}</h2>
-        <p className="muted">{t("Rotate credentials for existing integrations. Changes apply immediately; verify them with the provider. Initial setup and account identifiers stay in deployment configuration.")}</p>
+        <p className="muted">{t("Credential changes take effect immediately. Initial setup and account IDs are configured at deployment.")}</p>
         <ul className="mt-3 space-y-3">
           {integrations?.map(({ name, credentials }) => (
             <li key={name}><strong>{t(name)}</strong>

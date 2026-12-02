@@ -18,7 +18,8 @@ export default async function TemplatePage({ params }: { params: Promise<{ token
             <div className="eyebrow">{t("Shared template")}</div>
             <h1>{template.name}</h1>
             <div className="meta">
-              {template.description || t("Reusable Fugue deployment")} · {t(count === 1 ? "{count} app" : "{count} apps", { count })}
+              {template.description && `${template.description} · `}
+              {t(count === 1 ? "{count} app" : "{count} apps", { count })}
             </div>
           </div>
         </div>

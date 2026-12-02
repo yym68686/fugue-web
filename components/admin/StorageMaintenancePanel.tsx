@@ -74,7 +74,6 @@ export default function StorageMaintenancePanel() {
   }
   return <section className="panel admin-storage-section">
     <h2>{t("Storage maintenance jobs")}</h2>
-    <p className="muted">{t("Preview first. Execution checks current references again. Longhorn shared blocks are reclaimed only by its engine.")}</p>
     <form className="admin-storage-heading" onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
       <label>{t("Operation")}<select value={kind} disabled={busy} onChange={(event) => {
         setKind(event.target.value as Kind); setScope(""); setPreviewId("");

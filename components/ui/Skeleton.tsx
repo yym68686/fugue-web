@@ -88,7 +88,7 @@ export function MetricsSkeleton({
 }: {
   layout?: "kpi" | "overview" | "services" | "storage";
   count?: number;
-  notes?: boolean;
+  notes?: boolean | readonly number[];
 }) {
   const grid = { kpi: "kpi-row", overview: "pstat", services: "services-stats", storage: "admin-storage-summary" }[layout];
   const item = { kpi: "kpi", overview: "pstat-item", services: "services-stat", storage: "panel" }[layout];
@@ -98,7 +98,7 @@ export function MetricsSkeleton({
         <div className={`${item} sk-stagger`} key={i}>
           <Bone width={i % 2 ? 64 : 82} size="hint" />
           <Bone width={48 + (i % 3) * 14} size="heading" />
-          {notes && <Bone width={92} size="hint" />}
+          {(notes === true || (notes !== false && notes.includes(i))) && <Bone width={92} size="hint" />}
         </div>
       ))}
     </div>

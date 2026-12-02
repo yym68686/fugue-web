@@ -138,10 +138,8 @@ export default withPageTiming('/billing', async function BillingPage() {
       <div className="page">
         <div className="phead">
           <div>
-            <div className="eyebrow">{t('Billing')}</div>
             <h1>{t('Billing & credits')}</h1>
             <div className="meta">
-              <span>{billing ? t('{count} balance changes', { count: events.length }) : t('{count} top-up records', { count: topups.length })}</span>
               <span>{t('Payment provider')} · Creem</span>
             </div>
           </div>
@@ -163,7 +161,7 @@ export default withPageTiming('/billing', async function BillingPage() {
             <div className="v">
               {billing ? fmtMicro(billing.balance_microcents, currency) : fmtMoney(totalCents)}
             </div>
-            <div className="d">{billing ? t('Available balance') : (locale === 'zh-CN' ? '余额暂不可用' : 'Balance unavailable')}</div>
+            {!billing && <div className="d">{locale === 'zh-CN' ? '余额暂不可用' : 'Balance unavailable'}</div>}
           </div>
           <div className="kpi">
             <div className="k">{t('Current rate')}</div>
@@ -178,12 +176,12 @@ export default withPageTiming('/billing', async function BillingPage() {
             <div className="v">
               {billing ? fmtMicro(billing.monthly_estimate_microcents, currency) : '—'}
             </div>
-            <div className="d">{billing ? t('{count} hr/month', { count: billing.price_book.hours_per_month }) : '—'}</div>
+            {billing && <div className="d">{t('{count} hr/month', { count: billing.price_book.hours_per_month })}</div>}
           </div>
           <div className="kpi">
             <div className="k">{t('Runway')}</div>
             <div className="v">{billing ? fmtRunway(billing.runway_hours, t) : '—'}</div>
-            <div className="d">{pendingCount > 0 ? t('{count} pending payment', { count: pendingCount }) : t('At current rate')}</div>
+            {pendingCount > 0 && <div className="d">{t('{count} pending payment', { count: pendingCount })}</div>}
           </div>
         </div>
 
@@ -195,7 +193,7 @@ export default withPageTiming('/billing', async function BillingPage() {
           <div className="panel">
             <div className="panel-h">
               <h3>{t('Pricing')}</h3>
-              <div className="tail eyebrow">{t('Price book')} · {currency}</div>
+              <div className="tail eyebrow">{currency}</div>
             </div>
             <table className="tbl">
               <thead>

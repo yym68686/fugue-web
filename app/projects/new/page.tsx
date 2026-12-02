@@ -49,15 +49,7 @@ async function NewProjectContent({ email }: { email: string }) {
     <div className="page">
       <div className="phead">
         <div>
-          <div className="eyebrow">{t("Projects")} / {t("New project")}</div>
           <h1>{t("New project")}</h1>
-          <div className="meta">
-            <span>
-              {t(
-                "Create a project from GitHub, a container image, or a source archive and deploy your first app",
-              )}
-            </span>
-          </div>
         </div>
         <div className="actions">
           <Link className="btn ghost" href="/projects">

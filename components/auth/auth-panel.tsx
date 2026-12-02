@@ -225,11 +225,6 @@ export function AuthPanel({
     <div className="auth-card">
       <div className="auth-head">
         <h1>{isSignUp ? t("Create account") : t("Sign in to Fugue")}</h1>
-        <p>
-          {isSignUp
-            ? t("Sign up to deploy apps and manage secrets and billing.")
-            : t("Use your account to continue to the console.")}
-        </p>
       </div>
 
       <p className="auth-policy">
@@ -404,7 +399,6 @@ export function AuthPanel({
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
             />
-            <span className="auth-hint">{t("We'll email you a sign-in link.")}</span>
           </div>
           <button type="submit" className="btn primary block" disabled={busy}>
             {loading === "email" ? t("Sending…") : t("Send sign-in link")}
@@ -414,13 +408,9 @@ export function AuthPanel({
 
       <div className="auth-foot">
         {isSignUp ? (
-          <>
-            {t("Already have an account?")}<a href={`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`}>{t("Sign in")}</a>
-          </>
+          <a href={`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`}>{t("Sign in")}</a>
         ) : (
-          <>
-            {t("Don't have an account?")}<a href={`/auth/sign-up?returnTo=${encodeURIComponent(returnTo)}`}>{t("Sign up")}</a>
-          </>
+          <a href={`/auth/sign-up?returnTo=${encodeURIComponent(returnTo)}`}>{t("Sign up")}</a>
         )}
       </div>
     </div>

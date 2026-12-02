@@ -126,7 +126,6 @@ export default withPageTiming('/admin/users', async function AdminUsersPage() {
       <div className="page">
         <div className="phead">
           <div>
-            <div className="eyebrow">{t("Platform")} · {t("Users")}</div>
             <h1>{t('User management')}</h1>
             <div className="meta">
               <span>{t('{count} users', { count: users.length })}</span>

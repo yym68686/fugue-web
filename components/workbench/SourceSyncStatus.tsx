@@ -21,7 +21,6 @@ export function SourceSyncStatus({ app, now }: { app: Pick<ConsoleAppDetail, 'or
   return (
     <div className="source-sync-status">
       <p><span className={`chip ${view.tone}`}>{t(view.label)}</span></p>
-      <p className="faint">{t('Fugue checks this branch automatically. A new commit queues a build; no GitHub webhook is required.')}</p>
       {view.waitingForBuild && <p>{t('GitHub is bound. The running version still uses the previous build until the first GitHub deployment succeeds.')}</p>}
       <dl>
         {dates.map(([label, value]) => value && (

@@ -27,16 +27,11 @@ export function FinalizePanel() {
     <div className="auth-card">
       <div className="auth-head">
         <h1>{t("Completing sign-in")}</h1>
-        <p>{t("Securely establishing your session, please wait…")}</p>
       </div>
 
-      {missing ? (
+      {missing && (
         <div className="auth-alert" role="alert" style={{ marginBottom: 14 }}>
           {t("No sign-in token found. Please start sign-in again.")}
-        </div>
-      ) : (
-        <div className="auth-alert ok" style={{ marginBottom: 14 }}>
-          {submitting ? t("Establishing session…") : t("Sign-in token is ready.")}
         </div>
       )}
 
@@ -58,7 +53,7 @@ export function FinalizePanel() {
       </form>
 
       <div className="auth-foot">
-        {t("Having trouble?")}<a href="/auth/sign-in">{t("Sign in again")}</a>
+        <a href="/auth/sign-in">{t("Sign in again")}</a>
       </div>
     </div>
   );

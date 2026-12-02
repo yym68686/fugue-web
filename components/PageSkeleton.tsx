@@ -3,20 +3,20 @@ import { Bone, FormSkeleton, LoadingRegion, MetricsSkeleton, PanelSkeleton, Tabl
 import { ProjectBodySkeleton } from "@/components/workbench/WorkbenchSkeleton";
 import { getRequestI18n } from "@/lib/i18n/server";
 
-type PageHeader = { title: string; eyebrow?: boolean; meta?: number; action?: number };
+type PageHeader = { title: string; meta?: number; action?: number };
 
 const pages = {
   projects: { title: "Projects", meta: 95, action: 102 },
-  project: { title: "Project", eyebrow: true, meta: 250, action: 112 },
-  "new-project": { title: "New project", eyebrow: true, meta: 480, action: 112 },
-  billing: { title: "Billing", eyebrow: true, meta: 175, action: 100 },
-  keys: { title: "Access keys", eyebrow: true, meta: 84, action: 94 },
-  servers: { title: "Server nodes", eyebrow: true, action: 122 },
-  cluster: { title: "Cluster", eyebrow: true, meta: 160 },
-  services: { title: "All services", eyebrow: true },
-  users: { title: "User management", eyebrow: true, meta: 220 },
+  project: { title: "Project", meta: 218, action: 112 },
+  "new-project": { title: "New project", action: 112 },
+  billing: { title: "Billing", meta: 126, action: 100 },
+  keys: { title: "Access keys", meta: 84, action: 94 },
+  servers: { title: "Server nodes", action: 122 },
+  cluster: { title: "Cluster", meta: 160 },
+  services: { title: "All services" },
+  users: { title: "User management", meta: 220 },
   "admin-storage": { title: "Platform object storage", action: 126 },
-  "admin-settings": { title: "Platform settings", meta: 530 },
+  "admin-settings": { title: "Platform settings" },
 } satisfies Record<string, PageHeader>;
 
 type Page = keyof typeof pages;
@@ -129,7 +129,7 @@ function ServerInventory() {
 function BillingSkeleton() {
   return (
     <>
-      <MetricsSkeleton notes />
+      <MetricsSkeleton notes={[1, 2]} />
       <div className="sk-panels">
         <PanelSkeleton><FormSkeleton rows={3} action /></PanelSkeleton>
         <PanelSkeleton><TableSkeleton columns={["text", "text", "text"]} /></PanelSkeleton>
@@ -166,7 +166,7 @@ function NewProjectSkeleton() {
   return (
     <div className="wizard">
       <div className="panel wizard-block">
-        <div className="wizard-block-h sk-stack"><Bone width={58} size="hint" /><Bone width={168} size="heading" /></div>
+        <div className="wizard-block-h"><Bone width={168} size="heading" /></div>
         <div className="wizard-src">
           {[94, 100, 88].map(width => <div className="src-card sk-stagger" key={width}><Bone width={22} size="icon" /><Bone width={width} /><Bone width="83%" size="hint" /></div>)}
         </div>
@@ -221,7 +221,7 @@ export default function PageSkeleton({ page }: { page: Page }) {
 
 export async function PageLoadingContent({ page }: { page: Page }) {
   const { t } = await getRequestI18n();
-  const { title, eyebrow, meta, action }: PageHeader = pages[page];
+  const { title, meta, action }: PageHeader = pages[page];
   const pageClass = page === "admin-storage" ? "admin-storage-page" : page === "services" ? "services-page" : "";
   return (
     <LoadingRegion name={page} label={`${t(title)} · ${t("Loading…")}`} className={`page page-skeleton ${pageClass}`}>
@@ -234,7 +234,6 @@ export async function PageLoadingContent({ page }: { page: Page }) {
       )}
       <div className="phead">
         <div className="sk-stack sk-page-heading">
-          {eyebrow && <Bone width={82} size="hint" />}
           <Bone width={page === "project" ? 212 : 265} size="title" />
           {meta && <Bone width={meta} size="line" />}
         </div>

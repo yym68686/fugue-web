@@ -12,19 +12,6 @@ import {
 import type { BillingSummary } from "@/lib/fugue/console";
 import { useT } from "@/lib/i18n/client";
 
-const MICRO_CENTS_PER_DOLLAR = 100_000_000;
-
-/** Format a microcents value as a currency string (extra precision for tiny rates). */
-function fmtMoney(microcents: number, currency = "USD"): string {
-  const amount = microcents / MICRO_CENTS_PER_DOLLAR;
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: amount !== 0 && Math.abs(amount) < 0.01 ? 6 : 2,
-  }).format(amount);
-}
-
 export function BillingCapEditor({ initial }: { initial: BillingSummary }) {
   const t = useT();
   const router = useRouter();
@@ -34,17 +21,12 @@ export function BillingCapEditor({ initial }: { initial: BillingSummary }) {
   const [storageGiB, setStorageGiB] = useState(() => String(savedCap.storageGibibytes));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-
-  const book = initial.price_book;
-  const currency = book.currency || "USD";
   const draft = readManagedCapDraft(cpuCores, memoryGiB, storageGiB);
-  const estimate = draft && estimateManagedCap(draft, book);
+  const estimate = draft && estimateManagedCap(draft, initial.price_book);
   const dirty = !draft || !sameManagedCap(draft, savedCap);
 
   function edit(setter: (value: string) => void, value: string) {
     setter(value);
-    setSaved(false);
     setError(null);
   }
 
@@ -62,7 +44,6 @@ export function BillingCapEditor({ initial }: { initial: BillingSummary }) {
       setCpuCores(String(confirmed.cpuMillicores / 1000));
       setMemoryGiB(String(confirmed.memoryMebibytes / 1024));
       setStorageGiB(String(confirmed.storageGibibytes));
-      setSaved(true);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? t(err.message) : t("Save failed"));
@@ -126,25 +107,17 @@ export function BillingCapEditor({ initial }: { initial: BillingSummary }) {
             onChange={(e) => edit(setStorageGiB, e.target.value)}
           />
         </div>
-        <p className="form-hint">
-          {estimate ? t("At the current caps, an estimated {hourly}/hr · {monthly}/month ({hours} hr/month). Actual charges accrue hourly from your credit balance based on the caps.", {
-            hourly: fmtMoney(estimate.hourly, currency),
-            monthly: fmtMoney(estimate.monthly, currency),
-            hours: book.hours_per_month,
-          }) : t(draft
-            ? "The estimated cost exceeds the supported range."
-            : "Resource caps must be non-negative whole numbers in millicores, MiB, and GiB.")}
-        </p>
-        <p className="form-hint">
-          {t("This changes the workspace quota, not the size of an existing app volume.")}
-        </p>
+        {!estimate && (
+          <div role="alert" className="wb-alert err" style={{ marginBottom: 0 }}>
+            {t(draft
+              ? "The estimated cost exceeds the supported range."
+              : "Resource caps must be non-negative whole numbers in millicores, MiB, and GiB.")}
+          </div>
+        )}
         {error && (
           <div role="alert" className="wb-alert err" style={{ marginBottom: 0 }}>
             {error}
           </div>
-        )}
-        {saved && !dirty && !error && (
-          <div role="status" className="form-hint">{t("Saved.")}</div>
         )}
         <div className="form-foot" style={{ padding: 0, border: "none" }}>
           <button type="submit" className="btn primary" disabled={saving || !dirty || !estimate}>

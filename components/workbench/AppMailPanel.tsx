@@ -45,7 +45,7 @@ export default function AppMailPanel({ appId }: { appId: string }) {
   return <section className="panel app-mail" aria-label={t("Application mail")}>
     <div className="panel-h"><h3>{t("Application mail")}</h3><button type="button" className="btn ghost" onClick={refresh}>{t("Refresh")}</button></div>
     <div className="form">
-      <p className="sub">{t("Mail is limited to this application's own subdomain. Platform-root addresses and catch-all routing are unavailable.")}</p>
+      {!data && !loading && !error && <p className="sub">{t("App subdomains only; no root-domain or catch-all mail.")}</p>}
       {loading && !data && <LoadingRegion name="application-mail" label={t("Loading…")}><FormSkeleton layout="stacked" rows={1} /></LoadingRegion>}
       {error && <p className="wb-alert err" role="alert">{error}</p>}
       {!loading && !error && !data && <div className="form-row"><label htmlFor={`mail-name-${appId}`}>{t("Mailbox name")}</label><input id={`mail-name-${appId}`} className="input mono" value={localPart} onChange={event => setLocalPart(event.target.value)} maxLength={64} autoComplete="off" /></div>}
@@ -55,7 +55,6 @@ export default function AppMailPanel({ appId }: { appId: string }) {
         {data.provider && <>
           <div className="form-row"><label>{t("Transport")}</label><span>{t("Send")}: {data.provider.sendingReady ? t("Configured") : t("Pending")} / {t("Receive")}: {data.provider.receivingReady ? t("Configured") : t("Pending")}</span></div>
           {setupMessage && <p className="sub" role="status">{t(setupMessage)}</p>}
-          <p className="sub">{t("Transport configuration is not proof of DNS propagation or external delivery.")}</p>
           {data.provider.mxHost && <div className="form-row"><label>MX</label><span className="mono">{data.provider.mxHost}</span></div>}
           <div className="form-row"><label>{t("Messages")}</label><span>{data.provider.usage.messageCount} · {data.provider.usage.attachmentBytes} B</span></div>
           <div className="form-row"><label>{t("Outbound delivery jobs")}</label><span>{data.provider.usage.outbound.map(job => `${job.status}: ${job.count}`).join(" · ") || t("None")}</span></div>
@@ -68,8 +67,8 @@ export default function AppMailPanel({ appId }: { appId: string }) {
         </>}
         {state === "active" && <div>
           <ActionButton onAction={async () => setDNS(await callConsole<AppMailDNSObservation>(`${path}/dns`, { method: "GET" }))}>{t("Check mail DNS")}</ActionButton>
-          <p className="sub">{t("Read-only recursive DNS observation. This does not change DNS or prove global propagation, SMTP reachability, or delivery.")}</p>
           {currentDNS && <>
+            <p className="sub">{t("DNS observation only; it does not verify delivery.")}</p>
             <p role="status">{t("Mail DNS")}: {t(currentDNS.status === "verified" ? "Records match" : currentDNS.status === "unconfigured" ? "No mail DNS policy" : currentDNS.status === "inactive" ? "Mail DNS inactive" : "Pending DNS checks")} · {currentDNS.checked_at}</p>
             {currentDNS.records.map((record, i) => <div className="form-row" key={`${record.hostname}-${record.type}-${i}`}>
               <span className="mono">{record.hostname} {record.type}</span>

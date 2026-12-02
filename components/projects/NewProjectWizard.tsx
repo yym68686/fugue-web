@@ -235,7 +235,6 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
       {/* source selector */}
       <section className="panel wizard-block">
         <div className="wizard-block-h">
-          <span className="eyebrow">{t("Source")}</span>
           <h2 id="deploy-source">{t("Where to deploy from")}</h2>
         </div>
         <div className="wizard-src" role="group" aria-labelledby="deploy-source">
@@ -257,7 +256,6 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
       {/* per-source fields */}
       <section className="panel wizard-block">
         <div className="wizard-block-h">
-          <span className="eyebrow">{t("Source configuration")}</span>
           <h2>{t(source === "github" ? "GitHub repository" : source === "image" ? "Container image" : "Source archive")}</h2>
         </div>
 

@@ -7,7 +7,6 @@ import type { MessageCatalog } from "@/lib/i18n/translate";
 export const zhCN = {
   // --- GitHub App image notifications ---
   "GitHub App image notifications": "GitHub App 镜像更新通知",
-  "After a successful workflow publishes your image, GitHub notifies Fugue to sync it immediately. Image polling remains a fallback.": "发布镜像的工作流成功后，GitHub 会通知 Fugue 立即检查并同步镜像；镜像轮询仍作为兜底。",
   "GitHub App installed. Save the repository link to enable notifications.": "GitHub App 已安装。保存仓库绑定后才会启用通知。",
   "GitHub App installation could not be verified. Check repository access and try again.": "无法验证 GitHub App 安装，请检查仓库权限后重试。",
   "GitHub App is not configured by this Fugue installation.": "此 Fugue 实例尚未配置 GitHub App。",
@@ -40,7 +39,6 @@ export const zhCN = {
   "Request was rejected. Refresh and try again.": "请求被拒绝，请刷新后重试。",
   "The service returned an invalid response. Refresh and try again.": "服务返回了无效响应，请刷新后重试。",
   "Storage maintenance jobs": "存储维护任务",
-  "Preview first. Execution checks current references again. Longhorn shared blocks are reclaimed only by its engine.": "先预览再执行。执行时会重新检查当前引用；Longhorn 共享块仅由引擎回收。",
   "Policy ID (empty: enabled policies)": "策略 ID（留空：已启用的策略）",
   "Workspace ID": "工作区 ID",
   "Execute with safety checks": "通过安全检查后执行",
@@ -75,7 +73,7 @@ export const zhCN = {
   "Check mail DNS": "检查邮件 DNS",
   "Mail DNS": "邮件 DNS",
   "Mail DNS inactive": "邮件 DNS 未启用",
-  "Read-only recursive DNS observation. This does not change DNS or prove global propagation, SMTP reachability, or delivery.": "这是递归 DNS 的只读观察，不会修改 DNS，也不能证明全球生效、SMTP 可达或邮件送达。",
+  "DNS observation only; it does not verify delivery.": "仅查看 DNS，不验证邮件送达。",
   "Records match": "记录匹配",
   "No mail DNS policy": "尚未配置邮件 DNS 策略",
   "Pending DNS checks": "DNS 核验待完成",
@@ -94,11 +92,10 @@ export const zhCN = {
   "Disable mailbox Web login": "禁用邮箱网页登录",
   "Copy this mailbox password now. It is shown once. Sign in using the mailbox address and Mailbox account type, not a platform account.": "请立即复制邮箱密码，它仅显示一次。使用邮箱地址，并选择邮箱账户类型登录，不是平台账户。",
   "New mailbox Web password": "新邮箱网页登录密码",
-  "Mail is limited to this application's own subdomain. Platform-root addresses and catch-all routing are unavailable.": "邮件仅限本应用的子域名，不提供平台根域地址或全域收件。",
+  "App subdomains only; no root-domain or catch-all mail.": "仅限应用子域名，不支持根域名或全域收件。",
   "Mailbox name": "邮箱名称",
   "Pending reconciliation": "等待应用配置",
   "Transport": "邮件传输",
-  "Transport configuration is not proof of DNS propagation or external delivery.": "传输已配置不代表 DNS 已生效或外部邮件已送达。",
   "Create scoped API/JMAP key": "创建受限 API/JMAP 密钥",
   "Revoke this mail credential?": "撤销此邮件凭据？",
   "Copy this key now. It is shown once and is limited to the selected mailbox.": "请立即复制密钥。它仅显示一次，且只能访问所选邮箱。",
@@ -230,7 +227,6 @@ export const zhCN = {
   "Move service to another server": "迁移服务到其他服务器",
   "Move service": "迁移服务",
   "Preview migration": "预检迁移",
-  "Preview checks storage, databases, images and placement. A successful preview does not move the service.": "预检会检查存储、数据库、镜像和部署位置。预检通过不会自动迁移服务。",
   "Migration preview passed": "迁移预检通过",
   "Migration is blocked": "迁移被阻止",
   "Planned steps": "计划步骤",
@@ -313,13 +309,10 @@ export const zhCN = {
   "Services table": "服务列表",
   "Status unavailable": "状态暂不可用",
   "Payment provider": "支付服务商",
-  "Price book": "价目表",
   "{count} units": "{count} 单位",
   "{count} cores": "{count} 核",
   "Applicable taxes are shown at checkout.": "适用税费会在结账时显示。",
-  "Multi-tenant PaaS on k3s": "基于 k3s 的多租户托管平台",
   "Shared template": "共享模板",
-  "Reusable Fugue deployment": "可复用的 Fugue 部署",
   "{count} app": "{count} 个应用",
   "Share template": "共享模板",
   "Share as template": "共享为模板",
@@ -334,7 +327,6 @@ export const zhCN = {
   "Email sign-in enabled.": "已启用邮件链接登录。",
   "Email sign-in disabled.": "已停用邮件链接登录。",
   "Email sign-in link": "邮件登录链接",
-  "Receive a one-time sign-in link by email. No password required.": "通过邮件接收一次性登录链接，无需密码。",
   "Keep at least one sign-in method.": "请至少保留一种登录方式。",
   "Disable email link": "停用邮件链接登录",
   "Enable email link": "启用邮件链接登录",
@@ -381,9 +373,8 @@ export const zhCN = {
   "Platform object storage": "平台对象存储",
   "Platform settings": "平台设置",
   "R2 inventory complete": "R2 账户清单完整",
-  "Configure management credentials for project object storage. Saved secrets are never displayed.": "配置项目对象存储的管理凭据。已保存的密钥不会显示。",
   "External integrations": "外部服务集成",
-  "Rotate credentials for existing integrations. Changes apply immediately; verify them with the provider. Initial setup and account identifiers stay in deployment configuration.": "为已接入的服务轮换密钥。保存后立即生效，请到服务商侧验证。首次接入和账户标识仍由部署配置管理。",
+  "Credential changes take effect immediately. Initial setup and account IDs are configured at deployment.": "凭据变更立即生效。首次接入和账户 ID 由部署配置管理。",
   "Deployment only": "仅使用部署配置",
   "Admin override active": "正在使用管理员设置",
   "Deployment default": "正在使用部署默认值",
@@ -563,12 +554,9 @@ export const zhCN = {
   "focus on your ": "专注你的",
   product: "产品",
   ".": "。",
-  "Connect a GitHub repository to build and deploy automatically. Built-in multi-tenant isolation, secret management, real-time usage and cluster observability — like conducting a fugue, every service is its own voice.":
-    "连接 GitHub 仓库即可自动构建与部署。内建多租户隔离、密钥管理、实时用量与集群可观测——像指挥一部赋格，每个服务都是一条独立声部。",
+  "Build and deploy automatically from GitHub.": "连接 GitHub，自动构建和部署。",
   "Get started free": "免费开始",
   "I already have an account": "我已有账号",
-  "One-click sign-in with Google / GitHub, or sign up with email":
-    "Google / GitHub 一键登录，或邮箱注册",
   "Connect a repository": "连接仓库",
   "Authorize GitHub and pick a repository. Fugue reads the branch and prepares the build.":
     "授权 GitHub，选中一个仓库。Fugue 读取分支并准备构建。",
@@ -591,15 +579,12 @@ export const zhCN = {
   "Cluster health, service overview, audit events, and top-up billing, all on one screen.":
     "集群健康、服务概览、审计事件与充值账单，一屏尽览。",
   "Ready to deploy?": "准备好部署了吗？",
-  "From blank to a live service in minutes.": "几分钟内从空白到线上服务。",
   "Create account": "创建账号",
 
   // --- docs page ---
   Docs: "文档",
   Home: "首页",
   "Deploy from your terminal": "在终端里完成部署",
-  "Install the fugue CLI, create your first API key, and ship a service from your terminal in a few minutes.":
-    "安装 fugue CLI，创建你的第一个 API 密钥，几分钟内就能从终端发布一个服务。",
   "On this page": "本页内容",
   "Install the CLI": "安装 CLI",
   "Get your first API key": "获取你的第一个 API 密钥",
@@ -652,26 +637,11 @@ export const zhCN = {
   "Show the full command reference": "显示完整的命令参考",
 
   // --- auth: sign-in / sign-up / handoff / shell ---
-  "Hand your code to Fugue and focus on your product.":
-    "把代码交给 Fugue，专注你的产品。",
-  "Connect a GitHub repo to build and deploy automatically, with built-in multi-tenant isolation, secret management, and usage billing.":
-    "连接 GitHub 仓库即可自动构建与部署，内建多租户隔离、密钥管理与用量计费。",
-  "One-click deploy from GitHub with automatic builds":
-    "一键从 GitHub 部署，自动构建",
-  "A dedicated tenant and secrets for every workspace":
-    "每个工作空间独立租户与密钥",
-  "Real-time usage, billing, and cluster observability":
-    "实时用量、账单与集群可观测",
   "Completing sign-in": "正在完成登录",
-  "Securely establishing your session, please wait…":
-    "正在安全地建立你的会话，请稍候…",
   "No sign-in token found. Please start sign-in again.":
     "未找到登录令牌。请重新发起登录。",
-  "Establishing session…": "正在建立会话…",
-  "Sign-in token is ready.": "登录令牌已就绪。",
   "Processing…": "处理中…",
   "Complete sign-in": "完成登录",
-  "Having trouble?": "遇到问题？",
   "Sign in again": "重新登录",
   "Request failed ({status}).": "请求失败（{status}）。",
   "Too many attempts. Please try again later.": "尝试过于频繁，请稍后再试。",
@@ -731,9 +701,6 @@ export const zhCN = {
     "请用发起注册的浏览器打开此链接，或重新注册。",
   "Open the Fugue sign-up page to register.": "请打开 Fugue 注册页面完成注册。",
   "Sign in to Fugue": "登录 Fugue",
-  "Sign up to deploy apps and manage secrets and billing.":
-    "注册后即可部署应用、管理密钥与账单。",
-  "Use your account to continue to the console.": "使用你的账号继续访问控制台。",
   "Redirecting…": "跳转中…",
   "Continue with GitHub": "使用 GitHub 继续",
   "Continue with Google": "使用 Google 继续",
@@ -742,11 +709,8 @@ export const zhCN = {
   "Your name": "你的名字",
   "At least {min} characters.": "至少 {min} 个字符。",
   "Confirm password": "确认密码",
-  "We'll email you a sign-in link.": "我们会发送一封登录链接邮件给你。",
   "Sending…": "发送中…",
   "Send sign-in link": "发送登录链接",
-  "Already have an account?": "已有账号？",
-  "Don't have an account?": "还没有账号？",
   "Sign up": "注册",
 
   // --- auth error messages (lib/auth/error-messages.ts) ---
@@ -765,8 +729,6 @@ export const zhCN = {
 
   // --- projects list / overview ---
   "New project": "新建项目",
-  "Create a project from GitHub, a container image, or a source archive and deploy your first app":
-    "从 GitHub、容器镜像或源码归档创建项目并部署首个应用",
   "Back to projects": "返回项目",
   "{count} projects": "{count} 个项目",
   "No workspace created yet": "尚未创建工作空间",
@@ -884,7 +846,6 @@ export const zhCN = {
   "Failed to create project": "创建失败",
   Source: "来源",
   "Where to deploy from": "从哪里部署",
-  "Source configuration": "来源配置",
   "Source archive": "源码归档",
   "Repository URL *": "仓库地址 *",
   "https://github.com/owner/repo or owner/repo":
@@ -1180,7 +1141,6 @@ export const zhCN = {
   "Apps required before deployment": "部署前必须就绪的应用",
   "GitHub check status needs refresh": "GitHub 检查记录已过期，需刷新状态",
   "Latest GitHub check succeeded": "最近一次 GitHub 检查成功",
-  "Fugue checks this branch automatically. A new commit queues a build; no GitHub webhook is required.": "Fugue 会自动检查此分支，发现新提交后排队构建，无需配置 GitHub webhook。",
   "GitHub is bound. The running version still uses the previous build until the first GitHub deployment succeeds.": "GitHub 已绑定。首次 GitHub 部署成功前，运行版本仍使用之前的构建。",
   "Last GitHub check": "上次 GitHub 检查",
   "Last successful GitHub check": "上次 GitHub 检查成功",
@@ -1302,8 +1262,6 @@ export const zhCN = {
   "Usage charge": "用量扣费",
   "{count} GiB storage": "{count} GiB 存储",
   "Billing & credits": "账单与额度",
-  "{count} balance changes": "{count} 笔余额变动",
-  "{count} top-up records": "{count} 笔充值记录",
   "Add credits": "充值额度",
   "Amount (USD)": "金额（美元）",
   "Or enter a custom amount": "或输入自定义金额",
@@ -1321,7 +1279,6 @@ export const zhCN = {
     "暂时无法确认支付，请稍后刷新。",
   Dismiss: "关闭",
   "Credit balance": "额度余额",
-  "Available balance": "可用余额",
   "Total purchased": "累计已购",
   "Current rate": "当前费率",
   "/hr": "/小时",
@@ -1330,7 +1287,6 @@ export const zhCN = {
   "{count} hr/month": "{count} 小时/月",
   Runway: "可用时长",
   "{count} pending payment": "{count} 笔待支付",
-  "At current rate": "按当前费率",
   Pricing: "计费标准",
   Resource: "资源",
   Rate: "费率",
@@ -1356,15 +1312,12 @@ export const zhCN = {
   "CPU (cores)": "CPU（核）",
   "Memory (GiB)": "内存（GiB）",
   "Storage (GiB)": "存储（GiB）",
-  "At the current caps, an estimated {hourly}/hr · {monthly}/month ({hours} hr/month). Actual charges accrue hourly from your credit balance based on the caps.":
-    "按当前上限，预计 {hourly}/小时 · {monthly}/月（{hours} 小时/月）。实际扣费按上限从额度余额中逐小时累计。",
   "Saved.": "已保存。",
   "Save caps": "保存上限",
   "A same-origin JSON request is required.": "请求来源或格式无效，请刷新页面后重试。",
   "Resource caps must be non-negative whole numbers in millicores, MiB, and GiB.": "请输入有效额度：CPU 精确到 0.001 核，内存精确到 1 MiB，存储为整数 GiB；均不能为负。",
   "The estimated cost exceeds the supported range.": "预计费用超出支持范围。",
   "Workspace billing could not be verified. Refresh and try again.": "无法核对工作区的账单，请刷新后重试。",
-  "This changes the workspace quota, not the size of an existing app volume.": "这里调整的是工作区资源上限，不会改变现有应用磁盘的大小。",
 
   // --- access keys: new-key modal ---
   "Create API key": "创建 API 密钥",

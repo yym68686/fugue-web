@@ -134,11 +134,14 @@ test("members can save a storage cap only for their own workspace", async ({ pag
   const eventCount = await capEvents.count();
   await expect(save).toBeDisabled();
   await storage.fill("");
+  await expect(page.getByRole("alert").filter({ hasText: "Resource caps must be non-negative" })).toBeVisible();
   await expect(save).toBeDisabled();
   await storage.fill("256");
   try {
     await save.click();
-    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+    await expect(save).toBeDisabled();
+    await expect(storage).toHaveValue("256");
+    await expect(page.getByText("Saved.", { exact: true })).toHaveCount(0);
     await expect(page.locator(".kpi-row").getByText("$2.66", { exact: true })).toBeVisible();
     await expect(capEvents).toHaveCount(eventCount + 1);
     expect((await page.request.patch(path, { data: cap, headers })).status()).toBe(200);
@@ -167,10 +170,12 @@ for (const width of widths) {
   test(`public pages reflow at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: width < 500 ? 568 : 900 });
     await page.emulateMedia({ colorScheme: width === 390 || width === 1024 ? "dark" : "light" });
-    for (const route of ["/", "/auth/sign-in", "/pricing", "/docs", "/terms#refunds", "/support"]) {
+    for (const route of ["/", "/auth/sign-in", "/auth/sign-up", "/auth/finalize", "/pricing", "/docs", "/privacy", "/terms#refunds", "/support"]) {
       expect((await page.goto(route))?.ok()).toBe(true);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
+      if (route.startsWith("/auth/")) await expect(page.locator(".auth-brand")).toBeVisible();
+      if (route === "/auth/finalize") await expect(page.getByRole("main").getByRole("alert")).toContainText("No sign-in token found");
       if (route === "/") {
         await expect(page.locator(".lp-hero")).toBeVisible();
         expect(await page.evaluate(() => [...document.fonts].some((font) => (
@@ -206,6 +211,14 @@ for (const width of widths) {
         await expect(project.getByRole("link")).toHaveAttribute("href", "/projects/fixture-project");
       }
       if (route === "/storage") await expect(page.locator(".storage-list button").first()).toBeVisible();
+      if (route === "/billing") {
+        const caps = page.locator(".panel").filter({ has: page.getByRole("heading", { name: useChinese ? "资源上限" : "Resource caps", exact: true }) });
+        await expect(caps.getByRole("spinbutton")).toHaveCount(3);
+        await expect(caps.getByRole("button", { name: useChinese ? "保存上限" : "Save caps" })).toBeDisabled();
+        await expect(caps).not.toContainText(/At the current caps|This changes the workspace quota|Saved\.|按当前上限，预计|这里调整的是工作区资源上限|已保存。/);
+        await expect(page.locator(".kpi-row")).toContainText(useChinese ? "预计每月" : "Monthly estimate");
+        await expect(page.locator(".kpi-row")).toContainText(useChinese ? "小时/月" : "hr/month");
+      }
       if (route === "/admin/storage" && width === 320) {
         await expect(page.locator(".admin-storage-mobile").getByText("fixture-bucket / /visual-fixture")).toBeVisible();
         await expect(page.getByRole("heading", { name: "Storage maintenance jobs" })).toBeVisible();
