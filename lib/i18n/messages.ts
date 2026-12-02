@@ -290,6 +290,7 @@ export const zhCN = {
   Deploying: "部署中",
   Draining: "排空中",
   Error: "错误",
+  "Handoff pending": "新版可服务 · 交接待确认",
   Healthy: "健康",
   Idle: "空闲",
   Importing: "导入中",

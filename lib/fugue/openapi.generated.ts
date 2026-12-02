@@ -281,7 +281,7 @@ export interface paths {
   "/v1/admin/routes": {
     /**
      * List Route Serving Modes
-     * @description Read-only projection of the signed published TrafficReleaseSet and fresh consumer facts. Business rows and process route configuration are never serving evidence. Without edge_group_id all currently assigned groups must select the same publication; mixed gray/full publications return 409. Missing or invalid artifacts or prepared membership return 503. Stale consumer evidence is reported as degraded, not replaced with business intent.
+     * @description Read-only projection of the signed published TrafficReleaseSet and fresh consumer facts. Business rows and process route configuration are never serving evidence. Without edge_group_id all currently assigned groups must select the same publication; mixed gray/full publications return 409. Missing or invalid artifacts or prepared membership return 503. An unverified route lacks fresh matching evidence; a failed probe is reported separately.
      */
     get: operations["listRouteServingModes"];
   };
@@ -4867,8 +4867,11 @@ export interface components {
       /** @description App-scoped exact-path request-body limits enforced by Fugue Edge. Omitted routes retain the ordinary streaming proxy behavior. */
       request_body_policies?: components["schemas"]["EdgeRequestBodyPolicy"][];
       streaming: boolean;
-      /** @enum {string} */
-      status: "active" | "disabled" | "unavailable" | "runtime-missing";
+      /**
+       * @description Unverified is a diagnostic-only state for a signed active route with insufficient live evidence. It never supplies an upstream.
+       * @enum {string}
+       */
+      status: "active" | "disabled" | "unavailable" | "runtime-missing" | "unverified";
       status_reason?: string;
       /** @description Stable, secret-safe identifier for the evidence-backed route decision. */
       decision_id?: string;
@@ -7590,6 +7593,8 @@ export interface components {
       runtime_id?: string;
       /** @description Release identity from the serving traffic policy, emitted only when a fresh current-cohort runtime observation proves healthy serving. Omitted for unknown, stale or unhealthy observations. */
       serving_release_id?: string;
+      /** @description During a pending handoff, the rollout destination recently verified against its bound workload, health gate and matching Edge delivery. This is not canonical Service alignment or proof of individual requests. */
+      verified_handoff_destination_release_id?: string;
       /** Format: int32 */
       desired_replicas: number;
       /** Format: int32 */
@@ -9119,7 +9124,10 @@ export interface components {
       started_at?: string;
       /** Format: int64 */
       elapsed_seconds?: number;
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description Omitted when the operation has no reliable estimate, including when it outlasts the historical median.
+       */
       estimated_seconds_remaining?: number;
       controller_timing_segments?: components["schemas"]["OperationControllerTimingSegment"][];
     };
@@ -9128,7 +9136,10 @@ export interface components {
       /** Format: int32 */
       queue_position?: number;
       active?: components["schemas"]["OperationControllerLaneOccupant"][];
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description Omitted when the estimate is unknown, including when any active blocker has an unknown remaining time.
+       */
       estimated_seconds_remaining?: number;
       /** Format: int32 */
       median_completed_seconds?: number;
@@ -9598,6 +9609,7 @@ export interface components {
       meta: string;
     };
     ConsoleProjectLifecycle: {
+      /** @description An active rollout awaiting handoff may report Handoff pending when its destination was recently verified; unverified or unrelated failures retain their own state. */
       label: string;
       live: boolean;
       sync_mode: string;
@@ -9771,8 +9783,16 @@ export interface components {
       runtime_id?: string;
       deployment_name?: string;
       service_name?: string;
-      /** @enum {string} */
+      /**
+       * @description Release lifecycle, not a live per-route or per-request observation. The release list and traffic views report a bound stable target as ready until that target's edge delivery has been verified.
+       * @enum {string}
+       */
       status: "creating" | "ready" | "serving" | "draining" | "failed" | "retired";
+      /**
+       * Format: date-time
+       * @description Historical Edge confirmation for this release and the selected traffic policy revision. Omitted when unverified; does not assert current health or that a particular request selected this release.
+       */
+      traffic_delivery_verified_at?: string;
       status_reason?: string;
       rollback_target_release_id?: string;
       release_message?: string;
@@ -12749,6 +12769,14 @@ export interface components {
       around: {
         [key: string]: unknown;
       };
+      /** @description Release recorded by Edge for the app's exact request or trace after an origin response. Omitted if the request has no such observation. Not a statement about other requests. */
+      observed_request_release?: {
+        release_id: string;
+        request_id: string;
+        /** Format: date-time */
+        observed_at: string;
+        bundle_version?: string;
+      };
       window: components["schemas"]["ObservabilityWindow"];
       operations: {
           [key: string]: unknown;
@@ -12760,6 +12788,30 @@ export interface components {
           [key: string]: unknown;
         }[];
       kubernetes: {
+        drain?: {
+            pod: string;
+            /**
+             * Format: date-time
+             * @description Timestamp of the earliest observed Kubernetes Killing event.
+             */
+            old_pod_termination_started_at?: string;
+            /**
+             * Format: date-time
+             * @description Kubernetes accepted deletion; the Pod may still be terminating.
+             */
+            old_pod_delete_requested_at?: string;
+            /**
+             * Format: date-time
+             * @description Time of the latest recorded connection sample.
+             */
+            last_sample?: string;
+            /**
+             * Format: date-time
+             * @description Time the Kubernetes API confirmed the named Pod did not exist, not the time it actually disappeared. Omitted without confirmation.
+             */
+            old_pod_confirmed_absent_at?: string;
+            [key: string]: unknown;
+          }[];
         [key: string]: unknown;
       };
       warnings?: string[];
@@ -13233,12 +13285,13 @@ export interface components {
       published_routes?: components["schemas"]["PublishedRouteSelection"][];
       hostname?: string;
       /** @enum {string} */
-      serving_mode?: "edge" | "route_a_legacy" | "unrouted" | "degraded";
+      serving_mode?: "edge" | "route_a_legacy" | "unrouted" | "degraded" | "unverified";
       route?: components["schemas"]["EdgeRouteBinding"];
       routes?: components["schemas"]["EdgeRouteBinding"][];
       healthy_edge_groups?: {
         [key: string]: boolean;
       };
+      edge_group_evidence?: components["schemas"]["RouteDiagnosticEdgeGroupEvidence"];
       fallback_chain?: string[];
       reasons?: string[];
       /** Format: date-time */
@@ -13261,7 +13314,7 @@ export interface components {
       hostname?: string;
       path_prefix?: string;
       /** @enum {string} */
-      serving_mode?: "edge" | "route_a_legacy" | "unrouted" | "degraded";
+      serving_mode?: "edge" | "route_a_legacy" | "unrouted" | "degraded" | "unverified";
       selected_edge_group?: string;
       runtime_edge_group?: string;
       route_kind?: string;
@@ -13276,9 +13329,14 @@ export interface components {
       healthy_edge_groups?: {
         [key: string]: boolean;
       };
+      edge_group_evidence?: components["schemas"]["RouteDiagnosticEdgeGroupEvidence"];
       routes: components["schemas"]["RouteServingMode"][];
       /** Format: date-time */
       generated_at: string;
+    };
+    /** @description Per-group evidence for the selected signed publication. A matching failed probe is not a claim that every endpoint is down. Unverified includes stale, missing or mismatched receipts. */
+    RouteDiagnosticEdgeGroupEvidence: {
+      [key: string]: "confirmed" | "unverified" | "probe_failed";
     };
     PlatformAutonomyStatus: {
       /** Format: date-time */
@@ -17711,7 +17769,7 @@ export interface operations {
   };
   /**
    * List Route Serving Modes
-   * @description Read-only projection of the signed published TrafficReleaseSet and fresh consumer facts. Business rows and process route configuration are never serving evidence. Without edge_group_id all currently assigned groups must select the same publication; mixed gray/full publications return 409. Missing or invalid artifacts or prepared membership return 503. Stale consumer evidence is reported as degraded, not replaced with business intent.
+   * @description Read-only projection of the signed published TrafficReleaseSet and fresh consumer facts. Business rows and process route configuration are never serving evidence. Without edge_group_id all currently assigned groups must select the same publication; mixed gray/full publications return 409. Missing or invalid artifacts or prepared membership return 503. An unverified route lacks fresh matching evidence; a failed probe is reported separately.
    */
   listRouteServingModes: {
     parameters: {
