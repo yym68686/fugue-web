@@ -1028,7 +1028,10 @@ export interface paths {
     get: operations["getClusterNodePolicy"];
   };
   "/v1/cluster/nodes/{name}/diagnosis": {
-    /** Get Cluster Node Diagnosis */
+    /**
+     * Get Cluster Node Diagnosis
+     * @description Collects read-only node evidence. Selected host collectors have independent time budgets. Disk hot-path scanning is bounded and may return a warning without suppressing other evidence. Arrays for unselected host collectors are empty.
+     */
     get: operations["getClusterNodeDiagnosis"];
   };
   "/v1/cluster/nodes/{name}/policy": {
@@ -20984,9 +20987,16 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Get Cluster Node Diagnosis */
+  /**
+   * Get Cluster Node Diagnosis
+   * @description Collects read-only node evidence. Selected host collectors have independent time budgets. Disk hot-path scanning is bounded and may return a warning without suppressing other evidence. Arrays for unselected host collectors are empty.
+   */
   getClusterNodeDiagnosis: {
     parameters: {
+      query?: {
+        /** @description Host collectors to run: all (default), disk (filesystem and hot paths), journal (kubelet and saved incident evidence), or metrics (kubelet journal used to explain metrics). Journal and metrics do not scan disks. */
+        scope?: "all" | "disk" | "journal" | "metrics";
+      };
       path: {
         name: string;
       };
