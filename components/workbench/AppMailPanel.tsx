@@ -1,5 +1,7 @@
 "use client";
 
+import { DetailButton } from "@/components/ui/DetailDialog";
+
 import { useEffect, useState } from "react";
 import type { AppMailResponse, AppMailState, AppMailDNSObservation } from "@/lib/fugue/console";
 import { mailAPIExample, mailDNSBelongsToBinding, mailServiceOrigin, mailSetupMessage } from "@/lib/fugue/mail-help";
@@ -68,15 +70,17 @@ export default function AppMailPanel({ appId }: { appId: string }) {
           <p className="sub">{t("Read-only recursive DNS observation. This does not change DNS or prove global propagation, SMTP reachability, or delivery.")}</p>
           {currentDNS && <>
             <p role="status">{t("Mail DNS")}: {t(currentDNS.status === "verified" ? "Records match" : currentDNS.status === "unconfigured" ? "No mail DNS policy" : currentDNS.status === "inactive" ? "Mail DNS inactive" : "Pending DNS checks")} · {currentDNS.checked_at}</p>
-            {currentDNS.records.map((record, i) => <details key={`${record.hostname}-${record.type}-${i}`}>
-              <summary><span className="mono">{record.hostname} {record.type}</span> · {t(record.status === "match" ? "Record matches" : record.status === "unknown" ? "DNS query unavailable" : "Record differs")}</summary>
+            {currentDNS.records.map((record, i) => <div className="form-row" key={`${record.hostname}-${record.type}-${i}`}>
+              <span className="mono">{record.hostname} {record.type}</span>
+              <span>{t(record.status === "match" ? "Record matches" : record.status === "unknown" ? "DNS query unavailable" : "Record differs")}</span>
+              <DetailButton label={t("Details")} title={`${record.hostname} ${record.type}`}>
               <CodeBlock label={t("Expected")}>{record.expected.join("\n")}</CodeBlock>
               <CodeBlock label={t("Observed")}>{record.observed.join("\n") || t("None")}</CodeBlock>
-            </details>)}
+              </DetailButton>
+            </div>)}
           </>}
         </div>}
-        {serviceOrigin && data.provider && <details>
-          <summary>{t("Mailbox access and API instructions")}</summary>
+        {serviceOrigin && data.provider && <DetailButton label={t("Mailbox access and API instructions")} wide>
           <p><a href={serviceOrigin} target="_blank" rel="noopener noreferrer">{t("Open Mailflare")}</a> · {t("Use the mailbox account type and a separately enabled mailbox password. API keys do not work as Web passwords.")}</p>
           <p>{t("Use a scoped key from this panel as a Bearer token. It grants access only to its selected mailbox. Store it on your server, not in browser code.")}</p>
           <p>GET <code>{serviceOrigin}/api/v1/messages?mailboxId={data.provider.mailboxes[0]?.id}&amp;direction=inbound</code></p>
@@ -84,7 +88,7 @@ export default function AppMailPanel({ appId }: { appId: string }) {
           <p>{t("Use apiUrl and account IDs returned by the JMAP Session. IMAP and SMTP submission are not provided.")}</p>
           {data.provider.mailboxes.map(box => <pre key={box.id} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{mailAPIExample(serviceOrigin, box)}</pre>)}
           <p className="sub">{t("For an empty, invalid, or interrupted send response, keep the draft and request key, check Sent, then retry only with the same key. Never automatically create another send.")}</p>
-        </details>}
+        </DetailButton>}
       </>}
       {secret && <div><p role="status">{t("Copy this key now. It is shown once and is limited to the selected mailbox.")}</p><SecretCopyField key={credentialVersion} secret={secret} label={t("New mail credential")} /><button className="btn ghost" type="button" onClick={() => setSecret("")}>{t("Dismiss")}</button></div>}
       {mailboxPassword && <div><p role="status">{t("Copy this mailbox password now. It is shown once. Sign in using the mailbox address and Mailbox account type, not a platform account.")}</p><SecretCopyField key={passwordVersion} secret={mailboxPassword} label={t("New mailbox Web password")} /><button className="btn ghost" type="button" onClick={() => setMailboxPassword("")}>{t("Dismiss")}</button></div>}

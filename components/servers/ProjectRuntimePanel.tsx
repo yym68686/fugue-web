@@ -57,8 +57,7 @@ export default function ProjectRuntimePanel({
             <section className="runtime-settings-group">
             <h4>{t("Default project server")}</h4>
             <p>{data.data.targets.find((target) => target.id === data.data?.defaultRuntimeId)?.name || data.data.defaultRuntimeId || t("Auto-assign")}</p>
-            {data.data.canChangeDefault && <details className="runtime-edit">
-            <summary>{t("Change")}</summary>
+            {data.data.canChangeDefault && <div className="runtime-edit">
             <RuntimeTargetPicker
               targets={data.data.targets}
               value={defaultId}
@@ -80,7 +79,7 @@ export default function ProjectRuntimePanel({
                 {t("Save default server")}
               </button>
             </div>
-            </details>}
+            </div>}
             </section>
             <section className="runtime-settings-group">
             <h4>{t("Exclusive server reservations")}</h4>
@@ -111,8 +110,7 @@ export default function ProjectRuntimePanel({
               )}
             </ul>
             {data.data.canReserve && (
-              <details className="runtime-edit">
-                <summary>{t("Reserve server")}</summary>
+              <div className="runtime-edit">
                 <RuntimeTargetPicker
                   targets={data.data.targets.filter(
                     (r) =>
@@ -137,7 +135,7 @@ export default function ProjectRuntimePanel({
                     {t("Reserve server")}
                   </button>
                 </div>
-              </details>
+              </div>
             )}
             </section>
           </>

@@ -261,11 +261,10 @@ export default withPageTiming('/billing', async function BillingPage() {
                       <span className={`chip ${eventChip[e.type] || 'idle'}`}>
                         {eventLabel[e.type] ? t(eventLabel[e.type]) : e.type}
                       </span>
-                      <details className="billing-mobile-detail">
-                        <summary>{t('Details')}</summary>
+                      <div className="billing-mobile-detail">
                         <dl><dt>{t('Balance after')}</dt><dd>{fmtMicro(e.balance_after_microcents, currency)}</dd></dl>
                         {eventDetail(e.metadata, t) || '—'}
-                      </details>
+                      </div>
                     </td>
                     <td>
                       {e.amount_microcents === 0

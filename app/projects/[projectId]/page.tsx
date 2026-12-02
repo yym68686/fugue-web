@@ -177,8 +177,8 @@ export default async function ProjectDetailPage({
           </div>
         </div>
 
-        <details id={`project-overview-${detail.project_id}`} className="project-overview" open>
-          <summary>{t("Project overview")}</summary>
+        <section className="project-overview" aria-labelledby="project-overview-heading">
+          <h2 id="project-overview-heading">{t("Project overview")}</h2>
           <div className="pstat">
             <div className="pstat-item">
               <span className="pstat-k">{t("Apps")}</span>
@@ -200,7 +200,7 @@ export default async function ProjectDetailPage({
               <span className="pstat-v">{fmtDate(detail.project?.updated_at)}</span>
             </div>
           </div>
-        </details>
+        </section>
 
         <ProjectWorkbench
           services={services}

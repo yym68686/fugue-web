@@ -66,7 +66,6 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // advanced
-  const [advOpen, setAdvOpen] = useState(false);
   const [runtimeId, setRuntimeId] = useState("");
   const [servicePort, setServicePort] = useState("");
   const [buildStrategy, setBuildStrategy] = useState("");
@@ -128,8 +127,6 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
       if (!Number.isInteger(n) || n <= 0) return t("Service port must be a positive integer");
     }
     if (needsPrivateAuth && !hasSavedConnection && !manualToken.trim()) {
-      // These fields live in the advanced section — surface them.
-      setAdvOpen(true);
       return t("Private repositories require connecting GitHub or providing an access token");
     }
     return null;
@@ -342,21 +339,9 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
         )}
       </section>
 
-      {/* advanced */}
       <section className="panel wizard-block">
-        <button
-          type="button"
-          className="wizard-adv-toggle"
-          onClick={() => setAdvOpen((v) => !v)}
-          aria-expanded={advOpen}
-        >
-          <span className={`chev${advOpen ? " open" : ""}`}>›</span>
-          {t("Advanced configuration")}
-          <span className="form-hint">{t("Runtime, port, build strategy, environment variables")}</span>
-        </button>
-
-        {advOpen && (
-          <div className="wizard-adv">
+        <div className="wizard-block-h"><h2>{t("Advanced configuration")}</h2></div>
+          <div>
             <div className="form">
               <div className="form-row">
                 <label>{t("Project name")}</label>
@@ -441,18 +426,17 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
                                 </a>
                               </>
                             )}
-                            <details open={!connectEnabled || Boolean(manualToken) || undefined}>
-                              <summary>{t("Use an access token")}</summary>
+                            <label className="access-token-field">
+                              <span>{t("Access token")}</span>
                               <input
                               className="input mono"
                               type="password"
                               value={manualToken}
                               placeholder={t("ghp_... access token (used only for this deploy)")}
-                              aria-label={t("Access token")}
                               onChange={(e) => setManualToken(e.target.value)}
                               autoComplete="off"
                               />
-                            </details>
+                            </label>
                           </div>
                         )}
                         {gh.error && <div className="form-hint err">{gh.error}</div>}
@@ -565,7 +549,6 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
               </div>
             </div>
           </div>
-        )}
       </section>
 
       {error && <div className="wb-alert err">{error}</div>}

@@ -3,6 +3,7 @@
 import type { ConsoleAppDetail } from '@/lib/fugue/console';
 import { sourceSyncView } from '@/lib/fugue/source-sync';
 import { useT } from '@/lib/i18n/client';
+import { DetailButton } from '@/components/ui/DetailDialog';
 
 export function SourceSyncStatus({ app, now }: { app: Pick<ConsoleAppDetail, 'origin_source' | 'build_source' | 'status' | 'stored_status' | 'spec'>; now: number }) {
   const t = useT();
@@ -30,8 +31,7 @@ export function SourceSyncStatus({ app, now }: { app: Pick<ConsoleAppDetail, 'or
         ))}
       </dl>
       {showTopology && (
-        <details style={{ overflowWrap: 'anywhere' }}>
-          <summary>{t('Compose release preview')}</summary>
+        <DetailButton label={t('Compose release preview')}>
           <dl>
             <div className="form-row"><dt>{t('Commit')}</dt><dd><code title={topology.commit_sha}>{topology.commit_sha.slice(0, 12)}</code></dd></div>
             {topology.service && (
@@ -48,7 +48,7 @@ export function SourceSyncStatus({ app, now }: { app: Pick<ConsoleAppDetail, 'or
               </ul>
             </>
           )}
-        </details>
+        </DetailButton>
       )}
       {status?.last_error_message && status.phase !== 'ok' && <p role="status" style={{ overflowWrap: 'anywhere' }}>{status.last_error_message}</p>}
       {status?.needs_user_action && status.last_error_code !== 'github_topology_blocked' && <p>{t('Check repository access and branch settings, then resume source sync.')}</p>}

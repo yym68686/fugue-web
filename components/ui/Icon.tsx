@@ -9,7 +9,6 @@ import Users from "reicon-react/icons/Users";
 import Cloud from "reicon-react/icons/Cloud";
 import Layers from "reicon-react/icons/Layers";
 import Check from "reicon-react/icons/Check";
-import ChevronDown from "reicon-react/icons/ChevronDown";
 import ChevronLeft from "reicon-react/icons/ChevronLeft";
 import ChevronRight from "reicon-react/icons/ChevronRight";
 import User from "reicon-react/icons/User";
@@ -35,7 +34,6 @@ const icons = {
   Cluster: Cloud,
   Services: Layers,
   Check: Check,
-  ChevronDown: ChevronDown,
   ChevronLeft: ChevronLeft,
   ChevronRight: ChevronRight,
   Profile: User,

@@ -1,4 +1,6 @@
 "use client";
+
+import { DetailButton } from "@/components/ui/DetailDialog";
 import { useEffect, useRef, useState } from "react";
 import type { GitHubImageSettings } from "@/lib/github/app-types";
 import { useT } from "@/lib/i18n/client";
@@ -63,7 +65,7 @@ export default function GitHubAppPanel({ appId }: { appId: string }) {
         {data.link?.lastImageSyncAt && <p>{t("Last image sync request")}: <time>{data.link.lastImageSyncAt}</time></p>}
         {data.link?.lastImageSyncError && <p role="alert">{data.link.lastImageSyncError}</p>}
       </>}
-      {data?.jobs.length ? <details><summary>{t("Recent GitHub notifications")}</summary>{data.jobs.map((job) => <div key={job.deliveryId} className="form-row"><span className="mono">{job.deliveryId.slice(0, 12)}</span><span>{t(job.status)} · {job.attempts} · {job.updatedAt}{job.operationId && <> · <span className="mono">{job.operationId}</span></>}{job.lastError && <p>{job.lastError}</p>}</span></div>)}</details> : null}
+      {data?.jobs.length ? <DetailButton label={t("Recent GitHub notifications")} wide>{data.jobs.map((job) => <div key={job.deliveryId} className="form-row"><span className="mono">{job.deliveryId.slice(0, 12)}</span><span>{t(job.status)} · {job.attempts} · {job.updatedAt}{job.operationId && <> · <span className="mono">{job.operationId}</span></>}{job.lastError && <p>{job.lastError}</p>}</span></div>)}</DetailButton> : null}
     </div>
     <div className="form-foot">
       <button className="btn ghost" onClick={refresh}>{t("Refresh")}</button>

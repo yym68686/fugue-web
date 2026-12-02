@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { DetailButton } from "@/components/ui/DetailDialog";
 import type { ObservedFailureNotice } from "@/lib/fugue/observed-status";
 import { fmtDate } from "@/lib/format";
 import { useT } from "@/lib/i18n/client";
@@ -12,12 +12,11 @@ import { useT } from "@/lib/i18n/client";
  * detail header any more: the message can be very long (a failed image import
  * quotes a full registry reference), and it is durable history that may already
  * have been overtaken by a successful release. So the summary line stays a
- * single truncated row, the full text lives behind a toggle, and a superseded
+ * single truncated row, the full text is in a dialog, and a superseded
  * failure is styled as context instead of an alarm.
  */
 export default function AppFailureNotice({ appName, notice }: { appName: string; notice: ObservedFailureNotice }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
 
   const meta = [notice.type, notice.occurredAt ? fmtDate(notice.occurredAt) : null]
     .filter(Boolean)
@@ -36,21 +35,12 @@ export default function AppFailureNotice({ appName, notice }: { appName: string;
               : t("Last failure")}
         </span>
         {meta && <span className="wb-failure-meta mono">{meta}</span>}
-        <button
-          type="button"
-          className="wb-failure-toggle"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-        >
-          {open ? t("Hide details") : t("Show details")}
-        </button>
-      </div>
-      {open && (
-        <div className="wb-failure-body">
+        <DetailButton className="wb-failure-details" label={t("Show details")} title={t("Last failure")}>
+          <p className="wb-failure-id mono">{[appName, meta].filter(Boolean).join(" · ")}</p>
           <p className="wb-failure-msg mono">{notice.summary}</p>
           {notice.id && <p className="wb-failure-id mono">{notice.id}</p>}
-        </div>
-      )}
+        </DetailButton>
+      </div>
     </div>
   );
 }

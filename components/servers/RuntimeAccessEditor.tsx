@@ -328,11 +328,7 @@ export default function RuntimeAccessEditor({
               <p className="form-hint">
                 <PublicPrice offer={runtime.public_offer} />
               </p>
-              {capabilities.sharing && (
-                <details className="runtime-edit"><summary>{t("Edit public pricing")}</summary>
-                  <PricingForm runtime={runtime} onSaved={refresh} />
-                </details>
-              )}
+              {capabilities.sharing && <PricingForm runtime={runtime} onSaved={refresh} />}
             </>
           )}
           <h4>{t("Authorized workspaces")}</h4>

@@ -14,6 +14,7 @@ import type {
 import { fmtDate, fmtMillicores } from "@/lib/format";
 import { normalizeHostname } from "@/lib/fugue/hostname";
 import { useI18n, useT } from "@/lib/i18n/client";
+import { DetailButton } from "@/components/ui/DetailDialog";
 import CodeBlock from "@/components/landing/CodeBlock";
 import Icon from "@/components/ui/Icon";
 import CopyValue from "@/components/ui/CopyValue";
@@ -220,11 +221,10 @@ export function RouteTab({ app, runtime = app, observedNow }: { app: ConsoleAppD
                     <tr key={d.hostname} className="intent-row">
                       <td>
                         <CopyValue value={d.hostname} label={t("Hostname")} />
-                        {d.verification_txt_name && d.verification_txt_value && <details>
-                          <summary>DNS TXT</summary>
+                        {d.verification_txt_name && d.verification_txt_value && <DetailButton label="DNS TXT" title={`DNS TXT · ${d.hostname}`}>
                           <CopyValue value={d.verification_txt_name} label="TXT hostname" />
                           <CopyValue value={d.verification_txt_value} label="TXT value" />
-                        </details>}
+                        </DetailButton>}
                       </td>
                       <td>
                         <span className={`chip ${d.verified_at ? "ok" : "warn"}`}>
@@ -570,9 +570,10 @@ export function ObservabilityTab({ app }: { app: ConsoleAppDetail }) {
                   <tr key={r.request_id || r.trace_id || i}>
                     <td className="mono">
                       <span>{(r.method || "").toUpperCase()}</span>
-                      <details><summary>{r.route || "—"}</summary>
-                        {r.trace_id && <CodeBlock label="Trace ID">{r.trace_id}</CodeBlock>}
-                      </details>
+                      <div>{r.route || "—"}</div>
+                      {r.trace_id && <DetailButton label={t("Details")} title={t("Request")}>
+                        <CodeBlock label="Trace ID">{r.trace_id}</CodeBlock>
+                      </DetailButton>}
                     </td>
                     <td>
                       <span

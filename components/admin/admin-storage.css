@@ -6,7 +6,6 @@
 .admin-storage-summary small, .admin-storage-table small { display: block; color: var(--muted); margin-top: 4px; }
 .admin-storage-section, .storage-warning { padding: 24px; margin: 20px 0; }
 .admin-storage-section h2 { font-size: 18px; font-weight: 600; }
-.admin-maintenance > summary { cursor: pointer; width: fit-content; }
 .storage-job-result { max-height: 224px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .storage-warning li { margin: 8px 0; overflow-wrap: anywhere; }
 .admin-storage-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -28,9 +27,9 @@
   .admin-storage-summary { grid-template-columns: minmax(0, 1fr); }
   .admin-storage-section, .storage-warning, .admin-storage-summary > div { padding: 16px; }
   .admin-storage-heading label { display: grid; min-width: 0; }
-  .admin-storage-table { display: none; }
+  .admin-storage-table:not(.storage-jobs-table) { display: none; }
   .admin-storage-mobile { display: grid; gap: 16px; margin-top: 24px; overflow-wrap: anywhere; }
-  .admin-storage-mobile summary { cursor: pointer; padding-block: 8px; }
-  .admin-storage-mobile summary > span, .admin-storage-mobile dt { display: block; color: var(--muted); }
+  .admin-storage-mobile article + article { border-top: 1px solid var(--line); padding-top: 16px; }
+  .admin-storage-mobile header > span, .admin-storage-mobile dt { display: block; color: var(--muted); }
   .admin-storage-mobile dd { margin: 4px 0 8px; }
 }

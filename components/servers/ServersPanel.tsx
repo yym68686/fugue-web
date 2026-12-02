@@ -20,7 +20,7 @@ import {
 import { callConsole } from "@/components/workbench/shared";
 import { copyText } from "@/lib/ui/clipboard";
 import RuntimeAccessEditor, { PublicPrice } from "./RuntimeAccessEditor";
-import Icon from "@/components/ui/Icon";
+import { DetailDialog } from "@/components/ui/DetailDialog";
 import RowActions from "@/components/ui/RowActions";
 import NodeKeyRowActions from "./NodeKeyRowActions";
 
@@ -85,6 +85,7 @@ function ServerCard({ server, now }: { server: ServerView; now: number }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const { runtime: r, node } = server;
+  const name = r.name || r.machine_name || r.id;
   const health = nodeHealth(node, now);
   const offline = r.status.toLowerCase() === "offline";
   const healthTone = offline || health === "unready" ? "err" : health === "ready" ? "ok" : "warn";
@@ -115,14 +116,11 @@ function ServerCard({ server, now }: { server: ServerView; now: number }) {
     ["Last observation", fmtDate(node?.observed_at)],
   ];
   return (
-    <details
-      className="server-card"
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-    >
-      <summary>
+    <article className="server-card">
+      <header className="server-card-header">
         <span className={`dot ${healthTone}`} aria-hidden="true" />
         <span className="server-heading">
-          <strong>{r.name || r.machine_name || r.id}</strong>
+          <strong>{name}</strong>
           <small>
             {[r.country, node?.region, r.cluster_node_name]
               .filter(Boolean)
@@ -141,9 +139,10 @@ function ServerCard({ server, now }: { server: ServerView; now: number }) {
                   : "Not ready",
           )}
         </span>
-        <span className="server-expand" aria-hidden="true">
-          <Icon name={open ? "ChevronDown" : "ChevronRight"} />
-        </span>
+        <button type="button" className="btn sm" aria-haspopup="dialog" aria-label={`${t("Details")}: ${name}`} onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          setOpen(true);
+        }}>{t("Details")}</button>
         <span className="server-resource-summary">
           <ResourceUsage
             label={t("CPU")}
@@ -192,8 +191,9 @@ function ServerCard({ server, now }: { server: ServerView; now: number }) {
             </span>
           )}
         </span>
-      </summary>
+      </header>
       {open && (
+        <DetailDialog title={name} wide onDismiss={() => setOpen(false)}>
         <div className="server-card-body">
           <dl className="server-facts">
             {facts.map(([label, value]) => (
@@ -287,8 +287,9 @@ function ServerCard({ server, now }: { server: ServerView; now: number }) {
           )}
           <RuntimeAccessEditor server={server} />
         </div>
+        </DetailDialog>
       )}
-    </details>
+    </article>
   );
 }
 

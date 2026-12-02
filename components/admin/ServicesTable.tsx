@@ -1,10 +1,11 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useI18n, useT } from "@/lib/i18n/client";
 import Icon from "@/components/ui/Icon";
 import CopyValue from "@/components/ui/CopyValue";
+import { DetailButton, DetailDialog } from "@/components/ui/DetailDialog";
 import type { TranslateFn } from "@/lib/i18n/translate";
 import { translateRuntimeStatus } from "@/lib/i18n/status";
 import { appRuntimeIndicator, isObservedReady, observedFailureSummary } from "@/lib/fugue/observed-status";
@@ -128,13 +129,15 @@ export default function ServicesTable({
   initialObservedNow: number;
 }) {
   const { t, locale } = useI18n();
+  const filtersTitle = locale === "zh-CN" ? "筛选" : "Filters";
   const now = useObservedStatusNow(initialObservedNow);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [ownerFilter, setOwnerFilter] = useState("");
   const [nodeFilter, setNodeFilter] = useState("");
   const [stackFilter, setStackFilter] = useState("");
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [selectedId, setSelectedId] = useState("");
+  const selected = rows.find((row) => row.id === selectedId);
 
   const filterOptions = useMemo(() => ({
     owners: [...new Set(rows.map((r) => r.ownerEmail).filter((x): x is string => Boolean(x)))].sort(),
@@ -150,15 +153,6 @@ export default function ServicesTable({
     setNodeFilter("");
     setStackFilter("");
   };
-
-  function toggle(id: string) {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -212,15 +206,16 @@ export default function ServicesTable({
           </button>
         )}
       </div>
-      <details className="services-filters">
-        <summary>{locale === "zh-CN" ? "筛选" : "Filters"}{activeFilterCount ? ` (${activeFilterCount})` : ""}</summary>
-        <div className="services-filter-grid">
-          <ColumnFilter label={t("Owner")} value={ownerFilter} allLabel={t("All owners")} options={filterOptions.owners} ariaLabel={t("Filter by owner")} onChange={setOwnerFilter} />
-          <ColumnFilter label={t("Status")} value={statusFilter === "all" ? "" : statusFilter} allLabel={t("All statuses")} options={["running", "issues"]} optionLabel={(value) => t(value === "running" ? "Running" : "Issues")} ariaLabel={t("Filter by status")} onChange={(value) => setStatusFilter((value || "all") as StatusFilter)} />
-          <ColumnFilter label={t("Tech stack")} value={stackFilter} allLabel={t("All stacks")} options={filterOptions.stacks} ariaLabel={t("Filter by tech stack")} onChange={setStackFilter} />
-          <ColumnFilter label={t("Node")} value={nodeFilter} allLabel={t("All nodes")} options={filterOptions.nodes} ariaLabel={t("Filter by node")} onChange={setNodeFilter} />
-        </div>
-      </details>
+      <div className="services-filters">
+        <DetailButton title={filtersTitle} label={activeFilterCount ? `${filtersTitle} (${activeFilterCount})` : filtersTitle} wide>
+          <div className="services-filter-grid">
+            <ColumnFilter label={t("Owner")} value={ownerFilter} allLabel={t("All owners")} options={filterOptions.owners} ariaLabel={t("Filter by owner")} onChange={setOwnerFilter} />
+            <ColumnFilter label={t("Status")} value={statusFilter === "all" ? "" : statusFilter} allLabel={t("All statuses")} options={["running", "issues"]} optionLabel={(value) => t(value === "running" ? "Running" : "Issues")} ariaLabel={t("Filter by status")} onChange={(value) => setStatusFilter((value || "all") as StatusFilter)} />
+            <ColumnFilter label={t("Tech stack")} value={stackFilter} allLabel={t("All stacks")} options={filterOptions.stacks} ariaLabel={t("Filter by tech stack")} onChange={setStackFilter} />
+            <ColumnFilter label={t("Node")} value={nodeFilter} allLabel={t("All nodes")} options={filterOptions.nodes} ariaLabel={t("Filter by node")} onChange={setNodeFilter} />
+          </div>
+        </DetailButton>
+      </div>
 
       <div className="table-scroll" role="region" aria-label={t("Services table")} tabIndex={0}>
         <table role="table" className="tbl tbl-services">
@@ -237,27 +232,21 @@ export default function ServicesTable({
         </thead>
         <tbody role="rowgroup">
           {filtered.map((r) => {
-            const isOpen = expanded.has(r.id);
             const indicator = rowRuntimeIndicator(r, now);
             return (
-              <Fragment key={r.id}>
-                <tr
-                  role="row"
-                  className={`row-toggle${isOpen ? " open" : ""}`}
-                  onClick={() => toggle(r.id)}
-                >
+                <tr key={r.id} role="row" className="record-row">
                   <td role="cell">
                     <button
                       type="button"
-                      className="caret-btn"
-                      aria-expanded={isOpen}
-                      aria-label={`${isOpen ? t("Collapse") : t("Expand")}: ${r.name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggle(r.id);
+                      className="btn sm"
+                      aria-haspopup="dialog"
+                      aria-label={`${t("Details")}: ${r.name}`}
+                      onClick={(event) => {
+                        event.currentTarget.focus({ preventScroll: true });
+                        setSelectedId(r.id);
                       }}
                     >
-                      <Icon name={isOpen ? "ChevronDown" : "ChevronRight"} />
+                      {t("Details")}
                     </button>
                   </td>
                   <td role="cell">
@@ -308,80 +297,6 @@ export default function ServicesTable({
                     )}
                   </td>
                 </tr>
-                {isOpen && (
-                  <tr className="row-detail" role="row">
-                    <td colSpan={7} role="cell">
-                      <div className="node-detail">
-                        <div className="node-detail-grid">
-                          <div className="node-detail-item">
-                            <span className="node-detail-k">{t("Source")}</span>
-                            <span className="node-detail-v mono">{r.repo || "—"}</span>
-                          </div>
-                          {observedFailureSummary({ status: r.storedStatus, observed_status: r.observedStatus }) && (
-                            <div className="node-detail-item">
-                              <span className="node-detail-k">{t("Last failure")}</span>
-                              <span className="node-detail-v">
-                                {observedFailureSummary({ status: r.storedStatus, observed_status: r.observedStatus })}
-                              </span>
-                            </div>
-                          )}
-                          <SourceSyncStatus app={{origin_source: r.originSource, build_source: r.buildSource, spec: r.spec, status: r.sourceSync ? {source_sync: r.sourceSync} : undefined, stored_status: r.storedStatus}} now={now} />
-                          <div className="node-detail-item">
-                            <span className="node-detail-k">{t("Deploy method")}</span>
-                            <span className="node-detail-v">
-                              {deployLabel(r.deployMethod, t)}
-                            </span>
-                          </div>
-                          {r.routeUrl && (
-                            <div className="node-detail-item">
-                              <span className="node-detail-k">{t("URL")}</span>
-                              <a
-                                className="node-detail-v mono"
-                                href={r.routeUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                {r.routeUrl}
-                              </a>
-                            </div>
-                          )}
-                          <div className="node-detail-item">
-                            <span className="node-detail-k">{t("Node")}</span>
-                            <span className="node-detail-v mono">{r.nodeName || "—"}</span>
-                          </div>
-                          <div className="node-detail-item">
-                            <span className="node-detail-k">{t("Tenant")}</span>
-                            {r.tenantId ? <CopyValue value={r.tenantId} label={t("Tenant")} /> : "—"}
-                          </div>
-                          <div className="node-detail-item">
-                            <span className="node-detail-k">{t("Owner")}</span>
-                            <span className="node-detail-v mono">{r.ownerEmail || "—"}</span>
-                          </div>
-                          <div className="node-detail-item">
-                            <span className="node-detail-k">{t("Service ID")}</span>
-                            <CopyValue value={r.id} label={t("Service ID")} />
-                          </div>
-                        </div>
-                        {r.stack.length > 0 && (
-                          <div className="node-detail-workloads">
-                            <div className="node-detail-k" style={{ marginBottom: 8 }}>
-                              {t("Tech stack")}
-                            </div>
-                            <div className="role-chips">
-                              {r.stack.map((s, i) => (
-                                <span key={i} className="chip idle">
-                                  {s}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
             );
           })}
           {filtered.length === 0 && (
@@ -394,7 +309,82 @@ export default function ServicesTable({
         </tbody>
         </table>
       </div>
+      {selected && <DetailDialog title={selected.name} wide onDismiss={() => setSelectedId("")}>
+        <ServiceDetail r={selected} t={t} now={now} />
+      </DetailDialog>}
       </section> : <div className="empty">{t("No services deployed yet.")}</div>}
     </>
+  );
+}
+
+function ServiceDetail({ r, t, now }: { r: ServiceRow; t: TranslateFn; now: number }) {
+  const failure = observedFailureSummary({ status: r.storedStatus, observed_status: r.observedStatus });
+  return (
+    <div className="node-detail">
+      <div className="node-detail-grid">
+        <div className="node-detail-item">
+          <span className="node-detail-k">{t("Source")}</span>
+          <span className="node-detail-v mono">{r.repo || "—"}</span>
+        </div>
+        {failure && (
+          <div className="node-detail-item">
+            <span className="node-detail-k">{t("Last failure")}</span>
+            <span className="node-detail-v">
+              {failure}
+            </span>
+          </div>
+        )}
+        <SourceSyncStatus app={{origin_source: r.originSource, build_source: r.buildSource, spec: r.spec, status: r.sourceSync ? {source_sync: r.sourceSync} : undefined, stored_status: r.storedStatus}} now={now} />
+        <div className="node-detail-item">
+          <span className="node-detail-k">{t("Deploy method")}</span>
+          <span className="node-detail-v">
+            {deployLabel(r.deployMethod, t)}
+          </span>
+        </div>
+        {r.routeUrl && (
+          <div className="node-detail-item">
+            <span className="node-detail-k">{t("URL")}</span>
+            <a
+              className="node-detail-v mono"
+              href={r.routeUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {r.routeUrl}
+            </a>
+          </div>
+        )}
+        <div className="node-detail-item">
+          <span className="node-detail-k">{t("Node")}</span>
+          <span className="node-detail-v mono">{r.nodeName || "—"}</span>
+        </div>
+        <div className="node-detail-item">
+          <span className="node-detail-k">{t("Tenant")}</span>
+          {r.tenantId ? <CopyValue value={r.tenantId} label={t("Tenant")} /> : "—"}
+        </div>
+        <div className="node-detail-item">
+          <span className="node-detail-k">{t("Owner")}</span>
+          <span className="node-detail-v mono">{r.ownerEmail || "—"}</span>
+        </div>
+        <div className="node-detail-item">
+          <span className="node-detail-k">{t("Service ID")}</span>
+          <CopyValue value={r.id} label={t("Service ID")} />
+        </div>
+      </div>
+      {r.stack.length > 0 && (
+        <div className="node-detail-workloads">
+          <div className="node-detail-k" style={{ marginBottom: 8 }}>
+            {t("Tech stack")}
+          </div>
+          <div className="role-chips">
+            {r.stack.map((s, i) => (
+              <span key={i} className="chip idle">
+                {s}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

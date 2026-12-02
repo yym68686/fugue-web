@@ -49,15 +49,18 @@
   overscroll-behavior: contain;
   color: var(--fg);
   padding: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .modal-card.ui-modal::backdrop { background: var(--scrim); }
+.modal-card.ui-modal-wide { width: min(720px, calc(100vw - 32px)); max-width: 720px; }
 .ui-modal .modal-b { overflow-wrap: anywhere; }
 .ui-modal .modal-f { position: sticky; bottom: 0; flex-wrap: wrap; background: var(--surface); }
 .newkey-secret { flex-wrap: wrap; }
 .newkey-secret :is(input, code) { min-width: 0; }
 
 .project-overview { margin-bottom: 20px; }
-.project-overview > summary { cursor: pointer; margin-bottom: 10px; }
+.project-overview > h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
 .project-overview .pstat { margin-bottom: 0; }
 .project-overview .pstat-item { overflow-wrap: anywhere; }
 .project-heading-id .copy-value { font-family: var(--mono); }
@@ -79,8 +82,7 @@
 }
 .account-submenu .ui-icon { margin-inline-start: auto; }
 .row-actions { position: relative; }
-.row-actions summary { list-style: none; }
-.row-actions summary::-webkit-details-marker { display: none; }
+.row-actions-content[hidden] { display: none; }
 .row-actions-content {
   position: absolute;
   inset: calc(100% + var(--space-1)) 0 auto auto;
@@ -105,6 +107,9 @@
 .key-row .scope-tag { padding: var(--space-1) var(--space-2); white-space: normal; overflow-wrap: anywhere; }
 .billing-events :is(th, td):is(:nth-child(2), :nth-child(3)) { text-align: end; font-variant-numeric: tabular-nums; }
 .billing-mobile-detail { display: none; }
+.billing-mobile-detail dl { margin-block: var(--space-2); }
+.billing-mobile-detail dt { color: var(--muted); }
+.billing-mobile-detail dd { margin-inline-start: 0; }
 .workbench-tabs.tabs { flex-wrap: wrap; }
 .file-drop-file { flex-wrap: wrap; }
 .file-drop-file .nm { overflow-wrap: anywhere; }
@@ -116,10 +121,8 @@
 .template-deploy form { justify-items: start; gap: var(--space-6); }
 .template-deploy form :is(.template-field, fieldset) { width: 100%; }
 .template-services { gap: var(--space-4); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
-.danger-zone > summary { cursor: pointer; font-size: 18px; font-weight: 600; }
 .services-controls { gap: var(--space-3); flex-wrap: wrap; }
 .services-filters { margin-block: var(--space-3); }
-.services-filters summary { cursor: pointer; width: fit-content; padding: var(--space-2); }
 .services-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: var(--space-3); padding: var(--space-3) 0; }
 .service-filter-control { display: grid; min-width: 0; gap: var(--space-1); }
 .service-filter-control select { min-width: 0; }
@@ -129,19 +132,15 @@
 .node-nm, .node-sub, .node-detail-v { overflow-wrap: anywhere; }
 .action-error { display: block; white-space: normal; overflow-wrap: anywhere; color: var(--err); }
 .payment-disclosure { flex-basis: 100%; text-align: start; }
-.app-mail :is(code, summary, .form-row > span) { overflow-wrap: anywhere; }
-.app-mail details { margin-block: var(--space-3); }
-.images-table details { max-width: 100%; }
-.images-table summary { cursor: pointer; overflow-wrap: anywhere; }
+.app-mail :is(code, .form-row > span) { overflow-wrap: anywhere; }
+.image-reference-button { max-width: 100%; overflow-wrap: anywhere; white-space: normal; text-align: start; }
 .server-toolbar > .meta { flex-wrap: wrap; margin-inline-end: auto; gap: var(--space-3); color: var(--muted); }
 .server-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); width: 100%; }
 .server-filters .input { flex: 1 1 144px; min-width: 0; max-width: none; }
 .server-key-row.row-item { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 0; }
 .server-key-row :is(.nm, .sub) { flex-wrap: wrap; overflow-wrap: anywhere; }
 .runtime-picker, .runtime-picker select { min-width: 0; max-width: 100%; }
-.runtime-settings-group, .runtime-edit[open] { display: grid; gap: var(--space-3); overflow-wrap: anywhere; }
-.runtime-edit summary { cursor: pointer; width: fit-content; }
-.runtime-edit[open] summary { margin-block-end: var(--space-3); }
+.runtime-settings-group, .runtime-edit { display: grid; gap: var(--space-3); overflow-wrap: anywhere; }
 .wb-failure-row { flex-wrap: wrap; padding-inline: 0; }
 .wb-failure-row :is(.wb-failure-lead, .wb-failure-meta) { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 .fs-frame-h, .fs-filebar { flex-wrap: wrap; gap: var(--space-2); }
@@ -154,7 +153,7 @@
 .request-table { table-layout: fixed; }
 .request-table :is(th, td):last-child { text-align: end; font-variant-numeric: tabular-nums; }
 .request-table :is(th, td):first-child { width: 50%; }
-.request-table summary { cursor: pointer; overflow-wrap: anywhere; }
+.request-table td:first-child { overflow-wrap: anywhere; }
 .request-table .doc-code-controls { flex-wrap: wrap; }
 .env-change-summary code { overflow-wrap: anywhere; }
 .copy-value { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }
@@ -162,7 +161,6 @@
 .copy-value .btn { padding: 0 var(--space-1); }
 .domains-table td { min-width: 96px; }
 .domains-table td:first-child { min-width: 144px; }
-.domains-table summary { cursor: pointer; }
 .obs-toolbar { flex-wrap: wrap; gap: var(--space-2); }
 .obs-toolbar .inline-modes { flex: 1 1 236px; }
 
@@ -206,20 +204,19 @@ button.services-stat:hover .services-stat-label { color: var(--accent-fg); }
   .kpi .v { font-size: clamp(15px, 4vw, 20px); }
   .pstat-item { min-width: 0; flex-basis: 50%; }
   .proj-card-foot { flex-wrap: wrap; }
-  /* Expanded rows must not reintroduce the columns hidden on mobile via colspan. */
   :is(.tbl-services, .tbl-cluster) { display: grid; min-width: 0; width: 100%; }
   :is(.tbl-services, .tbl-cluster) :is(thead, tbody) { display: block; }
-  :is(.tbl-services, .tbl-cluster) :is(thead tr, .row-toggle) {
+  :is(.tbl-services, .tbl-cluster) :is(thead tr, .record-row) {
     display: grid;
-    grid-template-columns: 36px minmax(0, 1fr) 100px;
+    grid-template-columns: 70px minmax(0, 1fr) 96px;
     align-items: stretch;
   }
-  :is(.tbl-services, .tbl-cluster) :is(thead tr, .row-toggle) > :is(:nth-child(3), :nth-child(n+5)) { display: none; }
-  :is(.tbl-services, .tbl-cluster) tbody tr:not(.row-toggle), :is(.tbl-services, .tbl-cluster) tbody tr:not(.row-toggle) > td { display: block; }
-  :is(.tbl-services, .tbl-cluster) .row-toggle > td { align-content: center; min-width: 0; }
+  :is(.tbl-services, .tbl-cluster) :is(thead tr, .record-row) > :is(:nth-child(3), :nth-child(n+5)) { display: none; }
+  :is(.tbl-services, .tbl-cluster) tbody tr:not(.record-row), :is(.tbl-services, .tbl-cluster) tbody tr:not(.record-row) > td { display: block; }
+  :is(.tbl-services, .tbl-cluster) .record-row > td { align-content: center; min-width: 0; }
   :is(.tbl-services, .tbl-cluster) :is(td, th) { padding-inline: var(--space-1); }
   :is(.tbl-services, .tbl-cluster) .chip { white-space: normal; overflow-wrap: anywhere; }
-  .tbl-services .row-toggle .node-sub { display: none; }
+  .tbl-services .record-row .node-sub { display: none; }
   .cluster-mobile-usage { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
   .node-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .kvedit .kvedit-row { grid-template-columns: minmax(0, 1fr) auto; }

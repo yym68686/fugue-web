@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { StorageMaintenanceJob } from "@/lib/fugue/console";
 import { useI18n } from "@/lib/i18n/client";
 import { ConfirmDialog } from "@/components/workbench/shared";
+import { DetailDialog } from "@/components/ui/DetailDialog";
 
 const kinds = ["longhorn-reconcile", "retention", "backup-cleanup", "data-gc", "transfer-expiry"] as const;
 type Kind = typeof kinds[number];
@@ -46,6 +47,7 @@ export default function StorageMaintenancePanel() {
   }, [refresh]);
 
   const preview = jobs.find((job) => job.id === previewId && !job.execute && job.kind === kind && (job.scope_id ?? "") === scope.trim());
+  const selectedJob = jobs.find((job) => job.id === selected);
   const canExecute = preview?.status === "succeeded" && !error;
   async function submit(execute: boolean) {
     if (execute && !canExecute) throw new Error(t("Storage maintenance unavailable."));
@@ -68,6 +70,7 @@ export default function StorageMaintenancePanel() {
     } finally { setBusy(false); }
   }
   return <section className="panel admin-storage-section">
+    <h2>{t("Storage maintenance jobs")}</h2>
     <p className="muted">{t("Preview first. Execution checks current references again. Longhorn shared blocks are reclaimed only by its engine.")}</p>
     <form className="admin-storage-heading" onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
       <label>{t("Operation")}<select value={kind} disabled={busy} onChange={(event) => {
@@ -81,19 +84,20 @@ export default function StorageMaintenancePanel() {
     </form>
     {error && <p role="alert">{t("Storage maintenance unavailable.")}</p>}
     <p className="muted">{t("Disabled policies keep history unless explicitly selected. Transfers retire after 30 idle days and expired authorization. A completed inventory check is not a database recovery test.")}</p>
-    {jobs.length > 0 && <div className="admin-storage-table" tabIndex={0} role="region" aria-label={t("Storage maintenance jobs")}>
+    {jobs.length > 0 && <div className="admin-storage-table storage-jobs-table" tabIndex={0} role="region" aria-label={t("Storage maintenance jobs")}>
       <table><thead><tr>{["Operation", "Mode", "Status", "Last update", "Details"].map((heading) => <th key={heading}>{t(heading)}</th>)}</tr></thead>
         <tbody>{jobs.map((job) => <tr key={job.id}>
           <td>{label(job.kind)}<small>{job.scope_id || t("Platform")}</small></td>
           <td>{t(job.execute ? "Execution" : "Preview")}</td>
           <td>{label(job.status)}<small>{t("Attempts")}: {job.attempts}</small></td>
           <td>{new Date(job.updated_at).toLocaleString(locale)}{job.retry_at && <small>{t("Retry at")}: {new Date(job.retry_at).toLocaleString(locale)}</small>}</td>
-          <td><button type="button" className="btn" aria-expanded={selected === job.id} onClick={() => setSelected(selected === job.id ? "" : job.id)}>{t("Details")}</button>
-            {selected === job.id && <pre className="storage-job-result">{JSON.stringify({ id: job.id, error: job.error, result: job.result }, null, 2)}</pre>}
-          </td>
+          <td><button type="button" className="btn" aria-haspopup="dialog" onClick={() => setSelected(job.id)}>{t("Details")}</button></td>
         </tr>)}</tbody>
       </table>
     </div>}
+    {selectedJob && <DetailDialog title={label(selectedJob.kind)} wide onDismiss={() => setSelected("")}>
+      <pre className="storage-job-result">{JSON.stringify({ id: selectedJob.id, error: selectedJob.error, result: selectedJob.result }, null, 2)}</pre>
+    </DetailDialog>}
     {confirm && preview && <ConfirmDialog title={t("Queue execution")} confirmLabel={t("Queue execution")} danger onCancel={() => setConfirm(false)}
       onConfirm={() => submit(true)} body={<div>
         <p><strong>{label(kind)}</strong> · {preview.scope_id || t("Platform")}</p>

@@ -1,5 +1,7 @@
 "use client";
 
+import { DetailButton } from "@/components/ui/DetailDialog";
+
 import CodeBlock from "@/components/landing/CodeBlock";
 import RowActions from "@/components/ui/RowActions";
 
@@ -262,20 +264,19 @@ function ImagesTable({
         {versions.map((v) => (
           <tr key={v.image_ref} className="intent-row">
             <td className="mono">
-              <details><summary>{shortImageRef(v.runtime_image_ref || v.image_ref)}</summary>
+              <DetailButton label={shortImageRef(v.runtime_image_ref || v.image_ref)} title={t("Image")} className="btn sm image-reference-button">
                 <CodeBlock label={t("Image")}>{v.runtime_image_ref || v.image_ref}</CodeBlock>
-              </details>
+              </DetailButton>
             </td>
             <td>
               {fmtImageUsage(v.size_bytes, v.size_measurement_status)}
-              {v.size_measurement_status !== "complete" && <details>
-                <summary>{t("Details")}</summary>
+              {v.size_measurement_status !== "complete" && <DetailButton label={t("Details")} title={t("Size")}>
                 <p>{fmtImageMeasurementTitle(
                 v.size_measurement_status,
                 v.size_measurement_reasons,
                 inv?.measurement_note,
                 t,
-              )}</p></details>}
+              )}</p></DetailButton>}
             </td>
             <td>
               {v.current ? (

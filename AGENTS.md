@@ -8,6 +8,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+# Frontend interaction
+
+全站禁止下三角、旋转箭头、手风琴及 `<details>` / `<summary>` 展开折叠内容。常用内容直接展示，长明细通过有明确名称的按钮打开对话框或详情页。保留选择框、菜单和文件树的交互语义，文件树使用加号和减号表示目录展开状态。
+
 # Architecture Rule
 
 Configuration and code must remain decoupled: a failed code release must not block configuration recovery, and configuration changes must not require code changes.

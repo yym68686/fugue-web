@@ -1,11 +1,9 @@
 "use client";
 
-import { Fragment, useState } from "react";
-
 import type { ClusterNode, ClusterNodeWorkload } from "@/lib/fugue/console";
 import { fmtBytes, fmtMillicores } from "@/lib/format";
 import UsageCell from "@/components/ResourceUsage";
-import Icon from "@/components/ui/Icon";
+import { DetailButton } from "@/components/ui/DetailDialog";
 import { useT } from "@/lib/i18n/client";
 import { translateRuntimeStatus } from "@/lib/i18n/status";
 import type { TranslateFn } from "@/lib/i18n/translate";
@@ -79,7 +77,7 @@ function workloadLabel(w: ClusterNodeWorkload, t: TranslateFn): string {
   return t("App");
 }
 
-/** Expanded detail: node addresses + the workloads scheduled on it. */
+/** Node addresses and the workloads scheduled on it. */
 function NodeDetail({ node, t }: { node: ClusterNode; t: TranslateFn }) {
   const workloads = node.workloads ?? [];
   const observation = node.edge_observation;
@@ -210,16 +208,6 @@ function NodeDetail({ node, t }: { node: ClusterNode; t: TranslateFn }) {
 
 export default function ClusterNodeTable({ nodes }: { nodes: ClusterNode[] }) {
   const t = useT();
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-
-  function toggle(name: string) {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      return next;
-    });
-  }
 
   return (
     <div className="table-scroll" tabIndex={0} role="region" aria-label={t("Cluster nodes")}>
@@ -237,28 +225,13 @@ export default function ClusterNodeTable({ nodes }: { nodes: ClusterNode[] }) {
       </thead>
       <tbody role="rowgroup">
         {nodes.map((n) => {
-          const isOpen = expanded.has(n.name);
           const workloadCount = n.workloads?.length ?? 0;
           return (
-            <Fragment key={n.name}>
-              <tr
-                role="row"
-                className={`row-toggle${isOpen ? " open" : ""}`}
-                onClick={() => toggle(n.name)}
-              >
+              <tr key={n.name} role="row" className="record-row">
                 <td role="cell">
-                  <button
-                    type="button"
-                    className="caret-btn"
-                    aria-expanded={isOpen}
-                    aria-label={`${isOpen ? t("Collapse") : t("Expand")}: ${n.name}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggle(n.name);
-                    }}
-                  >
-                    <Icon name={isOpen ? "ChevronDown" : "ChevronRight"} />
-                  </button>
+                  <DetailButton label={t("Details")} ariaLabel={`${t("Details")}: ${n.name}`} title={n.name} wide>
+                    <NodeDetail node={n} t={t} />
+                  </DetailButton>
                 </td>
                 <td role="cell">
                   <div className="node-nm">{n.name}</div>
@@ -318,14 +291,6 @@ export default function ClusterNodeTable({ nodes }: { nodes: ClusterNode[] }) {
                   />
                 </td>
               </tr>
-              {isOpen && (
-                <tr className="row-detail" role="row">
-                  <td colSpan={7} role="cell">
-                    <NodeDetail node={n} t={t} />
-                  </td>
-                </tr>
-              )}
-            </Fragment>
           );
         })}
       </tbody>

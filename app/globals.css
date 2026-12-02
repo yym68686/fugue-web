@@ -2594,45 +2594,11 @@ button {
   color: var(--faint);
 }
 
-/* --- expandable cluster node rows --- */
+/* --- cluster and service records --- */
 .role-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-}
-
-.caret-btn {
-  background: none;
-  border: 0;
-  padding: 4px;
-  cursor: pointer;
-  color: var(--faint);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.caret {
-  display: inline-block;
-  font-size: 9px;
-  transition: transform 0.12s ease;
-}
-
-.caret.down {
-  transform: rotate(90deg);
-}
-
-.row-toggle {
-  cursor: pointer;
-}
-
-.row-toggle:hover {
-  background: var(--hover, rgba(127, 127, 127, 0.06));
-}
-
-.row-detail > td {
-  padding: 0 16px 16px;
-  background: var(--panel-sub, rgba(127, 127, 127, 0.03));
 }
 
 .node-detail {
@@ -2941,7 +2907,7 @@ button {
 }
 
 /* The lead sentence is the one flexible part of the row and truncates before it
-   can push the meta or the toggle out of view. */
+   can push the meta or the details button out of view. */
 .wb-failure-lead {
   flex: 1 1 auto;
   min-width: 0;
@@ -2956,7 +2922,7 @@ button {
   color: var(--faint);
 }
 
-.wb-failure-toggle {
+.wb-failure-details {
   flex: 0 0 auto;
   padding: 0;
   border: 0;
@@ -2967,12 +2933,8 @@ button {
   text-underline-offset: 2px;
 }
 
-.wb-failure-toggle:hover {
+.wb-failure-details:hover {
   color: var(--fg);
-}
-
-.wb-failure-body {
-  padding: 0 12px 11px 27px;
 }
 
 /* A registry reference has no spaces to break on, so allow mid-token wrapping
@@ -3186,11 +3148,6 @@ button {
   transition: background 0.12s ease;
 }
 
-.tbl-services tbody tr.row-toggle:focus-visible {
-  outline: 2px solid var(--accent-fg);
-  outline-offset: -2px;
-}
-
 .tbl-services .node-nm {
   color: var(--fg);
   font-family: var(--sans);
@@ -3206,15 +3163,6 @@ button {
 
 .tbl-services .chip {
   font-size: 10px;
-}
-
-.tbl-services .row-detail > td {
-  white-space: normal;
-  padding: 0 18px 18px;
-}
-
-.tbl-services .row-detail:hover > td {
-  background: var(--panel-sub, rgba(127, 127, 127, 0.03));
 }
 
 @media (max-width: 720px) {
@@ -3913,38 +3861,7 @@ select.input {
   color: var(--muted);
 }
 
-/* advanced collapsible */
-.wizard-adv-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 14px 16px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--fg);
-  text-align: left;
-}
-
-.wizard-adv-toggle .form-hint {
-  font-weight: 400;
-}
-
-.wizard-adv-toggle .chev {
-  display: inline-block;
-  font-size: 16px;
-  line-height: 1;
-  color: var(--muted);
-  transition: transform 0.12s ease;
-}
-
-.wizard-adv-toggle .chev.open {
-  transform: rotate(90deg);
-}
-
-.wizard-adv {
-  border-top: 1px solid var(--line);
-}
+.access-token-field { display: grid; gap: var(--space-2); }
 
 .kvedit-add {
   margin: 10px 15px;
@@ -4244,6 +4161,8 @@ select.input {
   color: var(--faint);
 }
 
+.tree-toggle-symbol { font: 600 13px/1 var(--mono); }
+
 .fs-icon {
   width: 14px;
   flex: 0 0 14px;
@@ -4388,19 +4307,15 @@ select.input {
 .server-search { flex:1; min-width:170px; max-width:400px; }
 .server-filter { width:auto; max-width:260px; }
 .server-card + .server-card { border-top:1px solid var(--line); }
-.server-card > summary { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:20px; cursor:pointer; list-style:none; }
-.server-card > summary::-webkit-details-marker { display:none; }
-.server-card > summary:focus-visible { outline:2px solid var(--accent); outline-offset:-3px; }
+.server-card-header { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:20px; }
 .server-heading { flex:1; min-width:0; overflow-wrap:anywhere; }
 .server-heading small, .server-key-row small { display:block; color:var(--muted); margin-top:5px; }
-.server-expand { font-size:20px; color:var(--muted); }
 .server-resource-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 24px; flex-basis:100%; margin-top:4px; }
 .server-resource-summary .usage-cell { min-width:0; gap:7px; }
 .server-resource-summary .bar-wide { width:100%; }
 .server-resource-summary .usage-label { color:var(--muted); font-size:12px; }
 .server-resource-summary .usage-detail { flex-basis:100%; }
 .server-resource-note { grid-column:1/-1; color:var(--warn); font-size:12px; }
-.server-card-body { padding:0 24px 24px; border-top:1px solid var(--line); }
 .server-card-body h3, .server-card-body h4 { margin:20px 0 12px; }
 .server-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:16px; margin:20px 0; }
 .server-facts dt { color:var(--muted); font-size:12px; }
@@ -4431,7 +4346,7 @@ select.input {
 .runtime-management ul { margin:0; padding-left:20px; }
 .runtime-management .server-grants { padding:0; }
 @media (max-width:700px) {
-  .server-card > summary { flex-wrap:wrap; padding:16px; gap:9px; }
+  .server-card-header { padding:16px; gap:9px; }
   .server-heading { flex-basis:calc(100% - 40px); }
   .server-card-body { padding:0 16px 20px; }
   .server-resource-summary { gap:12px; }

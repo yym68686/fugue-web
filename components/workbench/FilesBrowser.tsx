@@ -333,7 +333,7 @@ function FileRow({
           loading ? (
             <span className="fs-spin" aria-hidden />
           ) : (
-            <span className={`caret${expanded ? " down" : ""}`}>▶</span>
+            <span className="tree-toggle-symbol" aria-hidden="true">{expanded ? "−" : "+"}</span>
           )
         ) : null}
       </span>

@@ -130,13 +130,6 @@ export default function ProjectWorkbench({
     window.history.replaceState(null, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
   }, [selectedId, tab]);
 
-  useEffect(() => {
-    const overview = document.getElementById(`project-overview-${projectId}`);
-    if (!(overview instanceof HTMLDetailsElement)) return;
-    if (selectedId === null) overview.open = true;
-    else if (window.matchMedia("(max-width: 768px)").matches) overview.open = false;
-  }, [projectId, selectedId]);
-
   function openService(id: string, initialTabName?: string) {
     const svc = services.find((s) => s.id === id);
     if (!svc) return;

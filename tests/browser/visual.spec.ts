@@ -123,6 +123,7 @@ for (const width of widths) {
       expect((await page.goto(route))?.ok()).toBe(true);
       await expect(page.locator(".app:visible")).toHaveCount(1);
       await expect(page.locator(".page-skeleton:visible")).toHaveCount(0);
+      await expect(page.locator("details, summary")).toHaveCount(0);
       if (route === "/projects") {
         const project = page.locator(".proj-card").filter({ hasText: "International production platform" });
         await expect(project.locator(".chip.ok")).toHaveText(useChinese ? "运行中" : "Running");
@@ -130,6 +131,10 @@ for (const width of widths) {
         await expect(project.getByRole("link")).toHaveAttribute("href", "/projects/fixture-project");
       }
       if (route === "/storage") await expect(page.locator(".storage-list button").first()).toBeVisible();
+      if (route === "/admin/storage" && width === 320) {
+        await expect(page.locator(".admin-storage-mobile").getByText("fixture-bucket / /visual-fixture")).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Storage maintenance jobs" })).toBeVisible();
+      }
       if (route === "/admin/cluster") await expect(page.locator(".tbl-cluster tbody .node-nm").first()).toBeVisible();
       if (route === "/admin/services") await expect(page.locator(".tbl-services tbody .node-nm").first()).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("lang", locale);
@@ -265,7 +270,7 @@ test("a recovered database resize appears only as history in the app details", a
   await expect(history).toContainText("A later database resize completed successfully.");
   await expect(page.locator(".wb-failure.live")).toHaveCount(0);
   await history.getByRole("button", { name: "Show details" }).click();
-  await expect(history).toContainText("fixture-recovered-failure");
+  await expect(page.getByRole("dialog", { name: "Last failure" })).toContainText("fixture-recovered-failure");
 });
 
 test("disk usage is consistent across the project gallery, overview and service cards", async ({ page, browser }) => {
@@ -442,8 +447,7 @@ test("the console grid keeps its shading when the cluster page scrolls", async (
   await page.setViewportSize({ width: 1440, height: 400 });
   await signIn(page, true, "en", "dark");
   await page.goto("/admin/cluster");
-  await page.getByRole("button", { name: /Expand: node-abcdefghij/ }).click();
-  await expect(page.locator(".tbl-cluster .row-detail")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Details: node-abcdefghij/ })).toBeVisible();
 
   const main = page.locator(".main:visible");
   const box = (await main.boundingBox())!;
@@ -525,10 +529,16 @@ test("mobile service routes, secrets and files reflow with real content", async 
   await page.setViewportSize({ width: 390, height: 740 });
   await signIn(page, true, "en", "light");
   await page.goto("/projects/fixture-project?service=fixture-app");
+  const overview = page.getByRole("region", { name: "Project overview" });
+  await expect(overview.getByText("CPU usage", { exact: true })).toBeVisible();
+  await expect(page.locator("details, summary")).toHaveCount(0);
   const panel = page.getByRole("tabpanel");
   await expect(panel.getByText("verify-this-long-domain-for-visual-regression.example.invalid", { exact: true })).toBeVisible();
-  await panel.getByText("DNS TXT", { exact: true }).click();
-  await expect(panel.getByText("synthetic-txt-value", { exact: true })).toBeVisible();
+  const dns = panel.getByRole("button", { name: "DNS TXT", exact: true });
+  await dns.click();
+  await expect(page.getByRole("dialog", { name: /^DNS TXT/ }).getByText("synthetic-txt-value", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dns).toBeFocused();
   await expect(panel.getByLabel("More actions")).toBeInViewport();
   await panel.getByLabel("More actions").click();
   await expect(panel.getByRole("button", { name: "Verify", exact: true })).toBeInViewport();
@@ -536,6 +546,7 @@ test("mobile service routes, secrets and files reflow with real content", async 
   await page.screenshot({ path: info.outputPath("390-service-route.png") });
 
   await page.getByRole("tab", { name: "Environment variables" }).click();
+  await expect(overview.getByRole("heading", { name: "Project overview" })).toBeVisible();
   const env = panel.locator('input[type="password"]').first();
   await expect(env).toBeVisible();
   await expect(panel.locator('input[value="DEMO_CREDENTIAL"]')).toBeVisible();
@@ -569,6 +580,10 @@ test("mobile service routes, secrets and files reflow with real content", async 
   await page.getByRole("tab", { name: "Observability", exact: true }).click();
   await expect(panel.getByRole("button", { name: "24 hours" })).toBeVisible();
   await expect(panel.getByText("/long-audit-route/isolated-browser-fixture", { exact: true })).toBeVisible();
+  await panel.locator(".request-table").getByRole("button", { name: "Details", exact: true }).click();
+  const request = page.getByRole("dialog", { name: "Request", exact: true });
+  await expect(request).toContainText("fixture-trace-01");
+  await request.getByRole("button", { name: "Close" }).click();
   await noPageOverflow(page);
   await page.screenshot({ path: info.outputPath("390-service-observability.png") });
 });
@@ -610,20 +625,27 @@ for (const theme of ["light", "dark"] as const) {
       colors[tone] = result.color;
     }
     expect(new Set(Object.values(colors)).size).toBe(3);
+    let usage = table;
     if (theme === "light") {
-      const toggle = table.getByRole("button", { name: /Expand: node-abcdefghij/ });
-      const nameCell = table.getByText(/node-abcdefghij/).locator("..");
+      const details = table.getByRole("button", { name: /Details: node-abcdefghij/ });
+      const nameCell = table.locator(".node-nm").filter({ hasText: /node-abcdefghij/ }).locator("..");
       const before = await nameCell.evaluate(element => element.getBoundingClientRect().width);
-      expect(before).toBeGreaterThan(180);
-      await page.screenshot({ path: info.outputPath("status-light-collapsed.png") });
-      await toggle.click();
-      await expect(table.locator(".row-detail")).toBeVisible();
+      expect(before).toBeGreaterThan(130);
+      await page.screenshot({ path: info.outputPath("status-light-node-list.png") });
+      await details.click();
+      const dialog = page.getByRole("dialog", { name: /node-abcdefghij/ });
+      await expect(dialog).toBeVisible();
       expect(await nameCell.evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(before, 0);
+      usage = dialog;
     }
-    await expect(table.locator(".bar-wide > i.hot:visible").first()).toHaveCSS("background-color", colors.warn);
-    await expect(table.locator(".bar-wide > i.crit:visible").first()).toHaveCSS("background-color", colors.err);
+    await expect(usage.locator(".bar-wide > i.hot:visible").first()).toHaveCSS("background-color", colors.warn);
+    await expect(usage.locator(".bar-wide > i.crit:visible").first()).toHaveCSS("background-color", colors.err);
     await noPageOverflow(page);
     await page.screenshot({ path: info.outputPath(`status-${theme}.png`) });
+    if (theme === "light") {
+      await usage.getByRole("button", { name: "Close" }).click();
+      await expect(table.getByRole("button", { name: /Details: node-abcdefghij/ })).toBeFocused();
+    }
 
     await page.goto("/projects/fixture-project?service=fixture-app&tab=Images");
     const error = page.getByRole("tabpanel").locator(".wb-alert.err").first();
@@ -636,8 +658,15 @@ for (const theme of ["light", "dark"] as const) {
       const service = services.getByText("release-verification-console-worker-with-a-very-long-service-name", { exact: true }).locator("..");
       await expect(service).toBeVisible();
       const before = await service.evaluate(element => element.getBoundingClientRect().width);
-      await services.getByRole("button", { name: /^Expand:/ }).first().click();
-      await expect(services.locator(".row-detail")).toBeVisible();
+      await page.getByRole("button", { name: "Filters", exact: true }).click();
+      const filters = page.getByRole("dialog", { name: "Filters" });
+      await expect(filters.getByRole("combobox", { name: "Filter by owner" })).toBeVisible();
+      await filters.getByRole("combobox", { name: "Filter by status" }).selectOption("running");
+      await filters.getByRole("button", { name: "Close" }).click();
+      await expect(page.getByRole("button", { name: "Filters (1)", exact: true })).toBeFocused();
+      await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+      await services.getByRole("button", { name: /^Details:/ }).first().click();
+      await expect(page.getByRole("dialog")).toBeVisible();
       expect(await service.evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(before, 0);
       await noPageOverflow(page);
     }
