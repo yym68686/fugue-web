@@ -61,7 +61,7 @@ const failedResize = {
   error_message: "Database resize could not lower the effective memory request.",
 };
 const node = {
-  name: "node-abcdefghij-0123456789-production-ipv6", region: "Asia Pacific",
+  name: "node-abcdefghij-0123456789-production-ipv6", region: "United States",
   roles: ["control-plane", "app-runtime"], status: "Ready",
   cpu: { usage_percent: 72, request_percent: 80, capacity_millicores: 4000, used_millicores: 2880 },
   memory: { usage_percent: 90, request_percent: 92, capacity_bytes: 17000000000, used_bytes: 15300000000 },
@@ -233,8 +233,9 @@ createServer(async (req, res) => {
     case "/v1/apps/fixture-app/observability/requests": body = { source: { available: true }, requests: [{ method: "GET", route: "/long-audit-route/isolated-browser-fixture", status: 200, request_id: "fixture-request-01", trace_id: "fixture-trace-01", duration_ms: 72 }] }; break;
     case "/v1/cluster/nodes": body = { cluster_nodes: [
       node,
-      { name: "node-draining", region: node.region, roles: [], status: "Draining" },
-      { name: "node-unavailable", region: node.region, roles: [], status: "NotReady" },
+      { name: "node-draining", region: "de", roles: [], status: "Draining" },
+      { name: "node-unavailable", region: "Asia Pacific", roles: [], status: "NotReady" },
+      { name: "node-unknown-region", roles: [], status: "Unknown" },
     ] }; break;
     case "/v1/projects/image-usage": body = platform ? platformDiskImages : imageUsage; break;
     case "/v1/projects": body = { projects: [project] }; break;

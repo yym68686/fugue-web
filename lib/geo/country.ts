@@ -1,4 +1,4 @@
-import type { Locale } from "@/lib/i18n/core";
+import { SUPPORTED_LOCALES, type Locale } from "@/lib/i18n/core";
 
 // Regional-indicator math: an ISO-3166 alpha-2 code maps to a flag emoji by
 // offsetting each letter into the Unicode regional-indicator block.
@@ -45,6 +45,17 @@ const COUNTRY_LABEL_OVERRIDES: Record<string, Partial<Record<Locale, string>>> =
   MO: { en: "Macau", "zh-CN": "中国澳门" },
 };
 
+function regionDisplayNames(locale: Locale): Intl.DisplayNames {
+  let names = regionNames.get(locale);
+  if (!names) {
+    names = new Intl.DisplayNames([locale], { type: "region" });
+    regionNames.set(locale, names);
+  }
+  return names;
+}
+
+const regionNames = new Map<Locale, Intl.DisplayNames>();
+
 /** Localized country name for a 2-letter code, or null when unknown. */
 export function localizedCountryName(
   countryCode?: string | null,
@@ -59,8 +70,64 @@ export function localizedCountryName(
     return override;
   }
   try {
-    return new Intl.DisplayNames([locale], { type: "region" }).of(cc) ?? cc;
+    return regionDisplayNames(locale).of(cc) ?? cc;
   } catch {
     return cc;
   }
+}
+
+// ISO 3166-1 alpha-2 codes. Do not treat arbitrary two-letter region labels
+// or CLDR macroregions (such as "EU") as countries.
+const COUNTRIES = new Set(`
+  AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ
+  BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR
+  CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR
+  GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU
+  ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ
+  LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ
+  MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF
+  PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI
+  SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR
+  TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW
+`.trim().split(/\s+/));
+
+function regionKey(value: string): string {
+  return value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+let countryCodesByName: Map<string, string> | undefined;
+
+/** The cluster inventory supplies either a country name/code or a free-form region. */
+export function countryCodeFromRegion(region?: string | null): string | null {
+  if (!region?.trim()) return null;
+  const key = regionKey(region);
+  const code = key.toUpperCase();
+  if (COUNTRIES.has(code)) return code;
+  if (!countryCodesByName) {
+    countryCodesByName = new Map();
+    for (const country of COUNTRIES) {
+      for (const locale of SUPPORTED_LOCALES) {
+        const label = localizedCountryName(country, locale);
+        if (label && label !== country) countryCodesByName.set(regionKey(label), country);
+        if (COUNTRY_LABEL_OVERRIDES[country]?.[locale] && typeof Intl.DisplayNames === "function") {
+          const standard = regionDisplayNames(locale).of(country);
+          if (standard && standard !== country) countryCodesByName.set(regionKey(standard), country);
+        }
+      }
+    }
+    // Location names used by older backend/geolocation providers.
+    for (const [alias, country] of Object.entries({
+      "hong kong sar china": "HK",
+      "macao sar china": "MO",
+      "macau sar china": "MO",
+      macao: "MO",
+      usa: "US",
+      "united states of america": "US",
+      uk: "GB",
+      "united kingdom of great britain and northern ireland": "GB",
+    })) {
+      countryCodesByName.set(alias, country);
+    }
+  }
+  return countryCodesByName.get(key) ?? null;
 }

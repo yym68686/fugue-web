@@ -4,7 +4,9 @@ import { useState } from "react";
 import type { ClusterNode, ClusterNodeWorkload } from "@/lib/fugue/console";
 import { fmtBytes, fmtMillicores } from "@/lib/format";
 import UsageCell from "@/components/ResourceUsage";
+import CountryLabel from "@/components/geo/CountryLabel";
 import { DetailDialog } from "@/components/ui/DetailDialog";
+import { countryCodeFromRegion } from "@/lib/geo/country";
 import { useT } from "@/lib/i18n/client";
 import { translateRuntimeStatus } from "@/lib/i18n/status";
 import type { TranslateFn } from "@/lib/i18n/translate";
@@ -108,6 +110,29 @@ function workloadLabel(w: ClusterNodeWorkload, t: TranslateFn): string {
   return t("App");
 }
 
+const REGION_LABELS = new Map([
+  ["africa", "Africa"],
+  ["asia", "Asia"],
+  ["asia pacific", "Asia Pacific"],
+  ["asia-pacific", "Asia Pacific"],
+  ["apac", "Asia Pacific"],
+  ["europe", "Europe"],
+  ["latin america", "Latin America"],
+  ["middle east", "Middle East"],
+  ["north america", "North America"],
+  ["oceania", "Oceania"],
+  ["south america", "South America"],
+]);
+
+function NodeRegion({ region, t }: { region?: string; t: TranslateFn }) {
+  const label = region?.trim();
+  if (!label) return t("Unknown region");
+  const countryCode = countryCodeFromRegion(label);
+  if (countryCode) return <CountryLabel countryCode={countryCode} />;
+  const regionLabel = REGION_LABELS.get(label.toLowerCase());
+  return regionLabel ? t(regionLabel) : label;
+}
+
 /** Node addresses and the workloads scheduled on it. */
 function NodeDetail({ node, t }: { node: ClusterNode; t: TranslateFn }) {
   const workloads = node.workloads ?? [];
@@ -142,7 +167,7 @@ function NodeDetail({ node, t }: { node: ClusterNode; t: TranslateFn }) {
       <div className="node-detail-grid">
         <div className="node-detail-item">
           <span className="node-detail-k">{t("Country / region")}</span>
-          <span className="node-detail-v">{node.region || t("Unknown region")}</span>
+          <span className="node-detail-v"><NodeRegion region={node.region} t={t} /></span>
         </div>
         {(node.policy?.effective_edge || observation) && (
           <div className="node-detail-item">
@@ -273,7 +298,7 @@ export default function ClusterNodeTable({ nodes }: { nodes: ClusterNode[] }) {
                   {node.name}
                 </button>
               </td>
-              <td className="cluster-region">{node.region || t("Unknown region")}</td>
+              <td className="cluster-region"><NodeRegion region={node.region} t={t} /></td>
               <td className="ta-r">{node.workloads?.length ?? 0}</td>
               <td><NodeRoles node={node} t={t} /></td>
               <td>

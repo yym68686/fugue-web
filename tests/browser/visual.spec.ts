@@ -238,6 +238,23 @@ for (const width of widths) {
         await expect(table.locator("tbody .node-nm").first()).toBeVisible();
         await expect(table.getByRole("columnheader", { name: useChinese ? "国家／地区" : "Country / region" })).toBeVisible();
         await expect(table.getByRole("columnheader", { name: useChinese ? "服务数量" : "Service count" })).toBeVisible();
+        const locations = table.locator("tbody .cluster-region");
+        await expect(locations.nth(0).locator(".country-label-text")).toHaveText(useChinese ? "美国" : "United States");
+        await expect(locations.nth(0).locator(".country-label-flag")).toHaveText("🇺🇸");
+        await expect(locations.nth(1).locator(".country-label-text")).toHaveText(useChinese ? "德国" : "Germany");
+        await expect(locations.nth(1).locator(".country-label-flag")).toHaveText("🇩🇪");
+        await expect(locations.nth(2)).toHaveText(useChinese ? "亚太地区" : "Asia Pacific");
+        await expect(locations.nth(3)).toHaveText(useChinese ? "未知区域" : "Unknown region");
+        await expect(locations.locator(".country-label-flag")).toHaveCount(2);
+        if (useChinese) {
+          const node = table.locator("tbody .node-nm").first();
+          await node.click();
+          const dialog = page.getByRole("dialog");
+          await expect(dialog.locator(".country-label-text")).toHaveText("美国");
+          await expect(dialog.locator(".country-label-flag")).toHaveText("🇺🇸");
+          await page.keyboard.press("Escape");
+          await expect(node).toBeFocused();
+        }
       }
       if (route === "/admin/services") {
         const serviceName = page.locator(".tbl-services tbody .node-nm").first();
@@ -748,7 +765,7 @@ for (const theme of ["light", "dark"] as const) {
     const details = table.getByRole("button", { name: nodeName, exact: true });
     const row = table.getByRole("row").filter({ has: page.getByRole("button", { name: nodeName, exact: true }) });
     await expect(row.getByRole("cell")).toHaveCount(8);
-    await expect(row.getByRole("cell").nth(1)).toHaveText("Asia Pacific");
+    await expect(row.getByRole("cell").nth(1).locator(".country-label-text")).toHaveText("United States");
     await expect(row.getByRole("cell").nth(2)).toHaveText("1");
     await expect(table.getByRole("row").filter({ hasText: "node-draining" }).getByRole("cell").nth(2)).toHaveText("0");
     await expect(row.locator(".cluster-role-chip")).toHaveText(["Control plane", "App runtime"]);
@@ -806,6 +823,8 @@ for (const theme of ["light", "dark"] as const) {
       await row.getByRole("cell").nth(1).click();
     }
     const dialog = page.getByRole("dialog", { name: nodeName, exact: true });
+    await expect(dialog.locator(".country-label-text")).toHaveText("United States");
+    await expect(dialog.locator(".country-label-flag")).toHaveText("🇺🇸");
     await expect(dialog.getByText("fixture-cluster-workload")).toBeVisible();
     await expect(dialog.getByRole("columnheader", { name: "Type" })).toHaveCSS("white-space", "nowrap");
     await expect(dialog.locator(".usage-detail")).toHaveCount(3);
