@@ -1,9 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import type { ClusterNode, ClusterNodeWorkload } from "@/lib/fugue/console";
 import { fmtBytes, fmtMillicores } from "@/lib/format";
 import UsageCell from "@/components/ResourceUsage";
-import { DetailButton } from "@/components/ui/DetailDialog";
+import { DetailDialog } from "@/components/ui/DetailDialog";
 import { useT } from "@/lib/i18n/client";
 import { translateRuntimeStatus } from "@/lib/i18n/status";
 import type { TranslateFn } from "@/lib/i18n/translate";
@@ -22,7 +23,7 @@ function statusChipClass(status: string): string {
   return STATUS_CHIP[status.toLowerCase().replace(/\s+/g, "")] ?? "idle";
 }
 
-type RoleChip = { label: string; tone: string };
+type RoleChip = { label: string; tone: "run" | "warn" | "ok" | "idle" };
 
 /**
  * Derive display role chips for a node. Prefers the authoritative policy flags
@@ -62,12 +63,42 @@ function roleChips(node: ClusterNode, t: TranslateFn): RoleChip[] {
       chips.push({ label: t("Edge"), tone: "warn" });
     } else if (norm.includes("dns")) {
       chips.push({ label: t("DNS"), tone: "ok" });
+    } else if (norm === "app-runtime" || norm === "app_runtime") {
+      chips.push({ label: t("App runtime"), tone: "idle" });
     } else {
       chips.push({ label: role, tone: "idle" });
     }
   }
   if (chips.length === 0) chips.push({ label: t("Worker"), tone: "idle" });
   return chips;
+}
+
+function NodeRoles({ node, t }: { node: ClusterNode; t: TranslateFn }) {
+  return (
+    <span className="cluster-role-chips">
+      {roleChips(node, t).map(({ label, tone }, index) => (
+        <span key={index} className={`chip cluster-role-chip ${tone}`}>{label}</span>
+      ))}
+    </span>
+  );
+}
+
+function nodeMetrics(node: ClusterNode, t: TranslateFn) {
+  const { cpu, memory, ephemeral_storage: disk } = node;
+  return [
+    {
+      label: "CPU", usagePct: cpu?.usage_percent, requestPct: cpu?.request_percent,
+      detail: cpu?.capacity_millicores ? `${fmtMillicores(cpu.used_millicores)} / ${fmtMillicores(cpu.capacity_millicores)}` : "",
+    },
+    {
+      label: t("Memory"), usagePct: memory?.usage_percent, requestPct: memory?.request_percent,
+      detail: memory?.capacity_bytes ? `${fmtBytes(memory.used_bytes)} / ${fmtBytes(memory.capacity_bytes)}` : "",
+    },
+    {
+      label: t("Disk"), usagePct: disk?.usage_percent, requestPct: undefined,
+      detail: disk?.capacity_bytes ? `${fmtBytes(disk.used_bytes)} / ${fmtBytes(disk.capacity_bytes)}` : "",
+    },
+  ];
 }
 
 function workloadLabel(w: ClusterNodeWorkload, t: TranslateFn): string {
@@ -107,16 +138,12 @@ function NodeDetail({ node, t }: { node: ClusterNode; t: TranslateFn }) {
   };
   return (
     <div className="node-detail">
-      <div className="cluster-mobile-usage">
-        <span>{roleChips(node, t).map((role) => role.label).join(" · ")}</span>
-        <UsageCell label="CPU" t={t} usagePct={node.cpu?.usage_percent} requestPct={node.cpu?.request_percent}
-          detail={node.cpu?.capacity_millicores ? `${fmtMillicores(node.cpu.used_millicores)} / ${fmtMillicores(node.cpu.capacity_millicores)}` : ""} />
-        <UsageCell label={t("Memory")} t={t} usagePct={node.memory?.usage_percent} requestPct={node.memory?.request_percent}
-          detail={node.memory?.capacity_bytes ? `${fmtBytes(node.memory.used_bytes)} / ${fmtBytes(node.memory.capacity_bytes)}` : ""} />
-        <UsageCell label={t("Disk")} t={t} usagePct={node.ephemeral_storage?.usage_percent} requestPct={undefined}
-          detail={node.ephemeral_storage?.capacity_bytes ? `${fmtBytes(node.ephemeral_storage.used_bytes)} / ${fmtBytes(node.ephemeral_storage.capacity_bytes)}` : ""} />
-      </div>
+      <NodeRoles node={node} t={t} />
       <div className="node-detail-grid">
+        <div className="node-detail-item">
+          <span className="node-detail-k">{t("Country / region")}</span>
+          <span className="node-detail-v">{node.region || t("Unknown region")}</span>
+        </div>
         {(node.policy?.effective_edge || observation) && (
           <div className="node-detail-item">
             <span className="node-detail-k">{t("Edge eligibility")}</span>
@@ -173,6 +200,12 @@ function NodeDetail({ node, t }: { node: ClusterNode; t: TranslateFn }) {
         )}
       </div>
 
+      <div className="cluster-detail-usage">
+        {nodeMetrics(node, t).map(({ label, ...metric }) => (
+          <UsageCell key={label} label={label} t={t} {...metric} />
+        ))}
+      </div>
+
       <div className="node-detail-workloads">
         <div className="node-detail-k" style={{ marginBottom: 8 }}>
           {t("Services on this node ({count})", { count: workloads.length })}
@@ -180,26 +213,28 @@ function NodeDetail({ node, t }: { node: ClusterNode; t: TranslateFn }) {
         {workloads.length === 0 ? (
           <div className="faint">{t("No services scheduled here.")}</div>
         ) : (
-          <table className="tbl tbl-sub">
-            <thead>
-              <tr>
-                <th>{t("Workload")}</th>
-                <th>{t("Type")}</th>
-                <th>{t("Tenant")}</th>
-                <th className="ta-r">{t("Pods")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {workloads.map((w) => (
-                <tr key={`${w.kind}:${w.id}`}>
-                  <td className="mono">{w.name}</td>
-                  <td>{workloadLabel(w, t)}</td>
-                  <td className="mono faint">{w.tenant_id || "—"}</td>
-                  <td className="ta-r mono">{w.pod_count}</td>
+          <div className="table-scroll" tabIndex={0} role="region" aria-label={t("Services on this node ({count})", { count: workloads.length })}>
+            <table className="tbl tbl-sub cluster-workloads-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t("Workload")}</th>
+                  <th scope="col">{t("Type")}</th>
+                  <th scope="col">{t("Tenant")}</th>
+                  <th scope="col" className="ta-r">{t("Pods")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {workloads.map((w) => (
+                  <tr key={`${w.kind}:${w.id}`}>
+                    <td className="mono">{w.name}</td>
+                    <td>{workloadLabel(w, t)}</td>
+                    <td className="mono faint">{w.tenant_id || "—"}</td>
+                    <td className="ta-r mono">{w.pod_count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>
@@ -208,93 +243,57 @@ function NodeDetail({ node, t }: { node: ClusterNode; t: TranslateFn }) {
 
 export default function ClusterNodeTable({ nodes }: { nodes: ClusterNode[] }) {
   const t = useT();
+  const [selectedName, setSelectedName] = useState<string>();
+  const selected = nodes.find((node) => node.name === selectedName);
 
   return (
+    <>
     <div className="table-scroll" tabIndex={0} role="region" aria-label={t("Cluster nodes")}>
-    <table className="tbl tbl-cluster" role="table">
-      <thead role="rowgroup">
-        <tr role="row">
-          <th role="columnheader" style={{ width: 28 }}></th>
-          <th role="columnheader">{t("Node")}</th>
-          <th role="columnheader">{t("Role")}</th>
-          <th role="columnheader">{t("Status")}</th>
-          <th role="columnheader">{t("CPU (usage / request)")}</th>
-          <th role="columnheader">{t("Memory (usage / request)")}</th>
-          <th role="columnheader">{t("Disk")}</th>
-        </tr>
-      </thead>
-      <tbody role="rowgroup">
-        {nodes.map((n) => {
-          const workloadCount = n.workloads?.length ?? 0;
-          return (
-              <tr key={n.name} role="row" className="record-row">
-                <td role="cell">
-                  <DetailButton label={t("Details")} ariaLabel={`${t("Details")}: ${n.name}`} title={n.name} wide>
-                    <NodeDetail node={n} t={t} />
-                  </DetailButton>
+      <table className="tbl tbl-cluster">
+        <thead>
+          <tr>
+            <th scope="col">{t("Node")}</th>
+            <th scope="col">{t("Country / region")}</th>
+            <th scope="col" className="ta-r">{t("Service count")}</th>
+            <th scope="col">{t("Role")}</th>
+            <th scope="col">{t("Status")}</th>
+            <th scope="col">CPU</th>
+            <th scope="col">{t("Memory")}</th>
+            <th scope="col">{t("Disk")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {nodes.map((node) => (
+            <tr key={node.name} className="record-row" onClick={(event) => {
+              event.currentTarget.querySelector<HTMLButtonElement>(".cluster-node-trigger")?.focus({ preventScroll: true });
+              setSelectedName(node.name);
+            }}>
+              <td>
+                <button type="button" aria-haspopup="dialog" className="node-nm cluster-node-trigger" title={node.name}>
+                  {node.name}
+                </button>
+              </td>
+              <td className="cluster-region">{node.region || t("Unknown region")}</td>
+              <td className="ta-r">{node.workloads?.length ?? 0}</td>
+              <td><NodeRoles node={node} t={t} /></td>
+              <td>
+                <span className={`chip ${statusChipClass(node.status)}`}>{translateRuntimeStatus(t, node.status)}</span>
+              </td>
+              {nodeMetrics(node, t).map(({ label, usagePct, requestPct }) => (
+                <td key={label}>
+                  <UsageCell t={t} usagePct={usagePct} requestPct={requestPct} detail="" />
                 </td>
-                <td role="cell">
-                  <div className="node-nm">{n.name}</div>
-                  <div className="node-sub">
-                    {n.region || t("Unknown region")}
-                    {workloadCount > 0 && (
-                      <> · {t("{count} services", { count: workloadCount })}</>
-                    )}
-                  </div>
-                </td>
-                <td role="cell">
-                  <div className="role-chips">
-                    {roleChips(n, t).map((c, i) => (
-                      <span key={i} className="role-label">
-                        {c.label}
-                      </span>
-                    ))}
-                  </div>
-                </td>
-                <td role="cell">
-                  <span className={`chip ${statusChipClass(n.status)}`}>{translateRuntimeStatus(t, n.status)}</span>
-                </td>
-                <td role="cell">
-                  <UsageCell
-                    t={t}
-                    usagePct={n.cpu?.usage_percent}
-                    requestPct={n.cpu?.request_percent}
-                    detail={
-                      n.cpu?.capacity_millicores
-                        ? `${fmtMillicores(n.cpu.used_millicores)} / ${fmtMillicores(n.cpu.capacity_millicores)}`
-                        : ""
-                    }
-                  />
-                </td>
-                <td role="cell">
-                  <UsageCell
-                    t={t}
-                    usagePct={n.memory?.usage_percent}
-                    requestPct={n.memory?.request_percent}
-                    detail={
-                      n.memory?.capacity_bytes
-                        ? `${fmtBytes(n.memory.used_bytes)} / ${fmtBytes(n.memory.capacity_bytes)}`
-                        : ""
-                    }
-                  />
-                </td>
-                <td role="cell">
-                  <UsageCell
-                    t={t}
-                    usagePct={n.ephemeral_storage?.usage_percent}
-                    requestPct={undefined}
-                    detail={
-                      n.ephemeral_storage?.capacity_bytes
-                        ? `${fmtBytes(n.ephemeral_storage.used_bytes)} / ${fmtBytes(n.ephemeral_storage.capacity_bytes)}`
-                        : ""
-                    }
-                  />
-                </td>
-              </tr>
-          );
-        })}
-      </tbody>
-    </table>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
+    {selected && (
+      <DetailDialog title={selected.name} onDismiss={() => setSelectedName(undefined)} wide>
+        <NodeDetail node={selected} t={t} />
+      </DetailDialog>
+    )}
+    </>
   );
 }

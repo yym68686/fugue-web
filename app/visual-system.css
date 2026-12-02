@@ -126,8 +126,51 @@
 .services-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: var(--space-3); padding: var(--space-3) 0; }
 .service-filter-control { display: grid; min-width: 0; gap: var(--space-1); }
 .service-filter-control select { min-width: 0; }
-.cluster-mobile-usage { display: none; }
-.role-chips .role-label { color: var(--muted); }
+.tbl-cluster { min-width: 940px; }
+.tbl-cluster > :is(thead, tbody) > tr > :is(th, td) {
+  padding-inline: 10px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.tbl-cluster > :is(thead, tbody) > tr > :is(th, td):first-child { padding-inline-start: var(--space-4); }
+.tbl-cluster > :is(thead, tbody) > tr > :is(th, td):last-child { padding-inline-end: var(--space-4); }
+.tbl-cluster .ta-r { text-align: end; }
+.tbl-cluster .cluster-region { color: var(--muted); }
+.tbl-cluster .record-row { cursor: pointer; }
+.cluster-node-trigger {
+  display: block;
+  max-inline-size: 184px;
+  min-block-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent-fg);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+.cluster-node-trigger:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
+.cluster-node-trigger:focus-visible { outline-offset: 2px; }
+.cluster-role-chips { display: inline-flex; gap: var(--space-1); }
+.cluster-role-chip.chip {
+  border-radius: var(--radius);
+  padding-inline: 6px;
+  font-family: var(--sans);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.cluster-role-chip.chip.idle { color: var(--muted); background: var(--surface-2); }
+.tbl-cluster > tbody > tr > td > .usage-cell { min-inline-size: 104px; gap: 5px; }
+.tbl-cluster > tbody > tr > td > .usage-cell > .bar-wide { inline-size: 100%; }
+.tbl-cluster > tbody > tr > td > .usage-cell > .usage-meta { flex-wrap: nowrap; gap: var(--space-1); line-height: 16px; }
+.cluster-detail-usage { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); }
+.cluster-workloads-table :is(th, td) { white-space: nowrap; }
+.node-detail .cluster-role-chips { flex-wrap: wrap; }
+.tbl-cluster.sk-table .sk-cell-bar { width: 13%; }
+.tbl-cluster.sk-table .sk-cell-bar .sk-bar { order: -1; }
 .usage-cell :is(.bar-val, .usage-detail, .usage-req) { overflow-wrap: normal; }
 .node-nm, .node-sub, .node-detail-v { overflow-wrap: anywhere; }
 .action-error { display: block; white-space: normal; overflow-wrap: anywhere; color: var(--err); }
@@ -202,21 +245,20 @@ button.services-stat:hover .services-stat-label { color: var(--accent-fg); }
   .kpi .v { font-size: clamp(15px, 4vw, 20px); }
   .pstat-item { min-width: 0; flex-basis: 50%; }
   .proj-card-foot { flex-wrap: wrap; }
-  :is(.tbl-services, .tbl-cluster) { display: grid; min-width: 0; width: 100%; }
-  :is(.tbl-services, .tbl-cluster) :is(thead, tbody) { display: block; }
-  :is(.tbl-services, .tbl-cluster) :is(thead tr, .record-row) {
+  .tbl-services { display: grid; min-width: 0; width: 100%; }
+  .tbl-services :is(thead, tbody) { display: block; }
+  .tbl-services :is(thead tr, .record-row) {
     display: grid;
     grid-template-columns: 70px minmax(0, 1fr) 96px;
     align-items: stretch;
   }
-  :is(.tbl-services, .tbl-cluster) :is(thead tr, .record-row) > :is(:nth-child(3), :nth-child(n+5)) { display: none; }
-  :is(.tbl-services, .tbl-cluster) tbody tr:not(.record-row), :is(.tbl-services, .tbl-cluster) tbody tr:not(.record-row) > td { display: block; }
-  :is(.tbl-services, .tbl-cluster) .record-row > td { align-content: center; min-width: 0; }
-  :is(.tbl-services, .tbl-cluster) :is(td, th) { padding-inline: var(--space-1); }
-  :is(.tbl-services, .tbl-cluster) .chip { white-space: normal; overflow-wrap: anywhere; }
+  .tbl-services :is(thead tr, .record-row) > :is(:nth-child(3), :nth-child(n+5)) { display: none; }
+  .tbl-services tbody tr:not(.record-row), .tbl-services tbody tr:not(.record-row) > td { display: block; }
+  .tbl-services .record-row > td { align-content: center; min-width: 0; }
+  .tbl-services :is(td, th) { padding-inline: var(--space-1); }
+  .tbl-services .chip { white-space: normal; overflow-wrap: anywhere; }
   .tbl-services .record-row .node-nm { white-space: normal; }
   .tbl-services .record-row .node-sub { display: none; }
-  .cluster-mobile-usage { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
   .node-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .kvedit .kvedit-row { grid-template-columns: minmax(0, 1fr) auto; }
   .kvedit-row > input:first-child { grid-column: 1 / -1; }

@@ -9,7 +9,7 @@ const pages = {
   projects: { title: "Projects", meta: 95, action: 102 },
   project: { title: "Project", meta: 218, action: 112 },
   "new-project": { title: "New project", action: 112 },
-  billing: { title: "Billing", meta: 126, action: 100 },
+  billing: { title: "Billing", action: 100 },
   keys: { title: "Access keys", meta: 84, action: 94 },
   servers: { title: "Server nodes", action: 122 },
   cluster: { title: "Cluster", meta: 160 },
@@ -189,7 +189,7 @@ function PageBody({ page }: { page: Page }) {
     case "cluster": return (
       <>
         <MetricsSkeleton />
-        <PanelSkeleton><TableSkeleton columns={["button", "detail", "text", "chip", "bar", "bar", "bar"]} className="tbl-cluster" /></PanelSkeleton>
+        <PanelSkeleton><TableSkeleton columns={["text", "text", "text", "chip", "chip", "bar", "bar", "bar"]} className="tbl-cluster" /></PanelSkeleton>
       </>
     );
     case "services": return (

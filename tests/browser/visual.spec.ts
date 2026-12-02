@@ -212,6 +212,16 @@ for (const width of widths) {
       }
       if (route === "/storage") await expect(page.locator(".storage-list button").first()).toBeVisible();
       if (route === "/billing") {
+        const header = page.locator(".page .phead");
+        await expect(header.getByRole("heading", { name: useChinese ? "账单与额度" : "Billing & credits" })).toBeVisible();
+        await expect(header).not.toContainText(/Payment provider|支付服务商|Creem/i);
+        const topUp = header.getByRole("button", { name: useChinese ? "充值额度" : "Add credits" });
+        await topUp.click();
+        const checkout = page.getByRole("dialog", { name: useChinese ? "充值额度" : "Add credits" });
+        await expect(checkout.locator(".payment-disclosure")).toContainText(/Creem/);
+        await page.keyboard.press("Escape");
+        await expect(checkout).toHaveCount(0);
+        await expect(topUp).toBeFocused();
         const caps = page.locator(".panel").filter({ has: page.getByRole("heading", { name: useChinese ? "资源上限" : "Resource caps", exact: true }) });
         await expect(caps.getByRole("spinbutton")).toHaveCount(3);
         await expect(caps.getByRole("button", { name: useChinese ? "保存上限" : "Save caps" })).toBeDisabled();
@@ -223,7 +233,12 @@ for (const width of widths) {
         await expect(page.locator(".admin-storage-mobile").getByText("fixture-bucket / /visual-fixture")).toBeVisible();
         await expect(page.getByRole("heading", { name: "Storage maintenance jobs" })).toBeVisible();
       }
-      if (route === "/admin/cluster") await expect(page.locator(".tbl-cluster tbody .node-nm").first()).toBeVisible();
+      if (route === "/admin/cluster") {
+        const table = page.locator(".tbl-cluster");
+        await expect(table.locator("tbody .node-nm").first()).toBeVisible();
+        await expect(table.getByRole("columnheader", { name: useChinese ? "国家／地区" : "Country / region" })).toBeVisible();
+        await expect(table.getByRole("columnheader", { name: useChinese ? "服务数量" : "Service count" })).toBeVisible();
+      }
       if (route === "/admin/services") {
         const serviceName = page.locator(".tbl-services tbody .node-nm").first();
         await expect(serviceName).toBeVisible();
@@ -578,7 +593,7 @@ test("the console grid keeps its shading when the cluster page scrolls", async (
   await page.setViewportSize({ width: 1440, height: 400 });
   await signIn(page, true, "en", "dark");
   await page.goto("/admin/cluster");
-  await expect(page.getByRole("button", { name: /Details: node-abcdefghij/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^node-abcdefghij/ })).toBeVisible();
 
   const main = page.locator(".main:visible");
   const box = (await main.boundingBox())!;
@@ -729,6 +744,27 @@ for (const theme of ["light", "dark"] as const) {
     await signIn(page, true, "en", theme);
     await page.goto("/admin/cluster");
     const table = page.locator(".tbl-cluster");
+    const nodeName = "node-abcdefghij-0123456789-production-ipv6";
+    const details = table.getByRole("button", { name: nodeName, exact: true });
+    const row = table.getByRole("row").filter({ has: page.getByRole("button", { name: nodeName, exact: true }) });
+    await expect(row.getByRole("cell")).toHaveCount(8);
+    await expect(row.getByRole("cell").nth(1)).toHaveText("Asia Pacific");
+    await expect(row.getByRole("cell").nth(2)).toHaveText("1");
+    await expect(table.getByRole("row").filter({ hasText: "node-draining" }).getByRole("cell").nth(2)).toHaveText("0");
+    await expect(row.locator(".cluster-role-chip")).toHaveText(["Control plane", "App runtime"]);
+    await expect(table.getByRole("button", { name: /Details/ })).toHaveCount(0);
+    const metrics = await table.locator("tbody tr").evaluateAll(rows => rows.map(row => ({
+      tracks: Array.from(row.querySelectorAll(".bar-wide"), item => {
+        const { top, height } = item.getBoundingClientRect();
+        return { top, height };
+      }),
+      singleLine: Array.from(row.querySelectorAll("td"), item => getComputedStyle(item).whiteSpace).every(value => value === "nowrap"),
+    })));
+    for (const { tracks, singleLine } of metrics) {
+      expect(tracks).toHaveLength(3);
+      expect(tracks.every(track => track.top === tracks[0].top && track.height === 6)).toBe(true);
+      expect(singleLine).toBe(true);
+    }
     const colors: Record<string, string> = {};
     for (const [label, tone] of [["Ready", "ok"], ["Draining", "warn"], ["NotReady", "err"]]) {
       const chip = table.getByText(label, { exact: true });
@@ -757,27 +793,33 @@ for (const theme of ["light", "dark"] as const) {
       colors[tone] = result.color;
     }
     expect(new Set(Object.values(colors)).size).toBe(3);
-    let usage = table;
+    const scroll = page.getByRole("region", { name: "Cluster nodes" });
     if (theme === "light") {
-      const details = table.getByRole("button", { name: /Details: node-abcdefghij/ });
-      const nameCell = table.locator(".node-nm").filter({ hasText: /node-abcdefghij/ }).locator("..");
-      const before = await nameCell.evaluate(element => element.getBoundingClientRect().width);
-      expect(before).toBeGreaterThan(130);
+      expect(await scroll.evaluate(element => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
+      await scroll.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+      await expect(row.getByRole("cell").last()).toBeInViewport();
+      await scroll.evaluate(element => { element.scrollLeft = 0; });
       await page.screenshot({ path: info.outputPath("status-light-node-list.png") });
-      await details.click();
-      const dialog = page.getByRole("dialog", { name: /node-abcdefghij/ });
-      await expect(dialog).toBeVisible();
-      expect(await nameCell.evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(before, 0);
-      usage = dialog;
+      await details.focus();
+      await page.keyboard.press("Enter");
+    } else {
+      await row.getByRole("cell").nth(1).click();
     }
-    await expect(usage.locator(".bar-wide > i.hot:visible").first()).toHaveCSS("background-color", colors.warn);
-    await expect(usage.locator(".bar-wide > i.crit:visible").first()).toHaveCSS("background-color", colors.err);
+    const dialog = page.getByRole("dialog", { name: nodeName, exact: true });
+    await expect(dialog.getByText("fixture-cluster-workload")).toBeVisible();
+    await expect(dialog.getByRole("columnheader", { name: "Type" })).toHaveCSS("white-space", "nowrap");
+    await expect(dialog.locator(".usage-detail")).toHaveCount(3);
+    await expect(dialog.locator(".bar-wide > i.hot")).toHaveCSS("background-color", colors.warn);
+    await expect(dialog.locator(".bar-wide > i.crit")).toHaveCSS("background-color", colors.err);
     await noPageOverflow(page);
     await page.screenshot({ path: info.outputPath(`status-${theme}.png`) });
     if (theme === "light") {
-      await usage.getByRole("button", { name: "Close" }).click();
-      await expect(table.getByRole("button", { name: /Details: node-abcdefghij/ })).toBeFocused();
+      await dialog.getByRole("button", { name: "Close" }).click();
+    } else {
+      await page.keyboard.press("Escape");
+      await page.screenshot({ path: info.outputPath("status-dark-node-list.png") });
     }
+    await expect(details).toBeFocused();
 
     await page.goto("/projects/fixture-project?service=fixture-app&tab=Images");
     const error = page.getByRole("tabpanel").locator(".wb-alert.err").first();

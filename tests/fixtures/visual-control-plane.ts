@@ -60,7 +60,14 @@ const failedResize = {
   created_at: "2026-11-25T22:59:00Z", completed_at: "2026-11-25T23:00:00Z",
   error_message: "Database resize could not lower the effective memory request.",
 };
-const node = { name: "node-abcdefghij-0123456789-production-ipv6", region: "Asia Pacific", roles: ["control-plane", "app-runtime"], status: "Ready", cpu: { usage_percent: 72, request_percent: 80, capacity_millicores: 4000, used_millicores: 2880 }, memory: { usage_percent: 90, request_percent: 92, capacity_bytes: 17000000000, used_bytes: 15300000000 } };
+const node = {
+  name: "node-abcdefghij-0123456789-production-ipv6", region: "Asia Pacific",
+  roles: ["control-plane", "app-runtime"], status: "Ready",
+  cpu: { usage_percent: 72, request_percent: 80, capacity_millicores: 4000, used_millicores: 2880 },
+  memory: { usage_percent: 90, request_percent: 92, capacity_bytes: 17000000000, used_bytes: 15300000000 },
+  ephemeral_storage: { usage_percent: 54, capacity_bytes: 50000000000, used_bytes: 27000000000 },
+  workloads: [{ kind: "app", id: "fixture-app", name: "fixture-cluster-workload", pod_count: 2 }],
+};
 const store = { id: "fixture-storage", project_id: project.id, name: "release-artifacts-and-object-storage", bucket: "fixture-bucket", endpoint: "https://objects.example.invalid", status: "active" };
 const mutableBilling = process.env.FUGUE_TEST_BILLING_WRITE === "1";
 const priceBook = { currency: "USD", hours_per_month: 730, cpu_microcents_per_millicore_hour: 154, memory_microcents_per_mib_hour: 53, storage_microcents_per_gib_hour: 760 };

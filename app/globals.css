@@ -2404,10 +2404,6 @@ button {
 /* ============================================================
    Cluster usage cells (usage vs request)
    ============================================================ */
-.tbl-cluster td {
-  vertical-align: middle;
-}
-
 .node-nm {
   font-family: var(--mono);
   font-size: 12.5px;

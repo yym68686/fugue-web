@@ -137,12 +137,7 @@ export default withPageTiming('/billing', async function BillingPage() {
     <AppLayout>
       <div className="page">
         <div className="phead">
-          <div>
-            <h1>{t('Billing & credits')}</h1>
-            <div className="meta">
-              <span>{t('Payment provider')} · Creem</span>
-            </div>
-          </div>
+          <h1>{t('Billing & credits')}</h1>
           <div className="actions">
             <Suspense fallback={
               <button className="btn primary" disabled>
