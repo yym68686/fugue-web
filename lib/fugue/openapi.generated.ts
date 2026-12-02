@@ -1030,7 +1030,7 @@ export interface paths {
   "/v1/cluster/nodes/{name}/diagnosis": {
     /**
      * Get Cluster Node Diagnosis
-     * @description Collects read-only node evidence. Selected host collectors have independent time budgets. Disk hot-path scanning is bounded and may return a warning without suppressing other evidence. Arrays for unselected host collectors are empty.
+     * @description Collects read-only node evidence. Selected host collectors have independent time budgets. If a disk hot-path scan reaches its time limit, the response may include partial hot_paths and a warning indicating that the scan is incomplete. Arrays for unselected host collectors are empty.
      */
     get: operations["getClusterNodeDiagnosis"];
   };
@@ -20989,7 +20989,7 @@ export interface operations {
   };
   /**
    * Get Cluster Node Diagnosis
-   * @description Collects read-only node evidence. Selected host collectors have independent time budgets. Disk hot-path scanning is bounded and may return a warning without suppressing other evidence. Arrays for unselected host collectors are empty.
+   * @description Collects read-only node evidence. Selected host collectors have independent time budgets. If a disk hot-path scan reaches its time limit, the response may include partial hot_paths and a warning indicating that the scan is incomplete. Arrays for unselected host collectors are empty.
    */
   getClusterNodeDiagnosis: {
     parameters: {
