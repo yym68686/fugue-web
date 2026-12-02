@@ -151,8 +151,10 @@ export function SettingsTab({
         </div>
       </div>
 
-      <details className="panel danger-zone">
-        <summary>{t("Service actions")}</summary>
+      <section className="panel danger-zone" aria-labelledby="service-actions-title">
+        <div className="panel-h">
+          <h3 id="service-actions-title">{t("Service actions")}</h3>
+        </div>
         <div className="danger-row">
           <div className="danger-txt">
             <div className="nm">{t("Restart service")}</div>
@@ -204,7 +206,7 @@ export function SettingsTab({
             {t("Delete")}
           </button>
         </div>
-      </details>
+      </section>
 
       {confirmDelete && (
         <ConfirmDialog

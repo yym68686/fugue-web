@@ -208,6 +208,51 @@ test("a service card opens the last failure separately from Manage and Logs", as
   await expect(page.getByRole("tab", { name: "日志", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
+test("service actions are always visible and require confirmation for restart, pause, and deletion", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await signIn(page, false, "en", "light");
+  await page.goto("/projects/fixture-project?service=fixture-app&tab=Settings");
+
+  const card = page.getByRole("region", { name: "Service actions" });
+  await expect(card.getByRole("heading", { name: "Service actions" })).toBeVisible();
+  await expect(card.locator("details, summary")).toHaveCount(0);
+  await expect(card.getByRole("button")).toHaveText(["Restart", "Pause", "Delete"]);
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(card).toContainText("Scale to 0, stopping external traffic but keeping the configuration.");
+  await expect(card).toContainText("Permanently delete this service and its resources.");
+  await card.scrollIntoViewIfNeeded();
+  await noPageOverflow(page);
+
+  const mutations: string[] = [];
+  await page.route("**/api/console/apps/fixture-app**", async (route) => {
+    if (["GET", "HEAD"].includes(route.request().method())) return route.continue();
+    mutations.push(route.request().method());
+    await route.abort();
+  });
+
+  for (const action of ["Restart", "Pause"] as const) {
+    const button = card.getByRole("button", { name: action, exact: true });
+    await button.focus();
+    await button.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Confirm", exact: true });
+    await expect(dialog).toContainText(`${action} this service?`);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(button).toBeFocused();
+  }
+
+  const deleteButton = card.getByRole("button", { name: "Delete", exact: true });
+  await deleteButton.click();
+  const deleteDialog = page.getByRole("dialog", { name: "Delete service", exact: true });
+  await expect(deleteDialog).toContainText("This action cannot be undone");
+  await expect(deleteDialog.getByRole("button", { name: "Permanently delete" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(deleteDialog).toBeHidden();
+  await expect(deleteButton).toBeFocused();
+  expect(mutations).toEqual([]);
+});
+
 test("a recovered database resize appears only as history in the app details", async ({ page }) => {
   test.skip(!hasFixture, "Requires the local visual fixture");
   await signIn(page, false, "en", "light");
