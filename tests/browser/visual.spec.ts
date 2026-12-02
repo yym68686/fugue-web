@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { signToken } from "../../lib/auth/token";
 
 const widths = [320, 390, 768, 1024, 1440];
@@ -11,6 +11,14 @@ async function noPageOverflow(page: Page) {
     const view = [...document.querySelectorAll(".main")].find((node) => node.getClientRects().length) ?? document.documentElement;
     return view.scrollWidth - view.clientWidth;
   })).toBeLessThanOrEqual(1);
+}
+
+async function expectHorizontalInset(surface: Locator, child: Locator, minimum: number) {
+  await expect(child).toBeVisible();
+  const outer = (await surface.boundingBox())!;
+  const inner = (await child.boundingBox())!;
+  expect(inner.x - outer.x).toBeGreaterThanOrEqual(minimum);
+  expect(outer.x + outer.width - inner.x - inner.width).toBeGreaterThanOrEqual(minimum);
 }
 
 async function signIn(page: Page, admin: boolean, locale: "en" | "zh-CN", theme: "light" | "dark") {
@@ -136,7 +144,18 @@ for (const width of widths) {
         await expect(page.getByRole("heading", { name: "Storage maintenance jobs" })).toBeVisible();
       }
       if (route === "/admin/cluster") await expect(page.locator(".tbl-cluster tbody .node-nm").first()).toBeVisible();
-      if (route === "/admin/services") await expect(page.locator(".tbl-services tbody .node-nm").first()).toBeVisible();
+      if (route === "/admin/services") {
+        const serviceName = page.locator(".tbl-services tbody .node-nm").first();
+        await expect(serviceName).toBeVisible();
+        if (width <= 390) expect(await serviceName.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+        const services = page.locator(".services-panel");
+        await expectHorizontalInset(services, services.locator(".services-filters button"), 20);
+      }
+      if (route === "/servers") {
+        const key = page.locator(".server-key-row").filter({ hasText: "Visual fixture node key" });
+        const panel = page.locator(".panel").filter({ has: key });
+        await expectHorizontalInset(panel, key.locator(".main-col"), 15);
+      }
       await expect(page.locator("html")).toHaveAttribute("lang", locale);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await test.step(`Check overflow at ${route}`, () => noPageOverflow(page));
@@ -269,8 +288,40 @@ test("a recovered database resize appears only as history in the app details", a
   const history = page.locator(".wb-failure.past");
   await expect(history).toContainText("A later database resize completed successfully.");
   await expect(page.locator(".wb-failure.live")).toHaveCount(0);
-  await history.getByRole("button", { name: "Show details" }).click();
+  const details = history.getByRole("button", { name: "Show details" });
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dot = history.locator(".wb-failure-dot");
+    const lead = history.locator(".wb-failure-lead > span:last-child");
+    await expectHorizontalInset(history, dot, 12);
+    await expectHorizontalInset(history, details, 12);
+    const marker = (await dot.boundingBox())!;
+    const message = (await lead.boundingBox())!;
+    expect(marker.y).toBeGreaterThanOrEqual(message.y);
+    expect(marker.y + marker.height).toBeLessThanOrEqual(message.y + message.height);
+    await noPageOverflow(page);
+  }
+  await details.click();
   await expect(page.getByRole("dialog", { name: "Last failure" })).toContainText("fixture-recovered-failure");
+});
+
+test("project settings and long API errors keep their content inset", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await page.setViewportSize({ width: 320, height: 740 });
+  await signIn(page, false, "en", "light");
+  await page.goto("/projects/fixture-project?service=__project__");
+  const sharing = page.locator(".panel").filter({ has: page.getByRole("heading", { name: "Share template" }) });
+  await expectHorizontalInset(sharing, sharing.locator(".form-hint"), 16);
+
+  const diagnostic = "unbroken-registry-reference-".repeat(16);
+  await page.route("**/api/console/apps/fixture-app/domains", (route) =>
+    route.fulfill({ status: 500, json: { error: diagnostic } }),
+  );
+  await page.goto("/projects/fixture-project?service=fixture-app");
+  const error = page.locator(".wb-alert.err").filter({ hasText: diagnostic });
+  await expect(error).toBeVisible();
+  expect(await error.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(1);
+  await noPageOverflow(page);
 });
 
 test("disk usage is consistent across the project gallery, overview and service cards", async ({ page, browser }) => {
@@ -535,6 +586,7 @@ test("mobile service routes, secrets and files reflow with real content", async 
   const panel = page.getByRole("tabpanel");
   await expect(panel.getByText("verify-this-long-domain-for-visual-regression.example.invalid", { exact: true })).toBeVisible();
   const dns = panel.getByRole("button", { name: "DNS TXT", exact: true });
+  await expectHorizontalInset(panel.locator(".domains-table"), dns, 16);
   await dns.click();
   await expect(page.getByRole("dialog", { name: /^DNS TXT/ }).getByText("synthetic-txt-value", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");

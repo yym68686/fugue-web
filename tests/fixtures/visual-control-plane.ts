@@ -228,6 +228,9 @@ createServer(async (req, res) => {
     case "/v1/projects/image-usage": body = platform ? platformDiskImages : imageUsage; break;
     case "/v1/projects": body = { projects: [project] }; break;
     case "/v1/runtimes": body = { runtimes: [] }; break;
+    case "/v1/node-keys": body = { node_keys: [{
+      id: "fixture-node-key", tenant_id: `fixture-tenant-${tenant}`, label: "Visual fixture node key", status: "active",
+    }] }; break;
     case "/v1/object-stores": body = { stores: [store] }; break;
     case "/v1/object-stores/fixture-storage/credentials": body = { credentials: [] }; break;
     case "/v1/admin/storage/jobs": body = { jobs: [] }; break;

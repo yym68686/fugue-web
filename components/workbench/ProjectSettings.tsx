@@ -68,7 +68,9 @@ export default function ProjectSettings({
 
       <div className="panel">
         <div className="panel-h"><h3>{t("Share template")}</h3></div>
-        <p className="form-hint">{t("Create a reusable link with deployment settings. Secrets and account-specific values are excluded.")}</p>
+        <div className="form">
+          <p className="form-hint">{t("Create a reusable link with deployment settings. Secrets and account-specific values are excluded.")}</p>
+        </div>
         <div className="form-foot"><ShareTemplateButton projectId={projectId} /></div>
       </div>
 

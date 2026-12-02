@@ -11,8 +11,8 @@ import { useT } from "@/lib/i18n/client";
  * Two things make this awkward to place well, and both are why it is not in the
  * detail header any more: the message can be very long (a failed image import
  * quotes a full registry reference), and it is durable history that may already
- * have been overtaken by a successful release. So the summary line stays a
- * single truncated row, the full text is in a dialog, and a superseded
+ * have been overtaken by a successful release. The short summary can wrap,
+ * the full diagnostic text is in a dialog, and a superseded
  * failure is styled as context instead of an alarm.
  */
 export default function AppFailureNotice({ appName, notice }: { appName: string; notice: ObservedFailureNotice }) {
@@ -25,14 +25,16 @@ export default function AppFailureNotice({ appName, notice }: { appName: string;
   return (
     <div className={`wb-failure ${notice.supersededBy ? "past" : "live"}`} role={notice.supersededBy ? undefined : "status"}>
       <div className="wb-failure-row">
-        <span className="wb-failure-dot" aria-hidden="true" />
         <span className="wb-failure-lead">
-          <strong>{appName} · </strong>
-          {notice.supersededBy === "database-resize"
-            ? t("A later database resize completed successfully.")
-            : notice.supersededBy === "release"
-              ? t("An earlier operation failed. A later release has since deployed successfully.")
-              : t("Last failure")}
+          <span className="wb-failure-dot" aria-hidden="true" />
+          <span>
+            <strong>{appName} · </strong>
+            {notice.supersededBy === "database-resize"
+              ? t("A later database resize completed successfully.")
+              : notice.supersededBy === "release"
+                ? t("An earlier operation failed. A later release has since deployed successfully.")
+                : t("Last failure")}
+          </span>
         </span>
         {meta && <span className="wb-failure-meta mono">{meta}</span>}
         <DetailButton className="wb-failure-details" label={t("Show details")} title={t("Last failure")}>

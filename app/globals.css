@@ -1470,6 +1470,7 @@ button {
   color: var(--err);
   font-size: 12.5px;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .auth-alert.ok {
@@ -2893,6 +2894,7 @@ button {
 .wb-failure-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 9px;
   padding: 9px 12px;
   min-width: 0;
@@ -2906,20 +2908,21 @@ button {
   background: currentcolor;
 }
 
-/* The lead sentence is the one flexible part of the row and truncates before it
-   can push the meta or the details button out of view. */
 .wb-failure-lead {
+  display: flex;
+  align-items: center;
   flex: 1 1 auto;
+  gap: 9px;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .wb-failure-meta {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   font-size: 11px;
   color: var(--faint);
+  overflow-wrap: anywhere;
 }
 
 .wb-failure-details {
@@ -2973,18 +2976,8 @@ button {
 }
 
 @media (max-width: 720px) {
-  .wb-failure-row {
-    flex-wrap: wrap;
-  }
-
   .wb-failure-lead {
-    flex: 1 1 100%;
-    white-space: normal;
-    overflow: visible;
-  }
-
-  .wb-failure-body {
-    padding-left: 12px;
+    flex-basis: 100%;
   }
 }
 
@@ -3074,12 +3067,16 @@ button {
   margin-top: 5px;
 }
 
-.services-panel { overflow: hidden; border-radius: 10px; }
+.services-panel {
+  --services-panel-inset: 20px;
+  overflow: hidden;
+  border-radius: 10px;
+}
 .services-controls {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 16px 20px;
+  padding: 16px var(--services-panel-inset);
   background: var(--surface-2);
   border-bottom: 1px solid var(--line);
 }
@@ -3309,6 +3306,7 @@ button {
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.45;
+  overflow-wrap: anywhere;
   margin-bottom: 14px;
 }
 
@@ -3967,6 +3965,7 @@ select.input {
   border-radius: var(--radius);
   font-size: 12.5px;
   border: 1px solid var(--line-2);
+  overflow-wrap: anywhere;
 }
 
 .prof-alert.ok {
