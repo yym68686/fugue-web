@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import AppLayout from "@/components/AppLayout";
+import { PageLoadingContent } from "@/components/PageSkeleton";
 import NewProjectWizard from "@/components/projects/NewProjectWizard";
 import { requireActivePageSession } from "@/lib/auth/page-access";
 import { getCachedWorkspaceAccessByEmail } from "@/lib/server/session-state-cache";
@@ -30,33 +32,41 @@ async function getRuntimes(email: string) {
 
 export default async function NewProjectPage() {
   const { session } = await requireActivePageSession();
-  const { t } = await getRequestI18n();
-  const { runtimes, error } = await getRuntimes(session.email);
-
   return (
     <AppLayout>
-      <div className="page">
-        <div className="phead">
-          <div>
-            <div className="eyebrow">{t("Projects")} / {t("New project")}</div>
-            <h1>{t("New project")}</h1>
-            <div className="meta">
-              <span>
-                {t(
-                  "Create a project from GitHub, a container image, or a source archive and deploy your first app",
-                )}
-              </span>
-            </div>
-          </div>
-          <div className="actions">
-            <Link className="btn ghost" href="/projects">
-              {t("Back to projects")}
-            </Link>
+      <Suspense fallback={<PageLoadingContent page="new-project" />}>
+        <NewProjectContent email={session.email} />
+      </Suspense>
+    </AppLayout>
+  );
+}
+
+async function NewProjectContent({ email }: { email: string }) {
+  const { t } = await getRequestI18n();
+  const { runtimes, error } = await getRuntimes(email);
+
+  return (
+    <div className="page">
+      <div className="phead">
+        <div>
+          <div className="eyebrow">{t("Projects")} / {t("New project")}</div>
+          <h1>{t("New project")}</h1>
+          <div className="meta">
+            <span>
+              {t(
+                "Create a project from GitHub, a container image, or a source archive and deploy your first app",
+              )}
+            </span>
           </div>
         </div>
-
-        <NewProjectWizard runtimes={runtimes} runtimeError={error} />
+        <div className="actions">
+          <Link className="btn ghost" href="/projects">
+            {t("Back to projects")}
+          </Link>
+        </div>
       </div>
-    </AppLayout>
+
+      <NewProjectWizard runtimes={runtimes} runtimeError={error} />
+    </div>
   );
 }

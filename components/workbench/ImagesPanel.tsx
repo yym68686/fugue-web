@@ -4,6 +4,7 @@ import { DetailButton } from "@/components/ui/DetailDialog";
 
 import CodeBlock from "@/components/landing/CodeBlock";
 import RowActions from "@/components/ui/RowActions";
+import { WorkbenchSkeleton } from "./WorkbenchSkeleton";
 
 import { useMemo, useState } from "react";
 
@@ -19,7 +20,6 @@ import {
   EmptyState,
   RefreshButton,
   TabError,
-  TabLoading,
   callConsole,
   useEndpointData,
 } from "./shared";
@@ -150,7 +150,7 @@ export default function ImagesPanel({ app }: { app: ConsoleAppDetail }) {
         </div>
       </div>
 
-      {inv.loading && <TabLoading />}
+      {inv.loading && <WorkbenchSkeleton section="images" />}
       {inv.error && <TabError message={inv.error} />}
 
       {!inv.loading && !inv.error && (

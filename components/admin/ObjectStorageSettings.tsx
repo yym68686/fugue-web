@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from "react";
 import type { ObjectStorageConfigStatus, ObjectStoreProvider } from "@/lib/fugue/console";
 import { useI18n } from "@/lib/i18n/client";
-import "../storage/storage.css";
 
 export default function ObjectStorageSettings({ provider, initial }: { provider: ObjectStoreProvider; initial: ObjectStorageConfigStatus | null }) {
   const { t } = useI18n();

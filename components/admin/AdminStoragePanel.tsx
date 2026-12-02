@@ -6,7 +6,6 @@ import { useState } from 'react';
 import type { AdminStorageOverview } from '@/lib/fugue/console';
 import { measuredStorageBytes, storageBytes } from '@/lib/admin/storage';
 import { useI18n } from '@/lib/i18n/client';
-import './admin-storage.css';
 import StorageMaintenancePanel from './StorageMaintenancePanel';
 
 const cleanupLabels: Record<string, string> = {

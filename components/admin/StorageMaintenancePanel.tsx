@@ -5,6 +5,7 @@ import type { StorageMaintenanceJob } from "@/lib/fugue/console";
 import { useI18n } from "@/lib/i18n/client";
 import { ConfirmDialog } from "@/components/workbench/shared";
 import { DetailDialog } from "@/components/ui/DetailDialog";
+import { LoadingRegion, TableSkeleton } from "@/components/ui/Skeleton";
 
 const kinds = ["longhorn-reconcile", "retention", "backup-cleanup", "data-gc", "transfer-expiry"] as const;
 type Kind = typeof kinds[number];
@@ -22,6 +23,7 @@ const labels: Record<StorageMaintenanceJob["kind"] | StorageMaintenanceJob["stat
 export default function StorageMaintenancePanel() {
   const { t, locale } = useI18n();
   const [jobs, setJobs] = useState<StorageMaintenanceJob[]>([]);
+  const [loading, setLoading] = useState(true);
   const [kind, setKind] = useState<Kind>("longhorn-reconcile");
   const [scope, setScope] = useState("");
   const [previewId, setPreviewId] = useState("");
@@ -38,6 +40,7 @@ export default function StorageMaintenancePanel() {
       const body: { jobs: StorageMaintenanceJob[] } = await response.json();
       if (!signal?.aborted) { setJobs(body.jobs); setError(false); }
     } catch { if (!signal?.aborted) setError(true); }
+    finally { if (!signal?.aborted) setLoading(false); }
   }, []);
   useEffect(() => {
     const controller = new AbortController();
@@ -84,6 +87,7 @@ export default function StorageMaintenancePanel() {
     </form>
     {error && <p role="alert">{t("Storage maintenance unavailable.")}</p>}
     <p className="muted">{t("Disabled policies keep history unless explicitly selected. Transfers retire after 30 idle days and expired authorization. A completed inventory check is not a database recovery test.")}</p>
+    {loading && <LoadingRegion name="storage-jobs" label={t("Loading…")}><TableSkeleton columns={["detail", "text", "chip", "text", "button"]} rows={2} /></LoadingRegion>}
     {jobs.length > 0 && <div className="admin-storage-table storage-jobs-table" tabIndex={0} role="region" aria-label={t("Storage maintenance jobs")}>
       <table><thead><tr>{["Operation", "Mode", "Status", "Last update", "Details"].map((heading) => <th key={heading}>{t(heading)}</th>)}</tr></thead>
         <tbody>{jobs.map((job) => <tr key={job.id}>

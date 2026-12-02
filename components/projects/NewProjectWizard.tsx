@@ -8,6 +8,7 @@ import type { RuntimeView } from "@/lib/servers/model";
 import RuntimeTargetPicker from "@/components/servers/RuntimeTargetPicker";
 import { useGitHubConnection } from "@/lib/github/connection-client";
 import { useT } from "@/lib/i18n/client";
+import { Bone, LoadingRegion } from "@/components/ui/Skeleton";
 
 type Source = "github" | "image" | "upload";
 
@@ -405,7 +406,9 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
                       <label>{t("Private repository authorization")}</label>
                       <div className="gh-auth">
                         {gh.loading ? (
-                          <div className="form-hint">{t("Checking GitHub connection…")}</div>
+                          <LoadingRegion name="github-connection" label={t("Checking GitHub connection…")}>
+                            <div className="sk-stack"><Bone width={136} size="button" /><Bone size="field" /></div>
+                          </LoadingRegion>
                         ) : hasSavedConnection ? (
                           <div className="gh-auth-ok">
                             {t("GitHub connected")}

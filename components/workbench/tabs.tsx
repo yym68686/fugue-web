@@ -19,6 +19,7 @@ import CodeBlock from "@/components/landing/CodeBlock";
 import Icon from "@/components/ui/Icon";
 import CopyValue from "@/components/ui/CopyValue";
 import RowActions from "@/components/ui/RowActions";
+import { WorkbenchSkeleton } from "./WorkbenchSkeleton";
 import { isObservedReady, observedUnreadyReason, type ObservedAppShape } from "@/lib/fugue/observed-status";
 import { unreadyReasonText } from "@/lib/fugue/unready-reason";
 import {
@@ -28,7 +29,6 @@ import {
   EmptyState,
   RefreshButton,
   TabError,
-  TabLoading,
   useEndpointData,
 } from "./shared";
 
@@ -199,7 +199,7 @@ export function RouteTab({ app, runtime = app, observedNow }: { app: ConsoleAppD
             <RefreshButton onClick={domains.refresh} />
           </div>
         </div>
-        {domains.loading && <TabLoading />}
+        {domains.loading && <WorkbenchSkeleton section="domains" />}
         {domains.error && <TabError message={domains.error} />}
         {!domains.loading && !domains.error && (
           <>
@@ -332,7 +332,7 @@ export function EnvTab({ app }: { app: ConsoleAppDetail }) {
     state.refresh();
   }
 
-  if (state.loading) return <TabLoading />;
+  if (state.loading) return <WorkbenchSkeleton section="environment" />;
   if (state.error) return <TabError message={state.error} />;
 
   return (
@@ -449,7 +449,7 @@ export function LogsTab({ app }: { app: ConsoleAppDetail }) {
           <RefreshButton onClick={active.refresh} />
         </div>
       </div>
-      {active.loading && <TabLoading />}
+      {active.loading && <WorkbenchSkeleton section="logs" />}
       {active.error && <TabError message={active.error} />}
       {!active.loading && !active.error && (
         <div>
@@ -526,7 +526,7 @@ export function ObservabilityTab({ app }: { app: ConsoleAppDetail }) {
         <div className="panel-h">
           <h3>{t("Metrics")}</h3>
         </div>
-        {metrics.loading && <TabLoading />}
+        {metrics.loading && <WorkbenchSkeleton section="metrics" />}
         {metrics.error && <TabError message={metrics.error} />}
         {!metrics.loading && !metrics.error && (
           (metrics.data?.metrics.length ?? 0) === 0 ? (
@@ -551,7 +551,7 @@ export function ObservabilityTab({ app }: { app: ConsoleAppDetail }) {
         <div className="panel-h">
           <h3>{t("Requests")}</h3>
         </div>
-        {requests.loading && <TabLoading />}
+        {requests.loading && <WorkbenchSkeleton section="requests" />}
         {requests.error && <TabError message={requests.error} />}
         {!requests.loading && !requests.error && (
           (requests.data?.requests.length ?? 0) === 0 ? (

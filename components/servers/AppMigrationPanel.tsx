@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
+import { FormSkeleton, LoadingRegion } from "@/components/ui/Skeleton";
 import type { RuntimeView } from "@/lib/servers/model";
 import type { MoveImpact } from "@/lib/fugue/runtime-management";
 import {
@@ -90,7 +91,7 @@ export default function AppMigrationPanel({
             "Preview checks storage, databases, images and placement. A successful preview does not move the service.",
           )}
         </p>
-        {settings.loading && <p>{t("Loading…")}</p>}
+        {settings.loading && !settings.data && <LoadingRegion name="migration-target" label={t("Loading…")}><FormSkeleton layout="stacked" rows={1} /></LoadingRegion>}
         {settings.error && (
           <div className="wb-alert err" role="alert">
             {t(settings.error)}{" "}

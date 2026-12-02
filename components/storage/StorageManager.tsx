@@ -7,8 +7,9 @@ import { translateRuntimeStatus } from "@/lib/i18n/status";
 import { fmtBytes } from "@/lib/format";
 import Modal from "@/components/ui/Modal";
 import RowActions from "@/components/ui/RowActions";
+import { Bone, LoadingRegion } from "@/components/ui/Skeleton";
+import { StorageCardsSkeleton } from "./StorageSkeleton";
 import { ConfirmDialog } from "@/components/workbench/shared";
-import "./storage.css";
 
 type Choice = { id: string; name: string; project_id?: string };
 type Inventory = { stores: ObjectStore[]; projects: Choice[]; apps: Choice[] };
@@ -117,7 +118,7 @@ export default function StorageManager() {
         </select></label>
         <label>{bin("Search buckets", "搜索桶")}<input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
       </div>
-      {loading && !data ? <p role="status">{t("Loading…")}</p> : data && (
+      {loading && !data ? <LoadingRegion name="storage-buckets" label={t("Loading…")}><StorageCardsSkeleton /></LoadingRegion> : data && (
         visibleStores.length ? <ul className="storage-list">
           {visibleStores.map((s) => <li key={s.id}>
             <button type="button" className="panel" onClick={() => { setSelected(s.id); setApp(""); setGrantName(""); setPermission("read-only"); setError(""); }}>
@@ -169,7 +170,13 @@ export default function StorageManager() {
         </select></label>
         <button type="submit" className="btn primary" disabled={busy || current.status !== "active"}>{t("Bind to application")}</button>
       </form>
-      {currentCredentials?.error ? <p role="alert">{currentCredentials.error}</p> : !currentCredentials?.data ? <p role="status">{t("Loading…")}</p> :
+      {currentCredentials?.error ? <p role="alert">{currentCredentials.error}</p> : !currentCredentials?.data ? (
+        <LoadingRegion name="storage-credentials" label={t("Loading…")}>
+          <div className="storage-credentials">
+            {[122, 98].map(width => <div key={width}><span className="sk-stack"><Bone width={width} /><Bone width={80} size="hint" /></span><Bone width={64} size="button" /></div>)}
+          </div>
+        </LoadingRegion>
+      ) :
         <div className="storage-credentials">
           {currentCredentials.data.length === 0 && <p className="muted">{t("No credentials issued.")}</p>}
           {currentCredentials.data.map((c) => <div key={c.id} className="intent-row">

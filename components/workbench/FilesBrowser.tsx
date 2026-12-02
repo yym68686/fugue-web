@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type {
   ConsoleAppDetail,
@@ -12,6 +12,7 @@ import { fmtBytes, fmtDate } from "@/lib/format";
 import { useT } from "@/lib/i18n/client";
 import CopyValue from "@/components/ui/CopyValue";
 import type { TranslateFn } from "@/lib/i18n/translate";
+import { FileTreeSkeleton, WorkbenchSkeleton } from "./WorkbenchSkeleton";
 
 import {
   ConfirmDialog,
@@ -49,17 +50,6 @@ async function fsGet<T>(url: string, signal?: AbortSignal): Promise<T> {
     throw new Error(body?.error || `Request failed (${res.status})`);
   }
   return (body?.result ?? body) as T;
-}
-
-/** Skeleton sized for a pane, without the bordered panel TabLoading draws. */
-function PaneLoading() {
-  return (
-    <div className="fs-load">
-      <div className="sk sk-line" />
-      <div className="sk sk-line" style={{ width: "72%" }} />
-      <div className="sk sk-line" style={{ width: "54%" }} />
-    </div>
-  );
 }
 
 export default function FilesBrowser({ app }: { app: ConsoleAppDetail }) {
@@ -206,7 +196,7 @@ export default function FilesBrowser({ app }: { app: ConsoleAppDetail }) {
         </div>
       </div>
 
-      {rootLoading && <PaneLoading />}
+      {rootLoading && <WorkbenchSkeleton section="file-tree" />}
       {rootError && (
         <div style={{ padding: 14 }}>
           <TabError message={rootError} />
@@ -221,17 +211,23 @@ export default function FilesBrowser({ app }: { app: ConsoleAppDetail }) {
             ) : (
               <div role="tree">
                 {rows.map((r) => (
-                  <FileRow
-                    key={r.entry.path}
-                    entry={r.entry}
-                    depth={r.depth}
-                    expanded={expanded.has(r.entry.path)}
-                    loading={dirs[r.entry.path]?.loading ?? false}
-                    selected={selected === r.entry.path}
-                    onToggle={toggleDir}
-                    onSelect={selectFile}
-                    t={t}
-                  />
+                  <Fragment key={r.entry.path}>
+                    <FileRow
+                      entry={r.entry}
+                      depth={r.depth}
+                      expanded={expanded.has(r.entry.path)}
+                      loading={dirs[r.entry.path]?.loading ?? false}
+                      selected={selected === r.entry.path}
+                      onToggle={toggleDir}
+                      onSelect={selectFile}
+                      t={t}
+                    />
+                    {expanded.has(r.entry.path) && dirs[r.entry.path]?.loading && (
+                      <div role="treeitem" aria-hidden="true" style={{ paddingInlineStart: (r.depth + 1) * 14 }}>
+                        <div className="sk-content"><FileTreeSkeleton nested /></div>
+                      </div>
+                    )}
+                  </Fragment>
                 ))}
               </div>
             )}
@@ -317,6 +313,7 @@ function FileRow({
       style={{ paddingLeft: 8 + depth * 14 }}
       role="treeitem"
       aria-expanded={dir ? expanded : undefined}
+      aria-busy={loading || undefined}
       aria-selected={selected}
       tabIndex={0}
       title={title}
@@ -330,11 +327,7 @@ function FileRow({
     >
       <span className="fs-caret">
         {dir ? (
-          loading ? (
-            <span className="fs-spin" aria-hidden />
-          ) : (
-            <span className="tree-toggle-symbol" aria-hidden="true">{expanded ? "−" : "+"}</span>
-          )
+          <span className="tree-toggle-symbol" aria-hidden="true">{expanded ? "−" : "+"}</span>
         ) : null}
       </span>
       <span className={`fs-icon ${dir ? "dir" : symlink ? "link" : "file"}`} aria-hidden>
@@ -450,7 +443,7 @@ function FileViewer({
       </div>
 
       <div className="fs-pane">
-        {loading && <PaneLoading />}
+        {loading && <WorkbenchSkeleton section="file" />}
         {error && (
           <div style={{ padding: 14 }}>
             <TabError message={error} />

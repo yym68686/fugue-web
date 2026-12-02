@@ -133,6 +133,10 @@ for (let i = 0; i < 2; i++) {
 
 createServer(async (req, res) => {
   const { pathname: path, searchParams } = new URL(req.url ?? "/", "http://127.0.0.1");
+  const skeletonDelay = Number(process.env.FUGUE_TEST_SKELETON_DELAY_MS ?? 0);
+  if (skeletonDelay > 0 && req.method === "GET" && path === "/v1/console/projects/fixture-project") {
+    await new Promise(resolve => setTimeout(resolve, skeletonDelay));
+  }
   const tenant = req.headers.authorization?.endsWith("-1") ? 1 : 0;
   const platform = req.headers.authorization === "Bearer fixture-operator";
   let body: unknown;

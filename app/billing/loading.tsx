@@ -1,7 +1,5 @@
-import PageSkeleton from '@/components/PageSkeleton';
-import { getRequestI18n } from '@/lib/i18n/server';
+import PageSkeleton from "@/components/PageSkeleton";
 
-export default async function Loading() {
-  const { t } = await getRequestI18n();
-  return <PageSkeleton eyebrow="Billing" title={t('Billing')} variant="list" />;
+export default function Loading() {
+  return <PageSkeleton page="billing" />;
 }

@@ -30,17 +30,84 @@ async function signIn(page: Page, admin: boolean, locale: "en" | "zh-CN", theme:
   ]);
 }
 
-test("the homepage and legacy console entry point route separately", async ({ page }) => {
+test("a slow project response shows the real route's structure and respects motion preferences", async ({ page }, info) => {
+  test.skip(!hasFixture || !(Number(process.env.FUGUE_TEST_SKELETON_DELAY_MS) >= 1800),
+    "Requires a slow local project fixture");
+  await signIn(page, true, "zh-CN", "dark");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/projects/fixture-project", { waitUntil: "commit" });
+  const skeleton = page.locator('[data-skeleton="project"]');
+  await expect(skeleton).toBeVisible();
+  await expect(skeleton.getByText("项目 · 加载中…", { exact: true })).toHaveCount(1);
+  await expect(skeleton.locator(".pstat-item")).toHaveCount(5);
+  await expect(skeleton.locator(".svc-card")).toHaveCount(3);
+  const firstShape = skeleton.locator(".sk-title");
+  await expect(firstShape).toBeVisible();
+  expect(await firstShape.evaluate(node => getComputedStyle(node).animationName)).toBe("skeleton-sweep");
+  await expect(skeleton.locator(".sk-content :is(a,button,input,[tabindex])")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("project-skeleton-dark.png") });
+  await expect(skeleton).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("International production platform");
+
+  await signIn(page, true, "en", "light");
+  await page.setViewportSize({ width: 320, height: 580 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/projects/fixture-project?service=fixture-app&tab=Logs", { waitUntil: "commit" });
+  await expect(skeleton.locator(".sk-code-line")).toHaveCount(8);
+  await expect(skeleton.locator(".svc-card")).toHaveCount(0);
+  expect(await firstShape.evaluate(node => getComputedStyle(node).animationName)).toBe("none");
+  await noPageOverflow(page);
+  await page.screenshot({ path: info.outputPath("logs-route-skeleton-light-320.png") });
+  await expect(skeleton).toHaveCount(0);
+  await expect(page.getByText(/^Synthetic runtime log:/)).toBeVisible();
+});
+
+test("opening a file tab keeps the service visible while its tree loads", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await signIn(page, true, "en", "light");
+  await page.setViewportSize({ width: 320, height: 580 });
+  await page.goto("/projects/fixture-project?service=fixture-app");
+  const deferredTree = Promise.withResolvers<void>();
+  await page.route("**/api/console/apps/fixture-app/filesystem/tree**", async route => {
+    await deferredTree.promise;
+    await route.continue();
+  });
+  const loading = page.locator('[data-skeleton="file-tree"]');
+  try {
+    await page.getByRole("tab", { name: "Files", exact: true }).click();
+    await expect(loading.locator(".fs-side .fs-row:visible")).toHaveCount(4);
+    await expect(loading.locator(".fs-main")).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Project overview" })).toBeVisible();
+    await noPageOverflow(page);
+  } finally {
+    deferredTree.resolve();
+  }
+  await expect(loading).toHaveCount(0);
+  await expect(page.getByRole("treeitem", { name: /config.toml/ })).toBeVisible();
+});
+
+test("entry points, protected routes and invalid templates keep their HTTP status", async ({ page }) => {
   expect((await page.request.get("/", { maxRedirects: 0 })).status()).toBe(200);
   const legacy = await page.request.get("/app", { maxRedirects: 0 });
   expect(legacy.status()).toBe(307);
   expect(legacy.headers()["location"]).toBe("/projects");
+  expect((await page.request.get("/templates/invalid-test-token")).status()).toBe(404);
+  for (const path of ["/projects/new", "/storage", "/profile", "/admin/settings", "/admin/storage"]) {
+    const anonymous = await page.request.get(path, { maxRedirects: 0 });
+    expect(anonymous.status(), path).toBe(307);
+    expect(anonymous.headers()["location"]).toMatch(/^\/auth\/sign-in\b/);
+  }
 
   if (hasFixture) {
     await signIn(page, false, "en", "light");
     const home = await page.request.get("/", { maxRedirects: 0 });
     expect(home.status()).toBe(307);
     expect(home.headers()["location"]).toBe("/projects");
+    for (const path of ["/admin/settings", "/admin/storage"]) {
+      const member = await page.request.get(path, { maxRedirects: 0 });
+      expect(member.status(), path).toBe(307);
+      expect(member.headers()["location"]).toBe("/projects");
+    }
   }
 });
 
@@ -127,7 +194,7 @@ for (const width of widths) {
     const locale = useChinese ? "zh-CN" : "en";
     const theme = [768, 1024].includes(width) ? "dark" : "light";
     await signIn(page, true, locale, theme);
-    for (const route of ["/projects", "/projects/new", "/projects/fixture-project?service=fixture-app", "/keys", "/billing", "/profile", "/servers", "/storage", "/admin/cluster", "/admin/services", "/admin/users", "/admin/storage"]) {
+    for (const route of ["/projects", "/projects/new", "/projects/fixture-project?service=fixture-app", "/keys", "/billing", "/profile", "/servers", "/storage", "/admin/cluster", "/admin/services", "/admin/users", "/admin/storage", "/admin/settings"]) {
       expect((await page.goto(route))?.ok()).toBe(true);
       await expect(page.locator(".app:visible")).toHaveCount(1);
       await expect(page.locator(".page-skeleton:visible")).toHaveCount(0);

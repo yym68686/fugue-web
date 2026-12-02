@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
+import { Bone, LoadingRegion } from "@/components/ui/Skeleton";
 import {
   callConsole,
   ConfirmDialog,
@@ -337,7 +338,13 @@ export default function RuntimeAccessEditor({
               "Direct grants remain useful if you switch a public server back to private.",
             )}
           </p>
-          {access.loading && <p>{t("Loading…")}</p>}
+          {access.loading && !access.data && (
+            <LoadingRegion name="server-access" label={t("Loading…")}>
+              <ul className="server-grants">
+                {[130, 104].map(width => <li key={width}><div className="sk-stack"><Bone width={width} /><Bone width={76} size="hint" /></div><Bone width={72} size="button" /></li>)}
+              </ul>
+            </LoadingRegion>
+          )}
           {access.error && (
             <div className="wb-alert err" role="alert">
               {t(access.error)}{" "}

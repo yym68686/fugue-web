@@ -1,6 +1,7 @@
 "use client";
 
 import { DetailButton } from "@/components/ui/DetailDialog";
+import { FormSkeleton, LoadingRegion } from "@/components/ui/Skeleton";
 
 import { useEffect, useState } from "react";
 import type { AppMailResponse, AppMailState, AppMailDNSObservation } from "@/lib/fugue/console";
@@ -45,7 +46,7 @@ export default function AppMailPanel({ appId }: { appId: string }) {
     <div className="panel-h"><h3>{t("Application mail")}</h3><button type="button" className="btn ghost" onClick={refresh}>{t("Refresh")}</button></div>
     <div className="form">
       <p className="sub">{t("Mail is limited to this application's own subdomain. Platform-root addresses and catch-all routing are unavailable.")}</p>
-      {loading && <p role="status">{t("Loading…")}</p>}
+      {loading && !data && <LoadingRegion name="application-mail" label={t("Loading…")}><FormSkeleton layout="stacked" rows={1} /></LoadingRegion>}
       {error && <p className="wb-alert err" role="alert">{error}</p>}
       {!loading && !error && !data && <div className="form-row"><label htmlFor={`mail-name-${appId}`}>{t("Mailbox name")}</label><input id={`mail-name-${appId}`} className="input mono" value={localPart} onChange={event => setLocalPart(event.target.value)} maxLength={64} autoComplete="off" /></div>}
       {data && <>

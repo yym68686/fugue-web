@@ -211,16 +211,6 @@ export function TabError({ message }: { message: string }) {
   return <div className="wb-alert err">{message}</div>;
 }
 
-export function TabLoading() {
-  return (
-    <div className="panel">
-      <div className="sk sk-block" style={{ margin: 14 }} />
-      <div className="sk sk-line" style={{ margin: "0 14px 10px" }} />
-      <div className="sk sk-line" style={{ margin: "0 14px 14px", width: "60%" }} />
-    </div>
-  );
-}
-
 export function EmptyState({ message }: { message: string }) {
   return <div className="empty">{message}</div>;
 }

@@ -11,7 +11,9 @@ import {
 import { translateServerMessage } from "@/lib/auth/server-messages";
 import { useT } from "@/lib/i18n/client";
 import RowActions from "@/components/ui/RowActions";
+import { LoadingRegion } from "@/components/ui/Skeleton";
 import { ConfirmDialog } from "@/components/workbench/shared";
+import { ProfileMethodsSkeleton } from "./ProfileSkeleton";
 
 type AuthMethodKind = "email_link" | "password" | "google" | "github";
 
@@ -92,25 +94,17 @@ export default function ProfileSecurity({ initialName, email, pictureUrl }: Prop
         onSaved={() => router.refresh()}
       />
 
-      <ProviderBindings
-        methods={methods}
-        googleEnabled={googleEnabled}
-        github={github}
-        methodCount={methodCount}
-        onChanged={refresh}
-      />
-
-      <EmailLinkPanel
-        methods={methods}
-        methodCount={methodCount}
-        onChanged={refresh}
-      />
-
-      <PasswordPanel
-        methods={methods}
-        methodCount={methodCount}
-        onChanged={refresh}
-      />
+      {status ? (
+        <>
+          <ProviderBindings methods={methods} googleEnabled={googleEnabled} github={github} methodCount={methodCount} onChanged={refresh} />
+          <EmailLinkPanel methods={methods} methodCount={methodCount} onChanged={refresh} />
+          <PasswordPanel methods={methods} methodCount={methodCount} onChanged={refresh} />
+        </>
+      ) : !loadError && (
+        <LoadingRegion name="profile-security" label={t("Loading…")}>
+          <div className="sk-panels"><ProfileMethodsSkeleton /></div>
+        </LoadingRegion>
+      )}
     </div>
   );
 }

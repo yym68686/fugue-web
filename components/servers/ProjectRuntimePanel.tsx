@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n/client";
+import { FormSkeleton, LoadingRegion } from "@/components/ui/Skeleton";
 import type { RuntimeView } from "@/lib/servers/model";
 import type { Reservation } from "@/lib/fugue/runtime-management";
 import {
@@ -42,7 +43,7 @@ export default function ProjectRuntimePanel({
         <h3>{t("Project servers")}</h3>
       </div>
       <div className="runtime-management">
-        {data.loading && <p>{t("Loading…")}</p>}
+        {data.loading && !data.data && <LoadingRegion name="project-servers" label={t("Loading…")}><FormSkeleton layout="stacked" rows={2} /></LoadingRegion>}
         {data.error && (
           <div className="wb-alert err" role="alert">
             {t(data.error)}{" "}

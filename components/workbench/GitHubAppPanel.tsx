@@ -1,6 +1,7 @@
 "use client";
 
 import { DetailButton } from "@/components/ui/DetailDialog";
+import { FormSkeleton, LoadingRegion } from "@/components/ui/Skeleton";
 import { useEffect, useRef, useState } from "react";
 import type { GitHubImageSettings } from "@/lib/github/app-types";
 import { useT } from "@/lib/i18n/client";
@@ -45,7 +46,7 @@ export default function GitHubAppPanel({ appId }: { appId: string }) {
       <p className="sub">{t("After a successful workflow publishes your image, GitHub notifies Fugue to sync it immediately. Image polling remains a fallback.")}</p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{t(notice)}</p>}
-      {loading && !data && <p>{t("Loading…")}</p>}
+      {loading && !data && <LoadingRegion name="github-image-settings" label={t("Loading…")}><FormSkeleton layout="stacked" rows={3} /></LoadingRegion>}
       {data && !data.configured && <p>{t("GitHub App is not configured by this Fugue installation.")}</p>}
       {data && !data.trackingEnabled && <p>{t("Enable external image tracking for this service before linking a repository.")}</p>}
       {data?.imageRef && <div className="form-row"><label>{t("Tracked image")}</label><span className="mono">{data.imageRef}</span></div>}

@@ -8,6 +8,9 @@ import "@fontsource/ibm-plex-mono/500.css";
 import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";
 import "./visual-system.css";
+import "@/components/storage/storage.css";
+import "@/components/admin/admin-storage.css";
+import "./skeletons.css";
 import {
   THEME_COOKIE_NAME,
   buildThemeBootstrapScript,

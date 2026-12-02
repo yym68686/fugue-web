@@ -60,6 +60,7 @@ function ShellInner({
 
   useEffect(() => {
     if (!navOpen) return;
+    navigation.current?.querySelector("a")?.focus();
     function closeOutside(event: PointerEvent) {
       const target = event.target as Node;
       if (!menuButton.current?.contains(target) && !navigation.current?.contains(target)) {
@@ -103,9 +104,9 @@ function ShellInner({
           aria-label={labels.navigation}
           aria-expanded={navOpen}
           aria-controls={navId}
-          onClick={() => {
-            setOpenPath(navOpen ? null : pathname);
-            if (!navOpen) requestAnimationFrame(() => navigation.current?.querySelector("a")?.focus());
+          onClick={() => setOpenPath(navOpen ? null : pathname)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && navOpen) setOpenPath(null);
           }}
         >
           <Icon name={navOpen ? "Close" : "Menu"} />
