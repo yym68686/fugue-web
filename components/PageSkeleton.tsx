@@ -14,7 +14,7 @@ const pages = {
   servers: { title: "Server nodes", action: 122 },
   cluster: { title: "Cluster", meta: 160 },
   services: { title: "All services", meta: 205 },
-  users: { title: "User management", meta: 220 },
+  users: { title: "User management", meta: 245 },
   "admin-storage": { title: "Platform object storage", action: 126 },
   "admin-settings": { title: "Platform settings" },
 } satisfies Record<string, PageHeader>;
@@ -200,12 +200,9 @@ function PageBody({ page }: { page: Page }) {
       </div>
     );
     case "users": return (
-      <>
-        <div className="users-results"><Bone width={82} size="hint" /></div>
-        <div className="panel">
-          <TableSkeleton columns={["text", "chip", "chip", "text", "text", "text", "text", "text"]} className="admin-users-table" rows={5} />
-        </div>
-      </>
+      <div className="panel">
+        <TableSkeleton columns={["text", "chip", "chip", "text", "text", "text", "text", "text"]} className="admin-users-table" rows={5} />
+      </div>
     );
     case "admin-storage": return <AdminStorageSkeleton />;
     case "admin-settings": return (

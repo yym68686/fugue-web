@@ -96,7 +96,10 @@ export default function UsersTable({ rows, errors, available }: { rows: AdminUse
     <header className="phead users-header">
       <div>
         <h1>{t("User management")}</h1>
-        {available && <div className="meta">
+        {available && <div className="meta users-counts">
+          <span role="status">{filtered
+            ? t("Matches: {count} / {total}", { count: visible.length, total: rows.length })
+            : t("{count} users", { count: rows.length })}</span>
           <span>{t("{count} active", { count: rows.filter(row => row.status === "active").length })}</span>
           <span>{t("{count} admins", { count: rows.filter(row => row.isAdmin).length })}</span>
         </div>}
@@ -123,20 +126,18 @@ export default function UsersTable({ rows, errors, available }: { rows: AdminUse
               </label>
             </div>
           </DetailButton>
+          {filtered && <button type="button" className="btn users-clear" title={t("Clear filters")} onClick={() => {
+            setQuery(""); setRole(""); setStatus("");
+            searchRef.current?.focus({ preventScroll: true });
+          }}>
+            <Icon name="Close" />
+            <span className="users-clear-label">{t("Clear filters")}</span>
+          </button>}
         </div>
       )}
     </header>
     {errors.map(error => <p key={error} role="alert" className="wb-alert err">{error}</p>)}
-    {available && <>
-      <div className="users-results">
-        <p className="mono" role="status">{filtered
-          ? t("Matches: {count} / {total}", { count: visible.length, total: rows.length })
-          : t("{count} users", { count: rows.length })}</p>
-        {filtered && <button type="button" className="btn sm ghost" onClick={() => {
-          setQuery(""); setRole(""); setStatus("");
-          searchRef.current?.focus({ preventScroll: true });
-        }}>{t("Clear filters")}</button>}
-      </div>
+    {available && (
       <div className="panel">
         {rows.length > 0 && (
           <div className="table-scroll" role="region" aria-label={t("All users")} tabIndex={0}>
@@ -168,7 +169,7 @@ export default function UsersTable({ rows, errors, available }: { rows: AdminUse
         )}
         {!visible.length && <p className="empty">{t(rows.length ? "No users match the filter." : "No users")}</p>}
       </div>
-    </>}
+    )}
     {selected && <DetailDialog title={selected.email} onDismiss={() => setSelectedEmail(undefined)}>
       <div className="service-detail">
         <div className="cluster-role-chips"><Role row={selected} t={t} /><Status row={selected} t={t} /></div>

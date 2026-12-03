@@ -282,7 +282,9 @@ for (const width of widths) {
         expect(Math.abs(searchBox.y + searchBox.height / 2 - filterBox.y - filterBox.height / 2)).toBeLessThanOrEqual(1);
         if (width <= 768) expect(searchBox.y).toBeGreaterThan(titleBox.y + titleBox.height);
         else expect(searchBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
-        await expect(page.locator(".users-results [role=status]")).toHaveText(useChinese ? "2 个用户" : "2 users");
+        const counts = header.locator(".users-counts > span");
+        await expect(counts).toHaveText(useChinese ? ["2 个用户", "2 个正常", "1 名管理员"] : ["2 users", "2 active", "1 admins"]);
+        expect(await counts.evaluateAll(nodes => new Set(nodes.map(el => el.getBoundingClientRect().top)).size)).toBe(1);
         if (width <= 390) {
           const region = page.getByRole("region", { name: useChinese ? "所有用户" : "All users", exact: true });
           expect(await region.evaluate(el => { el.scrollLeft = el.scrollWidth; return el.scrollLeft; })).toBeGreaterThan(0);
@@ -337,7 +339,7 @@ test("admin users open details directly and retain billing controls and disk bre
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.getByRole("searchbox", { name: "Search users" }).fill("visual test member");
-  await expect(page.locator(".users-results [role=status]")).toHaveText("Matches: 1 / 2");
+  await expect(page.locator(".users-counts").getByRole("status")).toHaveText("Matches: 1 / 2");
   await expect(table.getByRole("rowheader")).toHaveText(["member@example.invalid"]);
   const member = table.getByRole("button", { name: "member@example.invalid" });
   await member.press("Enter");
@@ -364,11 +366,11 @@ test("admin users open details directly and retain billing controls and disk bre
 
 test("admin users can filter localized roles without changing account state", async ({ page }) => {
   test.skip(!hasFixture, "Requires the local visual fixture");
+  await page.setViewportSize({ width: 320, height: 568 });
   await signIn(page, true, "zh-CN", "light");
   await page.goto("/admin/users");
-  const stats = page.locator(".users-header .meta span");
-  const summary = await stats.allTextContents();
-  const results = page.locator(".users-results [role=status]");
+  const counts = page.locator(".users-counts > span");
+  const results = page.locator(".users-counts").getByRole("status");
   await expect(results).toHaveText("2 个用户");
   await page.getByRole("button", { name: "筛选", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "筛选" });
@@ -382,22 +384,26 @@ test("admin users can filter localized roles without changing account state", as
   await search.fill("no-result@example.invalid");
   await expect(results).toHaveText("匹配 0 / 2");
   await expect(page.getByText("没有符合条件的用户。")).toBeVisible();
-  await expect(stats).toHaveText(summary);
-  await page.getByRole("button", { name: "清除筛选", exact: true }).click();
+  await expect(counts).toHaveText(["匹配 0 / 2", "2 个正常", "1 名管理员"]);
+  expect(await counts.evaluateAll(nodes => new Set(nodes.map(el => el.getBoundingClientRect().top)).size)).toBe(1);
+  const clear = page.getByRole("button", { name: "清除筛选", exact: true });
+  await expect(clear).toBeInViewport({ ratio: 1 });
+  await noPageOverflow(page);
+  await clear.click();
   await expect(search).toBeFocused();
   await expect(search).toHaveValue("");
   await expect(results).toHaveText("2 个用户");
   await expect(page.getByRole("rowheader")).toHaveCount(2);
 });
 
-test("admin users loading reserves the header toolbar and results line", async ({ page }) => {
+test("admin users loading reserves the header toolbar and one count line", async ({ page }) => {
   test.skip(!hasFixture || Number(process.env.FUGUE_TEST_SKELETON_DELAY_MS ?? 0) < 1800, "Requires delayed inventory");
   await signIn(page, true, "en", "light");
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/admin/users", { waitUntil: "commit" });
   const skeleton = page.locator('[data-skeleton="users"]');
   await expect(skeleton.locator(".users-header .users-controls .sk")).toHaveCount(2);
-  await expect(skeleton.locator(".users-results > .sk")).toBeVisible();
+  await expect(skeleton.locator(".users-header .sk-page-heading > .sk-line")).toHaveCount(1);
   await expect(skeleton.locator(".admin-users-table th")).toHaveCount(8);
   await expect(skeleton.locator(".sk-content :is(button,input,[tabindex])")).toHaveCount(0);
   await noPageOverflow(page);
