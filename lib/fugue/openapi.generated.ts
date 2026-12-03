@@ -7855,6 +7855,11 @@ export interface components {
        * @description Server-owned memory request in the current immutable deployment template. When present, resources.memory_mebibytes is the verified in-place runtime target. The next normal deployment uses that target and clears this snapshot. Memory limits and release identity are unchanged.
        */
       memory_request_template_mebibytes?: number;
+      /**
+       * Format: int64
+       * @description Memory limit in the immutable workload template when a verified automatic in-place increase is active. Resources reports the effective target. The next deployment consumes this snapshot.
+       */
+      memory_limit_template_mebibytes?: number;
       right_sizing?: components["schemas"]["AppRightSizingSpec"];
       runtime_id?: string;
       files?: components["schemas"]["AppFile"][];
@@ -8687,6 +8692,7 @@ export interface components {
     Operation: {
       id: string;
       tenant_id: string;
+      /** @description Includes app-memory-limit-resize for automatic no-restart application memory-limit increases and restoration on replacement Pods. */
       type: string;
       status: string;
       execution_mode: string;
@@ -23729,7 +23735,7 @@ export interface operations {
           "application/json": components["schemas"]["AppResourceRecommendationApplyResponse"];
         };
       };
-      /** @description Resource operation queued. Eligible CPU-only or memory-only request changes use app-cpu-resize or app-memory-resize without replacing Pods; other changes use a deploy operation. Limits remain unchanged during in-place resizing. */
+      /** @description Resource operation queued. Eligible CPU-only or memory-only request changes use app-cpu-resize or app-memory-resize without replacing Pods; other changes use a deploy operation. This endpoint does not resize limits in place; automatic application OOM recovery is separate. */
       202: {
         content: {
           "application/json": components["schemas"]["AppResourceRecommendationApplyResponse"];
