@@ -4,9 +4,9 @@ import { useState } from "react";
 import type { ClusterNode, ClusterNodeWorkload } from "@/lib/fugue/console";
 import { fmtBytes, fmtMillicores } from "@/lib/format";
 import UsageCell from "@/components/ResourceUsage";
-import CountryLabel from "@/components/geo/CountryLabel";
+import NodeRegion from "@/components/admin/NodeRegion";
 import { DetailDialog } from "@/components/ui/DetailDialog";
-import { countryCodeFromRegion } from "@/lib/geo/country";
+import { compareMetricDescending, WORKLOAD_METRICS, type WorkloadMetric } from "@/lib/admin/workload-resources";
 import { useT } from "@/lib/i18n/client";
 import { translateRuntimeStatus } from "@/lib/i18n/status";
 import type { TranslateFn } from "@/lib/i18n/translate";
@@ -110,24 +110,11 @@ function workloadLabel(w: ClusterNodeWorkload, t: TranslateFn): string {
   return t("App");
 }
 
-const WORKLOAD_METRICS = [
-  { key: "requested_cpu_millicores", label: "CPU requested", format: fmtMillicores },
-  { key: "used_cpu_millicores", label: "CPU used", format: fmtMillicores },
-  { key: "requested_memory_bytes", label: "Memory requested", format: fmtBytes },
-  { key: "used_memory_bytes", label: "Memory used", format: fmtBytes },
-] as const;
+type WorkspaceEmails = Readonly<Record<string, string>>;
 
-type WorkloadMetric = (typeof WORKLOAD_METRICS)[number]["key"];
-
-function WorkloadTable({ workloads, t }: { workloads: ClusterNodeWorkload[]; t: TranslateFn }) {
+function WorkloadTable({ workloads, emails, t }: { workloads: ClusterNodeWorkload[]; emails: WorkspaceEmails; t: TranslateFn }) {
   const [sortKey, setSortKey] = useState<WorkloadMetric>();
-  const rows = sortKey ? workloads.toSorted((a, b) => {
-    const first = a[sortKey];
-    const second = b[sortKey];
-    if (first == null) return second == null ? 0 : 1;
-    if (second == null) return -1;
-    return second - first;
-  }) : workloads;
+  const rows = sortKey ? workloads.toSorted((a, b) => compareMetricDescending(a[sortKey], b[sortKey])) : workloads;
   const label = t("Services on this node ({count})", { count: workloads.length });
 
   return (
@@ -142,7 +129,7 @@ function WorkloadTable({ workloads, t }: { workloads: ClusterNodeWorkload[]; t: 
               <tr>
                 <th scope="col">{t("Workload")}</th>
                 <th scope="col">{t("Type")}</th>
-                <th scope="col">{t("Tenant")}</th>
+                <th scope="col">{t("User")}</th>
                 <th scope="col" className="ta-r">{t("Pods")}</th>
                 {WORKLOAD_METRICS.map(({ key, label }) => (
                   <th key={key} scope="col" className="ta-r" aria-sort={key === sortKey ? "descending" : undefined}>
@@ -159,7 +146,7 @@ function WorkloadTable({ workloads, t }: { workloads: ClusterNodeWorkload[]; t: 
                 <tr key={`${w.kind}:${w.id}`}>
                   <th scope="row" className="mono cluster-workload-name">{w.name}</th>
                   <td>{workloadLabel(w, t)}</td>
-                  <td className="mono faint">{w.tenant_id || "—"}</td>
+                  <td className="mono">{(w.tenant_id && Object.hasOwn(emails, w.tenant_id) ? emails[w.tenant_id] : null) || "—"}</td>
                   <td className="ta-r mono">{w.pod_count}</td>
                   {WORKLOAD_METRICS.map(({ key, format }) => (
                     <td key={key} className="ta-r mono">
@@ -176,31 +163,8 @@ function WorkloadTable({ workloads, t }: { workloads: ClusterNodeWorkload[]; t: 
   );
 }
 
-const REGION_LABELS = new Map([
-  ["africa", "Africa"],
-  ["asia", "Asia"],
-  ["asia pacific", "Asia Pacific"],
-  ["asia-pacific", "Asia Pacific"],
-  ["apac", "Asia Pacific"],
-  ["europe", "Europe"],
-  ["latin america", "Latin America"],
-  ["middle east", "Middle East"],
-  ["north america", "North America"],
-  ["oceania", "Oceania"],
-  ["south america", "South America"],
-]);
-
-function NodeRegion({ region, t }: { region?: string; t: TranslateFn }) {
-  const label = region?.trim();
-  if (!label) return t("Unknown region");
-  const countryCode = countryCodeFromRegion(label);
-  if (countryCode) return <CountryLabel countryCode={countryCode} />;
-  const regionLabel = REGION_LABELS.get(label.toLowerCase());
-  return regionLabel ? t(regionLabel) : label;
-}
-
 /** Node addresses and the workloads scheduled on it. */
-function NodeDetail({ node, t }: { node: ClusterNode; t: TranslateFn }) {
+function NodeDetail({ node, emails, t }: { node: ClusterNode; emails: WorkspaceEmails; t: TranslateFn }) {
   const observation = node.edge_observation;
   const dnsIntent = observation?.dns_admission_intent;
   const intentStates: Record<string, string> = {
@@ -296,12 +260,12 @@ function NodeDetail({ node, t }: { node: ClusterNode; t: TranslateFn }) {
         ))}
       </div>
 
-      <WorkloadTable workloads={node.workloads ?? []} t={t} />
+      <WorkloadTable workloads={node.workloads ?? []} emails={emails} t={t} />
     </div>
   );
 }
 
-export default function ClusterNodeTable({ nodes }: { nodes: ClusterNode[] }) {
+export default function ClusterNodeTable({ nodes, emails }: { nodes: ClusterNode[]; emails: WorkspaceEmails }) {
   const t = useT();
   const [selectedName, setSelectedName] = useState<string>();
   const selected = nodes.find((node) => node.name === selectedName);
@@ -329,7 +293,7 @@ export default function ClusterNodeTable({ nodes }: { nodes: ClusterNode[] }) {
               setSelectedName(node.name);
             }}>
               <td>
-                <button type="button" aria-haspopup="dialog" className="node-nm cluster-node-trigger" title={node.name}>
+                <button type="button" aria-haspopup="dialog" className="node-nm admin-record-trigger cluster-node-trigger" title={node.name}>
                   {node.name}
                 </button>
               </td>
@@ -351,7 +315,7 @@ export default function ClusterNodeTable({ nodes }: { nodes: ClusterNode[] }) {
     </div>
     {selected && (
       <DetailDialog title={selected.name} onDismiss={() => setSelectedName(undefined)} wide className="cluster-node-dialog">
-        <NodeDetail node={selected} t={t} />
+        <NodeDetail node={selected} emails={emails} t={t} />
       </DetailDialog>
     )}
     </>

@@ -121,11 +121,37 @@
 .template-deploy form { justify-items: start; gap: var(--space-6); }
 .template-deploy form :is(.template-field, fieldset) { width: 100%; }
 .template-services { gap: var(--space-4); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
-.services-controls { gap: var(--space-3); flex-wrap: wrap; }
-.services-filters { padding: var(--space-3) var(--services-panel-inset); }
-.services-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: var(--space-3); padding: var(--space-3) 0; }
+.services-panel > .panel-h h2 { font-size: 14px; font-weight: 600; }
+.services-controls { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding: var(--space-3) var(--space-4); }
+.services-search { position: relative; display: flex; align-items: center; flex: 1 1 180px; max-inline-size: 320px; min-inline-size: 0; }
+.services-search .input { width: 100%; min-width: 0; min-height: 34px; padding-inline-start: 34px; }
+.services-search-icon { position: absolute; inset-inline-start: 10px; color: var(--muted); pointer-events: none; }
+.services-search-icon .ui-icon { display: grid; }
+.services-filter-list { display: grid; gap: var(--space-3); }
 .service-filter-control { display: grid; min-width: 0; gap: var(--space-1); }
 .service-filter-control select { min-width: 0; }
+.tbl-services { min-width: 1040px; }
+.tbl-services :is(th, td) { white-space: nowrap; vertical-align: middle; padding-inline: 10px; }
+.tbl-services :is(th, td):first-child { padding-inline-start: var(--space-4); }
+.tbl-services :is(th, td):last-child { padding-inline-end: var(--space-4); }
+.tbl-services .ta-r { text-align: end; }
+.tbl-services .record-row { cursor: pointer; }
+.tbl-services tbody th { text-transform: none; letter-spacing: normal; }
+.tbl-services tbody tr:last-child th { border-bottom: 0; }
+.tbl-services tbody tr:is(:hover, :focus-within) th { background: var(--surface-2); }
+.tbl-services tbody .service-trigger { max-inline-size: clamp(144px, 17vw, 220px); font-size: 11.5px; }
+.service-cell-text { display: block; max-inline-size: 184px; overflow: hidden; text-overflow: ellipsis; }
+.service-region { color: var(--muted); }
+.service-detail { display: grid; gap: var(--space-4); }
+.service-detail-fields { margin: 0; }
+.service-detail-fields > div { display: grid; gap: var(--space-1); padding-block: var(--space-2); border-bottom: 1px solid var(--line); }
+.service-detail-fields dd { margin: 0; color: var(--fg); }
+.service-detail-nodes { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
+.service-detail-nodes li, .service-detail .cluster-role-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.service-detail a.service-detail-link { color: var(--accent-fg); text-decoration: underline; }
+.service-detail .source-sync-status { display: grid; gap: var(--space-2); }
+.service-detail .source-sync-status .form-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+.service-detail .wb-alert { margin: 0; }
 .tbl-cluster { min-width: 940px; }
 .tbl-cluster > :is(thead, tbody) > tr > :is(th, td) {
   padding-inline: 10px;
@@ -137,7 +163,7 @@
 .tbl-cluster .ta-r { text-align: end; }
 .tbl-cluster .cluster-region { color: var(--muted); }
 .tbl-cluster .record-row { cursor: pointer; }
-.cluster-node-trigger {
+.admin-record-trigger {
   display: block;
   max-inline-size: 184px;
   min-block-size: 32px;
@@ -152,8 +178,8 @@
   overflow: hidden;
   cursor: pointer;
 }
-.cluster-node-trigger:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
-.cluster-node-trigger:focus-visible { outline-offset: 2px; }
+.admin-record-trigger:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
+.admin-record-trigger:focus-visible { outline-offset: 2px; }
 .cluster-role-chips { display: inline-flex; gap: var(--space-1); }
 .cluster-role-chip.chip {
   border-radius: var(--radius);
@@ -229,9 +255,6 @@ th[aria-sort="descending"] .cluster-workload-sort-icon { opacity: 1; }
 .obs-toolbar { flex-wrap: wrap; gap: var(--space-2); }
 .obs-toolbar .inline-modes { flex: 1 1 236px; }
 
-button.services-stat { color: inherit; text-align: start; cursor: pointer; }
-button.services-stat[aria-pressed="true"] { background: var(--accent-dim); }
-button.services-stat:hover .services-stat-label { color: var(--accent-fg); }
 .svc-detail-head { flex-wrap: wrap; }
 .svc-detail-head h2 { overflow-wrap: anywhere; white-space: normal; }
 
@@ -269,20 +292,6 @@ button.services-stat:hover .services-stat-label { color: var(--accent-fg); }
   .kpi .v { font-size: clamp(15px, 4vw, 20px); }
   .pstat-item { min-width: 0; flex-basis: 50%; }
   .proj-card-foot { flex-wrap: wrap; }
-  .tbl-services { display: grid; min-width: 0; width: 100%; }
-  .tbl-services :is(thead, tbody) { display: block; }
-  .tbl-services :is(thead tr, .record-row) {
-    display: grid;
-    grid-template-columns: 70px minmax(0, 1fr) 96px;
-    align-items: stretch;
-  }
-  .tbl-services :is(thead tr, .record-row) > :is(:nth-child(3), :nth-child(n+5)) { display: none; }
-  .tbl-services tbody tr:not(.record-row), .tbl-services tbody tr:not(.record-row) > td { display: block; }
-  .tbl-services .record-row > td { align-content: center; min-width: 0; }
-  .tbl-services :is(td, th) { padding-inline: var(--space-1); }
-  .tbl-services .chip { white-space: normal; overflow-wrap: anywhere; }
-  .tbl-services .record-row .node-nm { white-space: normal; }
-  .tbl-services .record-row .node-sub { display: none; }
   .node-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .kvedit .kvedit-row { grid-template-columns: minmax(0, 1fr) auto; }
   .kvedit-row > input:first-child { grid-column: 1 / -1; }

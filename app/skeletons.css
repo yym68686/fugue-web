@@ -52,7 +52,8 @@
 .sk-metrics .pstat-item { display: flex; }
 .sk-metrics .pstat-item .sk-heading { block-size: 20px; }
 .sk-metrics .kpi .sk-heading, .admin-storage-summary.sk-metrics .sk-heading { block-size: 24px; }
-.sk-metrics .services-stat .sk-heading { block-size: 30px; }
+.sk-table.tbl-services :is(th, td):first-child { width: 19%; }
+.sk-table.tbl-services :is(th, td):nth-child(4) { width: 17%; }
 .sk-table { table-layout: fixed; }
 .sk-table .sk-cell-button { width: 65px; }
 .sk-table .sk-cell-detail { width: 24%; }

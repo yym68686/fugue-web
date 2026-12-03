@@ -13,7 +13,7 @@ export function DetailDialog({ title, children, onDismiss, wide, className }: {
 }) {
   const t = useT();
   return (
-    <Modal title={title} onDismiss={onDismiss} wide={wide} className={className}>
+    <Modal title={title} onDismiss={onDismiss} wide={wide} className={className} dismissOnBackdrop>
       <div className="modal-h"><h3>{title}</h3></div>
       <div className="modal-b">{children}</div>
       <div className="modal-f">

@@ -5,6 +5,7 @@ import { requireActiveAdminPageSession } from '@/lib/auth/page-access';
 import { listClusterNodes, listEdgeInventory, type ClusterNode } from '@/lib/fugue/console';
 import { fmtPercent } from '@/lib/format';
 import { getRequestI18n } from '@/lib/i18n/server';
+import { getWorkspaceEmailsByTenantIds } from '@/lib/workspace/store';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,6 +37,8 @@ export default withPageTiming('/admin/cluster', async function AdminClusterPage(
   await requireActiveAdminPageSession();
   const { t } = await getRequestI18n();
   const { nodes, loadError } = await getClusterData();
+  const emails = await getWorkspaceEmailsByTenantIds(nodes.flatMap((node) => node.workloads?.map((workload) => workload.tenant_id) ?? []))
+    .catch(() => null);
 
   const ready = nodes.filter((n) => {
     const s = n.status.toLowerCase();
@@ -91,7 +94,8 @@ export default withPageTiming('/admin/cluster', async function AdminClusterPage(
             <h3>{t('Cluster nodes')}</h3>
             <div className="tail eyebrow">{t('{count} nodes', { count: nodes.length })}</div>
           </div>
-          {nodes.length > 0 && <ClusterNodeTable nodes={nodes} />}
+          {emails === null && <p className="wb-alert err" role="alert">{t('Unable to load user emails.')}</p>}
+          {nodes.length > 0 && <ClusterNodeTable nodes={nodes} emails={emails ?? {}} />}
           {nodes.length === 0 && !loadError && (
             <div className="empty">{t('No cluster nodes')}</div>
           )}

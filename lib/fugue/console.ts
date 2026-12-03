@@ -503,8 +503,23 @@ export async function listAllAppsWithStatus(): Promise<ConsoleApp[]> {
   const data = await fugueGet<{ apps?: ConsoleApp[] }>(
     readBootstrapKey(),
     "/v1/apps?view=summary&include_resource_usage=false&include_live_status=true",
+    { signal: AbortSignal.timeout(12_000) },
   );
-  return Array.isArray(data.apps) ? data.apps : [];
+  if (!Array.isArray(data?.apps)) throw new Error("Fugue returned an incomplete application inventory");
+  return data.apps;
+}
+
+/** Platform administrator inventory; includes standalone and app-owned databases. */
+export async function listAllBackingServicesWithStatus() {
+  type Service = FugueAPIComponents["schemas"]["BackingService"];
+  const data = await fugueGet<{ backing_services?: Service[] | null }>(
+    readBootstrapKey(),
+    "/v1/backing-services?include_resource_usage=false&include_live_status=true",
+    { signal: AbortSignal.timeout(12_000) },
+  );
+  if (data?.backing_services === null) return [];
+  if (!Array.isArray(data?.backing_services)) throw new Error("Fugue returned an incomplete database inventory");
+  return data.backing_services;
 }
 
 /** Read disk evidence for the platform user list with a fixed number of requests. */
@@ -893,8 +908,10 @@ export async function listClusterNodes(): Promise<ClusterNode[]> {
   const data = await fugueGet<{ cluster_nodes?: ClusterNode[] }>(
     readBootstrapKey(),
     "/v1/cluster/nodes?sync_locations=false",
+    { signal: AbortSignal.timeout(12_000) },
   );
-  return Array.isArray(data.cluster_nodes) ? data.cluster_nodes : [];
+  if (!Array.isArray(data?.cluster_nodes)) throw new Error("Fugue returned an incomplete node inventory");
+  return data.cluster_nodes;
 }
 
 export async function listEdgeInventory(): Promise<FugueAPIComponents["schemas"]["EdgeNode"][]> {

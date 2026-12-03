@@ -86,12 +86,12 @@ export function MetricsSkeleton({
   count = 4,
   notes = false,
 }: {
-  layout?: "kpi" | "overview" | "services" | "storage";
+  layout?: "kpi" | "overview" | "storage";
   count?: number;
   notes?: boolean | readonly number[];
 }) {
-  const grid = { kpi: "kpi-row", overview: "pstat", services: "services-stats", storage: "admin-storage-summary" }[layout];
-  const item = { kpi: "kpi", overview: "pstat-item", services: "services-stat", storage: "panel" }[layout];
+  const grid = { kpi: "kpi-row", overview: "pstat", storage: "admin-storage-summary" }[layout];
+  const item = { kpi: "kpi", overview: "pstat-item", storage: "panel" }[layout];
   return (
     <div className={`${grid}${layout === "kpi" && count === 4 ? " kpi-row-four" : ""} sk-metrics`}>
       {Array.from({ length: count }, (_, i) => (

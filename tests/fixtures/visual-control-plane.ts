@@ -67,13 +67,13 @@ const node = {
   memory: { usage_percent: 90, request_percent: 92, capacity_bytes: 17000000000, used_bytes: 15300000000 },
   ephemeral_storage: { usage_percent: 54, capacity_bytes: 50000000000, used_bytes: 27000000000 },
   workloads: [
-    { kind: "app", id: "fixture-app", name: "fixture-cluster-workload", pod_count: 2,
+    { kind: "app", id: "fixture-app", name: "fixture-cluster-workload", tenant_id: "fixture-tenant-0", pod_count: 2,
       requested_cpu_millicores: 1000, used_cpu_millicores: 18, requested_memory_bytes: 256 << 20, used_memory_bytes: 64 << 20 },
     { kind: "app", id: "fixture-idle", name: "idle-app", pod_count: 1,
       requested_cpu_millicores: 10, used_cpu_millicores: 0, requested_memory_bytes: 32 << 20, used_memory_bytes: 0 },
-    { kind: "backing_service", id: "fixture-db", name: "postgres-db", service_type: "postgres", pod_count: 1,
+    { kind: "backing_service", id: "fixture-db", name: "postgres-db", tenant_id: "fixture-tenant-1", service_type: "postgres", pod_count: 1,
       requested_cpu_millicores: 250, used_cpu_millicores: 900, requested_memory_bytes: 1 << 30, used_memory_bytes: 512 << 20 },
-    { kind: "app", id: "fixture-pending", name: "pending-app", pod_count: 1,
+    { kind: "app", id: "fixture-pending", name: "pending-app", tenant_id: "fixture-unmapped-tenant", pod_count: 1,
       requested_cpu_millicores: 100, requested_memory_bytes: 64 << 20 },
   ],
 };
@@ -134,6 +134,10 @@ const platformDiskServices = [
     current_resource_usage: { persistent_storage_used_bytes: 2097152, persistent_storage_capacity_bytes: 1073741824 },
   },
 ];
+const inventoryDatabase = {
+  id: "fixture-db", name: "postgres-db", type: "postgres", tenant_id: "fixture-tenant-1", status: "active",
+  runtime_status: { phase: "active", ready_instances: 1, desired_instances: 1 },
+};
 const worktree = { pod: "fixture-app-0123456789-abcde", workspace_root: "/workspace/long-directory-name/fixture-service" };
 
 await ensureDbSchema();
@@ -150,11 +154,13 @@ for (let i = 0; i < 2; i++) {
 createServer(async (req, res) => {
   const { pathname: path, searchParams } = new URL(req.url ?? "/", "http://127.0.0.1");
   const skeletonDelay = Number(process.env.FUGUE_TEST_SKELETON_DELAY_MS ?? 0);
-  if (skeletonDelay > 0 && req.method === "GET" && path === "/v1/console/projects/fixture-project") {
+  const platform = req.headers.authorization === "Bearer fixture-operator";
+  const readingServiceInventory = platform && searchParams.get("include_live_status") === "true";
+  if (skeletonDelay > 0 && req.method === "GET" &&
+    (path === "/v1/console/projects/fixture-project" || (path === "/v1/apps" && readingServiceInventory))) {
     await new Promise(resolve => setTimeout(resolve, skeletonDelay));
   }
   const tenant = req.headers.authorization?.endsWith("-1") ? 1 : 0;
-  const platform = req.headers.authorization === "Bearer fixture-operator";
   let body: unknown;
   res.setHeader("content-type","application/json");
   if (mutableBilling && req.method === "PATCH" && path === "/v1/billing") {
@@ -203,10 +209,12 @@ createServer(async (req, res) => {
     case "/v1/apps": {
       const readingPlatformDisk = platform && searchParams.get("include_resource_usage") === "true";
       const scopedApps = searchParams.get("project_id") === diskProject.id ? [liveDiskApp(), diskWorker, app] : [app];
-      body = { apps: readingPlatformDisk ? platformDiskApps : scopedApps };
+      body = { apps: readingPlatformDisk ? platformDiskApps : readingServiceInventory
+        ? [app, { ...app, id: "fixture-unmeasured", name: "Unmeasured worker", tenant_id: "fixture-unmapped-tenant" }]
+        : scopedApps };
       break;
     }
-    case "/v1/backing-services": body = { backing_services: platform ? platformDiskServices : [] }; break;
+    case "/v1/backing-services": body = { backing_services: readingServiceInventory ? [inventoryDatabase] : platform ? platformDiskServices : [] }; break;
     case "/v1/apps/fixture-app": body = { app: {
       ...app,
       status: {

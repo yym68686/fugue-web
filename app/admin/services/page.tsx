@@ -1,161 +1,106 @@
-import AppLayout from '@/components/AppLayout';
-import { withPageTiming } from '@/lib/server/with-page-timing';
-import ServicesTable from '@/components/admin/ServicesTable';
-import { requireActiveAdminPageSession } from '@/lib/auth/page-access';
-import {
-  listAllAppsWithStatus,
-  listClusterNodes,
-  type ConsoleApp,
-  type ConsoleAppStatus,
-  type ConsoleObservedStatus,
-} from '@/lib/fugue/console';
-import { observedStatusLabel } from '@/lib/fugue/observed-status';
-import { getRequestI18n } from '@/lib/i18n/server';
-import { getWorkspaceSnapshotsByTenantIds } from '@/lib/workspace/store';
-import { serviceRuntimeInput } from '@/lib/admin/service-runtime';
+import AppLayout from "@/components/AppLayout";
+import ServicesTable from "@/components/admin/ServicesTable";
+import { requireActiveAdminPageSession } from "@/lib/auth/page-access";
+import { listAllAppsWithStatus, listAllBackingServicesWithStatus, listClusterNodes, type ConsoleApp } from "@/lib/fugue/console";
+import { serviceRuntimeInput } from "@/lib/admin/service-runtime";
+import { indexWorkloadPlacements, summarizeWorkload, type WorkloadPlacement, type WorkloadResources } from "@/lib/admin/workload-resources";
+import { getRequestI18n } from "@/lib/i18n/server";
+import { withPageTiming } from "@/lib/server/with-page-timing";
+import { getWorkspaceEmailsByTenantIds } from "@/lib/workspace/store";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
-/** Everything the services table needs, resolved once server-side. */
-export type ServiceRow = {
+type ServiceCommon = {
   id: string;
   name: string;
-  tenantId: string | null;
-  ownerEmail: string | null;
-  phase: string;
-  replicas: number | null;
-  stack: string[];
-  deployMethod: string | null;
-  repo: string | null;
-  nodeName: string | null;
-  routeUrl: string | null;
-  spec: ConsoleApp['spec'];
-  observedStatus: ConsoleObservedStatus | null;
-  storedStatus: ConsoleAppStatus | null;
-  sourceSync: ConsoleAppStatus['source_sync'] | null;
-  originSource: ConsoleApp['origin_source'];
-  buildSource: ConsoleApp['build_source'];
-  desiredReplicas: number | null;
+  ownerEmail?: string;
+  placements: WorkloadPlacement[];
+  resources: WorkloadResources;
 };
 
-function deployMethod(app: ConsoleApp): string | null {
-  const src = app.build_source ?? app.origin_source;
-  if (!src) return null;
-  // build_strategy is the most specific ("dockerfile", "buildpacks", "compose"…);
-  // fall back to the source type ("git", "image", "upload").
-  return src.build_strategy || src.type || null;
-}
+export type ServiceRow = ServiceCommon & ({
+  kind: "app";
+  stack: string[];
+  source?: string;
+  sourceType?: string;
+  routeUrl?: string;
+  sync?: NonNullable<ConsoleApp["status"]>["source_sync"];
+  originSource: ConsoleApp["origin_source"];
+  buildSource: ConsoleApp["build_source"];
+} & ReturnType<typeof serviceRuntimeInput> | {
+  kind: "backing_service";
+  engine: string;
+  phase?: string;
+  runtimeMessage?: string;
+  ready?: number;
+  desired?: number;
+});
 
-function techStack(app: ConsoleApp): string[] {
-  const stack = app.tech_stack ?? [];
-  const names = stack.map((t) => t.name).filter(Boolean);
-  if (names.length) return names;
-  // Fall back to the build source's detected stack when tech_stack is empty.
-  const detected = (app.build_source ?? app.origin_source)?.detected_stack;
-  return detected ? [detected] : [];
-}
-
-function repoLabel(app: ConsoleApp): string | null {
-  const src = app.build_source ?? app.origin_source;
-  if (src?.repo_url) {
-    const branch = src.repo_branch ? `@${src.repo_branch}` : '';
-    // Trim the scheme/host for a compact label (owner/repo).
-    const short = src.repo_url.replace(/^https?:\/\/[^/]+\//, '').replace(/\.git$/, '');
-    return `${short}${branch}`;
+function safeRoute(url?: string): string | undefined {
+  if (!url) return;
+  try {
+    if (["http:", "https:"].includes(new URL(url).protocol)) return url;
+  } catch {
+    // A URL that cannot be opened is not shown as a link.
   }
-  if (src?.image_ref) return src.image_ref;
-  if (src?.resolved_image_ref) return src.resolved_image_ref;
-  return null;
 }
 
-export default withPageTiming('/admin/services', async function AdminServicesPage() {
-  const initialObservedNow = Date.now();
+export default withPageTiming("/admin/services", async function AdminServicesPage() {
   await requireActiveAdminPageSession();
   const { t } = await getRequestI18n();
-
-  const [apps, nodes] = await Promise.all([
-    listAllAppsWithStatus().catch(() => [] as ConsoleApp[]),
-    listClusterNodes().catch(() => []),
+  const [apps, databases, nodes] = await Promise.all([
+    listAllAppsWithStatus().catch(() => null),
+    listAllBackingServicesWithStatus().catch(() => null),
+    listClusterNodes().catch(() => null),
   ]);
-
-  // app id → node name, from the cluster workloads (each carries owner_app_id).
-  const nodeByAppId = new Map<string, string>();
-  for (const node of nodes) {
-    for (const w of node.workloads ?? []) {
-      if (w.owner_app_id) nodeByAppId.set(w.owner_app_id, node.name);
-      // An app workload's own id is the app id too.
-      if (w.kind === 'app' && w.id) nodeByAppId.set(w.id, node.name);
-    }
-  }
-
-  // tenant id → owner email, from workspace snapshots.
-  const tenantIds = [
-    ...new Set(apps.map((a) => a.tenant_id).filter((x): x is string => Boolean(x))),
-  ];
-  const snapshots = tenantIds.length
-    ? await getWorkspaceSnapshotsByTenantIds(tenantIds).catch(() => [])
-    : [];
-  const emailByTenant = new Map<string, string>();
-  for (const s of snapshots) emailByTenant.set(s.tenantId, s.email);
-
-  const rows: ServiceRow[] = apps.map((app) => ({
-    id: app.id,
-    name: app.name,
-    tenantId: app.tenant_id ?? null,
-    ownerEmail: app.tenant_id ? emailByTenant.get(app.tenant_id) ?? null : null,
-    phase: observedStatusLabel(app),
-    replicas:
-      typeof app.observed_status?.ready_replicas === 'number'
-        ? app.observed_status.ready_replicas
-        : null,
-    stack: techStack(app),
-    deployMethod: deployMethod(app),
-    repo: repoLabel(app),
-    nodeName: nodeByAppId.get(app.id) ?? null,
-    routeUrl: app.route?.public_url || app.route?.url || null,
-    ...serviceRuntimeInput(app),
-    sourceSync: app.status?.source_sync ?? app.stored_status?.source_sync ?? null,
-    originSource: app.origin_source,
-    buildSource: app.build_source,
-    desiredReplicas:
-      typeof app.observed_status?.desired_replicas === 'number'
-        ? app.observed_status.desired_replicas
-        : typeof app.spec?.replicas === 'number'
-          ? app.spec.replicas
-          : null,
-  }));
-
-  // Sort: running/degraded first, then by name.
-  const phaseRank: Record<string, number> = {
-    running: 0,
-    updating: 1,
-    degraded: 2,
-    pending: 3,
-    stopped: 4,
-    failed: 5,
-  };
-  rows.sort((a, b) => {
-    const ra = phaseRank[a.phase.toLowerCase()] ?? 9;
-    const rb = phaseRank[b.phase.toLowerCase()] ?? 9;
-    if (ra !== rb) return ra - rb;
-    return a.name.localeCompare(b.name);
+  const entries = [...(apps ?? []), ...(databases ?? [])];
+  const emails = await getWorkspaceEmailsByTenantIds(entries.map((entry) => entry.tenant_id)).catch(() => null);
+  const placements = indexWorkloadPlacements(nodes ?? []);
+  const common = (entry: (typeof entries)[number], kind: ServiceRow["kind"]): ServiceCommon => ({
+    id: entry.id,
+    name: entry.name || entry.id,
+    ownerEmail: entry.tenant_id && emails && Object.hasOwn(emails, entry.tenant_id) ? emails[entry.tenant_id] : undefined,
+    ...summarizeWorkload(placements.get(`${kind}:${entry.id}`)),
   });
+  const rows: ServiceRow[] = [
+    ...(apps ?? []).map((app): ServiceRow => {
+      const src = app.build_source ?? app.origin_source;
+      const stack = app.tech_stack?.map(({ name }) => name).filter(Boolean) ?? [];
+      return {
+        ...common(app, "app"), kind: "app",
+        stack: [...new Set(stack.length ? stack : src?.detected_stack ? [src.detected_stack] : [])],
+        source: src?.repo_url
+          ? src.repo_url.replace(/^https?:\/\/[^/]+\//, "").replace(/\.git$/, "") + (src.repo_branch ? `@${src.repo_branch}` : "")
+          : src?.image_ref || src?.resolved_image_ref,
+        sourceType: src?.build_strategy || src?.type,
+        routeUrl: safeRoute(app.route?.public_url || app.route?.url),
+        sync: app.status?.source_sync ?? app.stored_status?.source_sync,
+        originSource: app.origin_source,
+        buildSource: app.build_source,
+        ...serviceRuntimeInput(app),
+      };
+    }),
+    ...(databases ?? []).map((database): ServiceRow => ({
+      ...common(database, "backing_service"), kind: "backing_service",
+      engine: database.type,
+      // A registered database can be active in storage without any live readiness evidence.
+      phase: database.runtime_status?.phase || (database.status === "active" ? undefined : database.status),
+      runtimeMessage: database.runtime_status?.message,
+      ready: database.runtime_status?.ready_instances,
+      desired: database.runtime_status?.desired_instances,
+    })),
+  ];
+  const errors = [
+    apps === null && t("Unable to load applications."),
+    databases === null && t("Unable to load databases."),
+    nodes === null && t("Unable to load node locations and resource usage."),
+    emails === null && t("Unable to load user emails."),
+  ].filter((error): error is string => Boolean(error));
 
   return (
     <AppLayout>
       <div className="page services-page">
-        <div className="phead">
-          <div>
-            <h1>{t('All services')}</h1>
-          </div>
-        </div>
-
-        <ServicesTable
-          rows={rows}
-          tenantCount={tenantIds.length}
-          initialObservedNow={initialObservedNow}
-        />
-
+        <ServicesTable rows={rows} errors={errors} inventoryAvailable={apps !== null || databases !== null} initialObservedNow={Date.now()} />
       </div>
     </AppLayout>
   );

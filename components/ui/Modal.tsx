@@ -1,16 +1,24 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 
-export default function Modal({ title, children, onDismiss, dismissDisabled = false, wide = false, className }: {
+function isBackdrop(event: PointerEvent<HTMLDialogElement> | MouseEvent<HTMLDialogElement>) {
+  const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+  return event.target === event.currentTarget &&
+    (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom);
+}
+
+export default function Modal({ title, children, onDismiss, dismissDisabled = false, dismissOnBackdrop = false, wide = false, className }: {
   title: string;
   children: ReactNode;
   onDismiss: () => void;
   dismissDisabled?: boolean;
+  dismissOnBackdrop?: boolean;
   wide?: boolean;
   className?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const backdropPress = useRef(false);
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -28,6 +36,13 @@ export default function Modal({ title, children, onDismiss, dismissDisabled = fa
       ref={dialog}
       className={["modal-card ui-modal", wide && "ui-modal-wide", className].filter(Boolean).join(" ")}
       aria-label={title}
+      onPointerDown={(event) => { backdropPress.current = event.button === 0 && isBackdrop(event); }}
+      onPointerCancel={() => { backdropPress.current = false; }}
+      onClick={(event) => {
+        const dismiss = backdropPress.current && isBackdrop(event);
+        backdropPress.current = false;
+        if (dismiss && dismissOnBackdrop && !dismissDisabled) onDismiss();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         if (!dismissDisabled) onDismiss();

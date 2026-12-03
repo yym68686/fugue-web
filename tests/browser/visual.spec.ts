@@ -92,7 +92,7 @@ test("entry points, protected routes and invalid templates keep their HTTP statu
   expect(legacy.status()).toBe(307);
   expect(legacy.headers()["location"]).toBe("/projects");
   expect((await page.request.get("/templates/invalid-test-token")).status()).toBe(404);
-  for (const path of ["/projects/new", "/storage", "/profile", "/admin/settings", "/admin/storage"]) {
+  for (const path of ["/projects/new", "/storage", "/profile", "/admin/settings", "/admin/storage", "/admin/services", "/admin/cluster"]) {
     const anonymous = await page.request.get(path, { maxRedirects: 0 });
     expect(anonymous.status(), path).toBe(307);
     expect(anonymous.headers()["location"]).toMatch(/^\/auth\/sign-in\b/);
@@ -103,7 +103,7 @@ test("entry points, protected routes and invalid templates keep their HTTP statu
     const home = await page.request.get("/", { maxRedirects: 0 });
     expect(home.status()).toBe(307);
     expect(home.headers()["location"]).toBe("/projects");
-    for (const path of ["/admin/settings", "/admin/storage"]) {
+    for (const path of ["/admin/settings", "/admin/storage", "/admin/services", "/admin/cluster"]) {
       const member = await page.request.get(path, { maxRedirects: 0 });
       expect(member.status(), path).toBe(307);
       expect(member.headers()["location"]).toBe("/projects");
@@ -257,11 +257,14 @@ for (const width of widths) {
         }
       }
       if (route === "/admin/services") {
-        const serviceName = page.locator(".tbl-services tbody .node-nm").first();
+        const table = page.locator(".tbl-services");
+        const serviceName = table.locator(".service-trigger").first();
         await expect(serviceName).toBeVisible();
-        if (width <= 390) expect(await serviceName.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+        await expect(table.getByRole("columnheader", { name: useChinese ? "用户" : "User", exact: true })).toBeVisible();
+        await expect(serviceName).toHaveCSS("white-space", "nowrap");
         const services = page.locator(".services-panel");
-        await expectHorizontalInset(services, services.locator(".services-filters button"), 20);
+        await expectHorizontalInset(services, services.locator(".services-controls button").first(), 16);
+        if (width <= 390) expect(await services.locator(".table-scroll").evaluate(el => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
       }
       if (route === "/servers") {
         const key = page.locator(".server-key-row").filter({ hasText: "Visual fixture node key" });
@@ -765,6 +768,11 @@ test("node workload resource columns sort descending without treating missing me
   const rowNames = table.getByRole("rowheader");
   const app = "fixture-cluster-workload";
   const db = "postgres-db";
+  await expect(table.getByRole("columnheader", { name: "用户", exact: true })).toBeVisible();
+  await expect(table.getByRole("row").filter({ hasText: app })).toContainText("operator-with-a-long-display-identifier@example.invalid");
+  await expect(table.getByRole("row").filter({ hasText: db })).toContainText("member@example.invalid");
+  await expect(table.getByRole("row").filter({ hasText: "pending-app" }).getByRole("cell").nth(1)).toHaveText("—");
+  await expect(table).not.toContainText("fixture-tenant");
   for (const [label, expected] of [
     ["请求 CPU", [app, db, "pending-app", "idle-app"]],
     ["实际 CPU", [db, app, "idle-app", "pending-app"]],
@@ -781,6 +789,9 @@ test("node workload resource columns sort descending without treating missing me
   await expect(table.getByRole("row").filter({ hasText: "idle-app" }).getByRole("cell").last()).toHaveText("0");
   await expect(table.getByRole("row").filter({ hasText: "pending-app" }).getByRole("cell").last()).toHaveText("—");
   expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.mouse.click(3, 430);
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".cluster-node-trigger").first()).toBeFocused();
   await noPageOverflow(page);
 });
 
@@ -877,23 +888,73 @@ for (const theme of ["light", "dark"] as const) {
     await expect(error).toBeVisible();
     await expect(error).toHaveCSS("color", colors.err);
 
-    if (theme === "light") {
-      await page.goto("/admin/services");
-      const services = page.locator(".tbl-services");
-      const service = services.getByText("release-verification-console-worker-with-a-very-long-service-name", { exact: true }).locator("..");
-      await expect(service).toBeVisible();
-      const before = await service.evaluate(element => element.getBoundingClientRect().width);
-      await page.getByRole("button", { name: "Filters", exact: true }).click();
-      const filters = page.getByRole("dialog", { name: "Filters" });
-      await expect(filters.getByRole("combobox", { name: "Filter by owner" })).toBeVisible();
-      await filters.getByRole("combobox", { name: "Filter by status" }).selectOption("running");
-      await filters.getByRole("button", { name: "Close" }).click();
-      await expect(page.getByRole("button", { name: "Filters (1)", exact: true })).toBeFocused();
-      await page.getByRole("button", { name: "Clear filters", exact: true }).click();
-      await services.getByRole("button", { name: /^Details:/ }).first().click();
-      await expect(page.getByRole("dialog")).toBeVisible();
-      expect(await service.evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(before, 0);
-      await noPageOverflow(page);
-    }
   });
 }
+
+test("admin service inventory compares resources, filters by email, and opens details directly", async ({ page }, info) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await page.setViewportSize({ width: 1440, height: 840 });
+  await signIn(page, true, "zh-CN", "dark");
+  await page.goto("/admin/services");
+  const table = page.getByRole("region", { name: "服务列表" }).getByRole("table");
+  const appName = "release-verification-console-worker-with-a-very-long-service-name";
+  const app = table.getByRole("row").filter({ hasText: appName });
+  const dbName = "postgres-db";
+  const db = table.getByRole("row").filter({ hasText: dbName });
+  await expect(table.getByRole("button", { name: /说明|详情|Details/ })).toHaveCount(0);
+  await expect(app).toContainText("operator-with-a-long-display-identifier@example.invalid");
+  await expect(db).toContainText("member@example.invalid");
+  await expect(table.getByRole("row").filter({ hasText: "Unmeasured worker" }).getByRole("cell").nth(2)).toHaveText("—");
+  await expect(app.locator(".country-label-flag")).toHaveText("🇺🇸");
+  await expect(app.locator(".country-label-text")).toHaveText("美国");
+  for (const [label, order] of [
+    ["请求 CPU", [appName, dbName]], ["实际 CPU", [dbName, appName]],
+    ["请求内存", [dbName, appName]], ["实际内存", [dbName, appName]],
+  ] as const) {
+    await table.getByRole("button", { name: label, exact: true }).click();
+    await expect(table.getByRole("rowheader")).toHaveText([...order, "Unmeasured worker"]);
+    await expect(table.getByRole("columnheader", { name: label, exact: true })).toHaveAttribute("aria-sort", "descending");
+  }
+  await noPageOverflow(page);
+  await page.screenshot({ path: info.outputPath("admin-services-dark.png") });
+  await page.getByRole("searchbox", { name: "搜索服务" }).fill("member@example.invalid");
+  await expect(table.getByRole("rowheader")).toHaveText([dbName]);
+  const details = db.getByRole("button", { name: dbName });
+  await db.getByText("数据库", { exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: dbName, exact: true });
+  await expect(dialog.getByText("postgres", { exact: true })).toBeVisible();
+  await dialog.getByRole("heading", { name: dbName }).click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(dialog).toHaveCount(0);
+  await expect(details).toBeFocused();
+  await expect(table.getByRole("rowheader")).toHaveText([dbName]);
+  await page.getByRole("button", { name: "清除筛选", exact: true }).click();
+  await page.setViewportSize({ width: 320, height: 840 });
+  await page.getByRole("button", { name: "筛选", exact: true }).click();
+  const filters = page.getByRole("dialog", { name: "筛选" });
+  await filters.getByRole("combobox", { name: "用户" }).selectOption("member@example.invalid");
+  await filters.getByRole("button", { name: "关闭" }).click();
+  await expect(page.getByRole("button", { name: "筛选（1）", exact: true })).toBeFocused();
+  await expect(table.getByRole("rowheader")).toHaveText([dbName]);
+  await details.press("Enter");
+  await expect(dialog).toBeVisible();
+  await noPageOverflow(page);
+  await page.keyboard.press("Escape");
+  await expect(details).toBeFocused();
+});
+
+test("admin services loading mirrors the inventory without interactive controls", async ({ page }) => {
+  test.skip(!hasFixture || Number(process.env.FUGUE_TEST_SKELETON_DELAY_MS) < 1800, "Requires delayed inventory");
+  await signIn(page, true, "en", "light");
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/admin/services", { waitUntil: "commit" });
+  const skeleton = page.locator('[data-skeleton="services"]');
+  await expect(skeleton.locator(".tbl-services th")).toHaveCount(10);
+  await expect(skeleton.locator(".sk-content :is(button,input,[tabindex])")).toHaveCount(0);
+  await expect(skeleton.locator(".sk-title")).toHaveCSS("animation-name", "none");
+  await noPageOverflow(page);
+  await expect(skeleton).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "All services" })).toBeVisible();
+});

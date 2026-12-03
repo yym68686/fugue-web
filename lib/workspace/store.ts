@@ -714,6 +714,20 @@ export async function getWorkspaceSnapshotsByTenantIds(tenantIds: string[]) {
   return result.rows.map(snapshotFromRow);
 }
 
+/** Owner email only, for inventories behind the platform-admin gate. */
+export async function getWorkspaceEmailsByTenantIds(tenantIds: Iterable<string | undefined>) {
+  const ids = [...new Set(Array.from(tenantIds, (id) => id?.trim()).filter(Boolean))];
+  if (!ids.length) return {};
+
+  const result = await withDbSchemaRetry(() =>
+    queryDb<Pick<WorkspaceRow, "tenant_id" | "user_email">>(
+      "SELECT tenant_id, user_email FROM app_workspaces WHERE tenant_id = ANY($1::text[])",
+      [ids],
+    ),
+  );
+  return Object.fromEntries(result.rows.map((row) => [row.tenant_id, row.user_email]));
+}
+
 export async function getWorkspaceSnapshotsByEmails(emails: string[]) {
   const normalizedEmails = [
     ...new Set(

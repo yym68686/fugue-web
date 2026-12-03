@@ -13,7 +13,7 @@ const pages = {
   keys: { title: "Access keys", meta: 84, action: 94 },
   servers: { title: "Server nodes", action: 122 },
   cluster: { title: "Cluster", meta: 160 },
-  services: { title: "All services" },
+  services: { title: "All services", meta: 205 },
   users: { title: "User management", meta: 220 },
   "admin-storage": { title: "Platform object storage", action: 126 },
   "admin-settings": { title: "Platform settings" },
@@ -193,14 +193,11 @@ function PageBody({ page }: { page: Page }) {
       </>
     );
     case "services": return (
-      <>
-        <MetricsSkeleton layout="services" />
-        <div className="panel services-panel">
-          <div className="services-controls"><Bone width={132} size="heading" /><Bone width="min(100%, 430px)" size="field" /></div>
-          <div className="services-filters"><Bone width={68} size="button" /></div>
-          <TableSkeleton columns={["button", "detail", "text", "chip", "text", "text", "text"]} className="tbl-services" />
-        </div>
-      </>
+      <div className="panel services-panel">
+        <div className="panel-h"><Bone width={132} size="heading" /><Bone width={64} size="hint" /></div>
+        <div className="services-controls"><Bone width="min(66%, 320px)" size="field" /><Bone width={68} size="button" /></div>
+        <TableSkeleton columns={["text", "chip", "chip", "text", "text", "text", "text", "text", "text", "text"]} className="tbl-services" rows={5} />
+      </div>
     );
     case "users": return <PanelSkeleton><TableSkeleton columns={["detail", "chip", "text", "text", "text", "text", "text", "text", "button"]} className="admin-users-table" rows={5} /></PanelSkeleton>;
     case "admin-storage": return <AdminStorageSkeleton />;
