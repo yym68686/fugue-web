@@ -248,9 +248,16 @@ export default function ServicesTable({ rows, errors, inventoryAvailable, initia
                     <td><span className="service-cell-text" title={row.placements.map(node => node.name).join(", ") || undefined}>
                       {!lead ? "—" : row.placements.length > 1 ? t("{count} nodes", { count: row.placements.length }) : lead.name}
                     </span></td>
-                    {WORKLOAD_METRICS.map(({ key, format }) => <td className="ta-r" key={key}>
-                      {row.resources[key] == null ? <span className="faint" title={t("Unavailable")}>—</span> : format(row.resources[key])}
-                    </td>)}
+                    {WORKLOAD_METRICS.map(({ key, format }) => {
+                      const value = row.resources[key];
+                      const configured = row.configuredRequests.some(metric => metric === key);
+                      const label = t("Configured request");
+                      return <td className="ta-r" key={key}>
+                        {value == null ? <span className="faint" title={t("Unavailable")}>—</span> : configured
+                          ? <span title={label}>{format(value)}<sup className="faint" aria-hidden="true">*</sup><span className="sr-only"> ({label})</span></span>
+                          : format(value)}
+                      </td>;
+                    })}
                   </tr>
                 );
               })}</tbody>

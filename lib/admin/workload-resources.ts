@@ -1,5 +1,6 @@
 import { fmtBytes, fmtMillicores } from "@/lib/format";
 import type { ClusterNode } from "@/lib/fugue/console";
+import type { components } from "@/lib/fugue/openapi.generated";
 
 export const WORKLOAD_METRICS = [
   { key: "requested_cpu_millicores", label: "CPU requested", format: fmtMillicores },
@@ -10,6 +11,48 @@ export const WORKLOAD_METRICS = [
 
 export type WorkloadMetric = (typeof WORKLOAD_METRICS)[number]["key"];
 export type WorkloadResources = Partial<Record<WorkloadMetric, number>>;
+export type RequestedMetric = Extract<WorkloadMetric, `requested_${string}`>;
+
+type RequestSpec = components["schemas"]["ResourceSpec"];
+type Usage = Pick<components["schemas"]["ResourceUsage"], "cpu_millicores" | "memory_bytes">;
+
+function measured(value: number | null | undefined): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+/** Workload-wide usage comes from the inventory API; the cluster API may report placements only. */
+export function resolveServiceResources(
+  observed: WorkloadResources,
+  usage: Usage | null | undefined,
+  requests: RequestSpec | undefined,
+  desiredReplicas: number | undefined,
+) {
+  const resources = { ...observed };
+  for (const [key, value] of [
+    ["used_cpu_millicores", usage?.cpu_millicores],
+    ["used_memory_bytes", usage?.memory_bytes],
+  ] as const) {
+    const live = measured(value);
+    if (live !== undefined && resources[key] === undefined) resources[key] = live;
+  }
+
+  const configuredRequests: RequestedMetric[] = [];
+  if (desiredReplicas !== undefined && Number.isSafeInteger(desiredReplicas) && desiredReplicas >= 0) {
+    for (const [key, value, unit] of [
+      ["requested_cpu_millicores", requests?.cpu_millicores, 1],
+      ["requested_memory_bytes", requests?.memory_mebibytes, 1024 ** 2],
+    ] as const) {
+      if (resources[key] !== undefined) continue;
+      const perReplica = measured(value);
+      if (perReplica === undefined) continue;
+      const total = perReplica * unit * desiredReplicas;
+      if (!Number.isSafeInteger(total)) continue;
+      resources[key] = total;
+      configuredRequests.push(key);
+    }
+  }
+  return { resources, configuredRequests };
+}
 
 export function compareMetricDescending(first: number | undefined, second: number | undefined): number {
   if (first == null) return second == null ? 0 : 1;

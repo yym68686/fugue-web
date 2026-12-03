@@ -238,14 +238,16 @@ for (const width of widths) {
         await expect(table.locator("tbody .node-nm").first()).toBeVisible();
         await expect(table.getByRole("columnheader", { name: useChinese ? "国家／地区" : "Country / region" })).toBeVisible();
         await expect(table.getByRole("columnheader", { name: useChinese ? "服务数量" : "Service count" })).toBeVisible();
-        const locations = table.locator("tbody .cluster-region");
-        await expect(locations.nth(0).locator(".country-label-text")).toHaveText(useChinese ? "美国" : "United States");
-        await expect(locations.nth(0).locator(".country-label-flag")).toHaveText("🇺🇸");
-        await expect(locations.nth(1).locator(".country-label-text")).toHaveText(useChinese ? "德国" : "Germany");
-        await expect(locations.nth(1).locator(".country-label-flag")).toHaveText("🇩🇪");
-        await expect(locations.nth(2)).toHaveText(useChinese ? "亚太地区" : "Asia Pacific");
-        await expect(locations.nth(3)).toHaveText(useChinese ? "未知区域" : "Unknown region");
-        await expect(locations.locator(".country-label-flag")).toHaveCount(2);
+        const location = (node: string) => table.getByRole("row").filter({ has: page.getByRole("button", { name: node, exact: true }) }).locator(".cluster-region");
+        const us = location("node-abcdefghij-0123456789-production-ipv6");
+        const de = location("node-draining");
+        await expect(us.locator(".country-label-text")).toHaveText(useChinese ? "美国" : "United States");
+        await expect(us.locator(".country-label-flag")).toHaveText("🇺🇸");
+        await expect(de.locator(".country-label-text")).toHaveText(useChinese ? "德国" : "Germany");
+        await expect(de.locator(".country-label-flag")).toHaveText("🇩🇪");
+        await expect(location("node-unavailable")).toHaveText(useChinese ? "亚太地区" : "Asia Pacific");
+        await expect(location("node-unknown-region")).toHaveText(useChinese ? "未知区域" : "Unknown region");
+        await expect(location("node-unavailable").locator(".country-label-flag")).toHaveCount(0);
         if (useChinese) {
           const node = table.locator("tbody .node-nm").first();
           await node.click();
@@ -279,30 +281,49 @@ for (const width of widths) {
   });
 }
 
-test("admin users can inspect measured and partial disk usage", async ({ page }) => {
+test("admin users open details directly and retain billing controls and disk breakdowns", async ({ page }) => {
   test.skip(!hasFixture, "Requires the local visual fixture");
   await signIn(page, true, "en", "dark");
   await page.goto("/admin/users");
-  const headings = await page.getByRole("columnheader").allTextContents();
-  expect(headings[headings.indexOf("Current usage") + 1]).toBe("Disk usage");
-  const admin = page.getByRole("row", { name: /Visual test administrator/ });
-  await expect(admin.getByText("0.25 cores · 1.00 GiB")).toBeVisible();
-  const adminDisk = admin.getByRole("button", { name: "Disk usage 8.0 MiB" });
+  const table = page.getByRole("table");
+  await expect(table.getByRole("columnheader", { name: "Role", exact: true })).toBeVisible();
+  await expect(table.getByRole("button", { name: /Details|Explanation/ })).toHaveCount(0);
+  const adminEmail = "operator-with-a-long-display-identifier@example.invalid";
+  const admin = table.getByRole("row").filter({ hasText: adminEmail });
+  await expect(admin.getByText("250m", { exact: true })).toBeVisible();
+  await admin.getByText("Admin", { exact: true }).click();
+  const adminDialog = page.getByRole("dialog", { name: adminEmail });
+  await expect(adminDialog.getByRole("button", { name: "Ban", exact: true })).toHaveCount(0);
+  await adminDialog.getByRole("button", { name: "Limits" }).click();
+  const limits = page.getByRole("dialog", { name: "Adjust resource limits" });
+  await expect(limits).toBeVisible();
+  await limits.getByRole("button", { name: "Cancel" }).click();
+  await expect(adminDialog.getByRole("button", { name: "Limits" })).toBeFocused();
+  const adminDisk = adminDialog.getByRole("button", { name: "Disk usage 8.0 MiB" });
   await adminDisk.hover();
-  const details = admin.locator(".disk-usage-popover");
+  const details = adminDialog.locator(".disk-usage-popover");
   await expect(details.getByText("4.0 MiB / 1.0 GiB")).toBeVisible();
   await expect(details.getByText("1.0 MiB", { exact: true })).toBeVisible();
   await expect(details.getByText("3.0 MiB", { exact: true })).toBeVisible();
-  await page.getByRole("heading", { name: "User management" }).hover();
+  await adminDialog.getByRole("heading").hover();
   await expect(details).toBeHidden();
+  await page.mouse.click(4, 4);
+  await expect(adminDialog).toHaveCount(0);
+  await expect(admin.getByRole("button", { name: adminEmail })).toBeFocused();
+  await table.getByRole("button", { name: "Disk usage", exact: true }).click();
+  await expect(table.getByRole("columnheader", { name: "Disk usage" })).toHaveAttribute("aria-sort", "descending");
 
   await page.setViewportSize({ width: 320, height: 568 });
-  const member = page.getByRole("row", { name: /Visual test member/ });
-  const memberDisk = member.getByRole("button", { name: "Disk usage ≥ 3.0 MiB" });
+  await page.getByRole("searchbox", { name: "Search users" }).fill("visual test member");
+  await expect(table.getByRole("rowheader")).toHaveText(["member@example.invalid"]);
+  const member = table.getByRole("button", { name: "member@example.invalid" });
+  await member.press("Enter");
+  const memberDialog = page.getByRole("dialog", { name: "member@example.invalid" });
+  const memberDisk = memberDialog.getByRole("button", { name: "Disk usage ≥ 3.0 MiB" });
   await memberDisk.scrollIntoViewIfNeeded();
   await memberDisk.focus();
   await memberDisk.press("Enter");
-  const partial = member.locator(".disk-usage-popover");
+  const partial = memberDialog.locator(".disk-usage-popover");
   await expect(partial.getByText("2.0 MiB / 1.0 GiB")).toBeVisible();
   await expect(partial.getByText("≥ 1.0 MiB")).toBeVisible();
   await expect(partial.getByText("Application images")).toBeVisible();
@@ -310,6 +331,25 @@ test("admin users can inspect measured and partial disk usage", async ({ page })
   await noPageOverflow(page);
   await page.keyboard.press("Escape");
   await expect(partial).toBeHidden();
+  await memberDialog.getByRole("button", { name: "Ban", exact: true }).click();
+  const ban = page.getByRole("dialog", { name: "Ban user" });
+  await expect(ban.getByText(/credentials and managed app deployments/)).toBeVisible();
+  await ban.getByRole("button", { name: "Cancel" }).click();
+  await page.keyboard.press("Escape");
+  await expect(member).toBeFocused();
+});
+
+test("admin users can filter localized roles without changing account state", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await signIn(page, true, "zh-CN", "light");
+  await page.goto("/admin/users");
+  await page.getByRole("button", { name: "筛选", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "筛选" });
+  await dialog.getByRole("combobox", { name: "角色" }).selectOption("member");
+  await dialog.getByRole("button", { name: "关闭" }).click();
+  await expect(page.getByRole("button", { name: "筛选（1）" })).toBeFocused();
+  await expect(page.getByRole("rowheader")).toHaveText(["member@example.invalid"]);
+  await expect(page.getByRole("cell", { name: "成员", exact: true })).toBeVisible();
 });
 
 test("a service card opens the last failure separately from Manage and Logs", async ({ page }) => {
@@ -826,8 +866,13 @@ for (const theme of ["light", "dark"] as const) {
       expect(singleLine).toBe(true);
     }
     const colors: Record<string, string> = {};
-    for (const [label, tone] of [["Ready", "ok"], ["Draining", "warn"], ["NotReady", "err"]]) {
-      const chip = table.getByText(label, { exact: true });
+    for (const [name, label, tone] of [
+      [nodeName, "Ready", "ok"],
+      ["node-draining", "Draining", "warn"],
+      ["node-unavailable", "NotReady", "err"],
+    ]) {
+      const chip = table.getByRole("row").filter({ has: page.getByRole("button", { name, exact: true }) })
+        .getByText(label, { exact: true });
       await expect(chip).toBeVisible();
       await expect(chip).toHaveClass(new RegExp(`\\b${tone}\\b`));
       const result = await chip.evaluate((element) => {
@@ -907,6 +952,15 @@ test("admin service inventory compares resources, filters by email, and opens de
   await expect(table.getByRole("row").filter({ hasText: "Unmeasured worker" }).getByRole("cell").nth(2)).toHaveText("—");
   await expect(app.locator(".country-label-flag")).toHaveText("🇺🇸");
   await expect(app.locator(".country-label-text")).toHaveText("美国");
+  await expect(app.getByRole("cell").nth(5)).toContainText("1 vCPU");
+  await expect(app.getByRole("cell").nth(5).locator("[title]")).toHaveAttribute("title", "配置请求值");
+  await expect(app.getByRole("cell").nth(6)).toHaveText("0");
+  await expect(app.getByRole("cell").nth(8)).toHaveText("64.0 MB");
+  await expect(db.getByRole("cell").nth(5)).toContainText("250m");
+  await expect(db.getByRole("cell").nth(6)).toHaveText("900m");
+  await expect(db.getByRole("cell").nth(7)).toContainText("1.0 GB");
+  await expect(db.getByRole("cell").nth(8)).toHaveText("512 MB");
+  expect(await page.getByRole("region", { name: "服务列表" }).evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   for (const [label, order] of [
     ["请求 CPU", [appName, dbName]], ["实际 CPU", [dbName, appName]],
     ["请求内存", [dbName, appName]], ["实际内存", [dbName, appName]],

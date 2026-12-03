@@ -502,7 +502,7 @@ export async function listProjectAppsWithLiveStatus(
 export async function listAllAppsWithStatus(): Promise<ConsoleApp[]> {
   const data = await fugueGet<{ apps?: ConsoleApp[] }>(
     readBootstrapKey(),
-    "/v1/apps?view=summary&include_resource_usage=false&include_live_status=true",
+    "/v1/apps?view=summary&include_resource_usage=true&include_live_status=true",
     { signal: AbortSignal.timeout(12_000) },
   );
   if (!Array.isArray(data?.apps)) throw new Error("Fugue returned an incomplete application inventory");
@@ -514,7 +514,7 @@ export async function listAllBackingServicesWithStatus() {
   type Service = FugueAPIComponents["schemas"]["BackingService"];
   const data = await fugueGet<{ backing_services?: Service[] | null }>(
     readBootstrapKey(),
-    "/v1/backing-services?include_resource_usage=false&include_live_status=true",
+    "/v1/backing-services?include_resource_usage=true&include_live_status=true",
     { signal: AbortSignal.timeout(12_000) },
   );
   if (data?.backing_services === null) return [];
@@ -938,7 +938,7 @@ export type AppSpec = {
   failover?: unknown;
   node_loss?: FugueAPIComponents["schemas"]["AppNodeLossPolicy"];
   persistent_storage?: unknown;
-  resources?: unknown;
+  resources?: FugueAPIComponents["schemas"]["ResourceSpec"];
 };
 
 export type AppRouteInfo = {

@@ -135,7 +135,10 @@ const platformDiskServices = [
   },
 ];
 const inventoryDatabase = {
-  id: "fixture-db", name: "postgres-db", type: "postgres", tenant_id: "fixture-tenant-1", status: "active",
+  id: "fixture-inventory-db", name: "postgres-db", type: "postgres", tenant_id: "fixture-tenant-1", status: "active",
+  spec: { postgres: { instances: 1, resources: { cpu_millicores: 1000, memory_mebibytes: 128 },
+    runtime_resources: { cpu_millicores: 250, memory_mebibytes: 1024 } } },
+  current_resource_usage: { cpu_millicores: 900, memory_bytes: 512 << 20 },
   runtime_status: { phase: "active", ready_instances: 1, desired_instances: 1 },
 };
 const worktree = { pod: "fixture-app-0123456789-abcde", workspace_root: "/workspace/long-directory-name/fixture-service" };
@@ -209,12 +212,17 @@ createServer(async (req, res) => {
     case "/v1/apps": {
       const readingPlatformDisk = platform && searchParams.get("include_resource_usage") === "true";
       const scopedApps = searchParams.get("project_id") === diskProject.id ? [liveDiskApp(), diskWorker, app] : [app];
-      body = { apps: readingPlatformDisk ? platformDiskApps : readingServiceInventory
-        ? [app, { ...app, id: "fixture-unmeasured", name: "Unmeasured worker", tenant_id: "fixture-unmapped-tenant" }]
-        : scopedApps };
+      const inventoryApp = { ...app, id: "fixture-inventory-app",
+        spec: { replicas: 2, resources: { cpu_millicores: 500, memory_mebibytes: 128 } },
+        current_resource_usage: readingPlatformDisk ? { cpu_millicores: 0, memory_bytes: 64 << 20 } : undefined };
+      body = { apps: readingServiceInventory
+        ? [inventoryApp, { ...app, id: "fixture-unmeasured", name: "Unmeasured worker", tenant_id: "fixture-unmapped-tenant", current_resource_usage: undefined }]
+        : readingPlatformDisk ? platformDiskApps : scopedApps };
       break;
     }
-    case "/v1/backing-services": body = { backing_services: readingServiceInventory ? [inventoryDatabase] : platform ? platformDiskServices : [] }; break;
+    case "/v1/backing-services": body = { backing_services: readingServiceInventory ? [{
+      ...inventoryDatabase, current_resource_usage: searchParams.get("include_resource_usage") === "true" ? inventoryDatabase.current_resource_usage : undefined,
+    }] : platform ? platformDiskServices : [] }; break;
     case "/v1/apps/fixture-app": body = { app: {
       ...app,
       status: {
@@ -250,6 +258,10 @@ createServer(async (req, res) => {
     case "/v1/apps/fixture-app/observability/requests": body = { source: { available: true }, requests: [{ method: "GET", route: "/long-audit-route/isolated-browser-fixture", status: 200, request_id: "fixture-request-01", trace_id: "fixture-trace-01", duration_ms: 72 }] }; break;
     case "/v1/cluster/nodes": body = { cluster_nodes: [
       node,
+      { name: "node-inventory", region: "US", roles: [], status: "Ready", workloads: [
+        { kind: "app", id: "fixture-inventory-app", name: "inventory-worker", tenant_id: "fixture-tenant-0", pod_count: 2 },
+        { kind: "backing_service", id: "fixture-inventory-db", name: "inventory-db", tenant_id: "fixture-tenant-1", pod_count: 1 },
+      ] },
       { name: "node-draining", region: "de", roles: [], status: "Draining" },
       { name: "node-unavailable", region: "Asia Pacific", roles: [], status: "NotReady" },
       { name: "node-unknown-region", roles: [], status: "Unknown" },

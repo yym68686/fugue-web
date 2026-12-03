@@ -199,7 +199,13 @@ function PageBody({ page }: { page: Page }) {
         <TableSkeleton columns={["text", "chip", "chip", "text", "text", "text", "text", "text", "text", "text"]} className="tbl-services" rows={5} />
       </div>
     );
-    case "users": return <PanelSkeleton><TableSkeleton columns={["detail", "chip", "text", "text", "text", "text", "text", "text", "button"]} className="admin-users-table" rows={5} /></PanelSkeleton>;
+    case "users": return (
+      <div className="panel services-panel">
+        <div className="panel-h"><Bone width={100} size="heading" /><Bone width={64} size="hint" /></div>
+        <div className="services-controls"><Bone width="min(66%, 320px)" size="field" /><Bone width={68} size="button" /></div>
+        <TableSkeleton columns={["text", "chip", "chip", "text", "text", "text", "text", "text"]} className="admin-users-table" rows={5} />
+      </div>
+    );
     case "admin-storage": return <AdminStorageSkeleton />;
     case "admin-settings": return (
       <div className="sk-panels">

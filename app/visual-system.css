@@ -99,9 +99,6 @@
 .row-actions-content .row-acts { display: grid; gap: var(--space-1); }
 .row-actions-content > .btn, .row-actions-content .row-acts > .btn { justify-content: start; }
 .row-actions-inline .row-actions-content { position: static; min-width: 0; max-width: 100%; border: 0; padding: var(--space-2) 0; }
-.admin-users-table .user-email { white-space: normal; overflow-wrap: anywhere; }
-.admin-users-table { min-width: 740px; }
-.admin-user-disk { white-space: nowrap; }
 .key-row .stats, .key-row .nm { flex-wrap: wrap; min-width: 0; }
 .key-row .main-col { overflow-wrap: anywhere; }
 .key-row .scope-tag { padding: var(--space-1) var(--space-2); white-space: normal; overflow-wrap: anywhere; }
@@ -130,18 +127,29 @@
 .services-filter-list { display: grid; gap: var(--space-3); }
 .service-filter-control { display: grid; min-width: 0; gap: var(--space-1); }
 .service-filter-control select { min-width: 0; }
-.tbl-services { min-width: 1040px; }
-.tbl-services :is(th, td) { white-space: nowrap; vertical-align: middle; padding-inline: 10px; }
-.tbl-services :is(th, td):first-child { padding-inline-start: var(--space-4); }
-.tbl-services :is(th, td):last-child { padding-inline-end: var(--space-4); }
-.tbl-services .ta-r { text-align: end; }
-.tbl-services .record-row { cursor: pointer; }
-.tbl-services tbody th { text-transform: none; letter-spacing: normal; }
-.tbl-services tbody tr:last-child th { border-bottom: 0; }
-.tbl-services tbody tr:is(:hover, :focus-within) th { background: var(--surface-2); }
-.tbl-services tbody .service-trigger { max-inline-size: clamp(144px, 17vw, 220px); font-size: 11.5px; }
+.tbl-services { min-width: 1090px; table-layout: fixed; }
+.tbl-services th:nth-child(1) { width: 16%; }
+.tbl-services th:nth-child(2) { width: 7%; }
+.tbl-services th:nth-child(3) { width: 8%; }
+.tbl-services th:nth-child(4) { width: 17%; }
+.tbl-services th:nth-child(5), .tbl-services th:nth-child(6) { width: 9%; }
+.tbl-services th:nth-child(n+7) { width: 8.5%; letter-spacing: normal; }
+.tbl-services th:nth-child(n+7) .cluster-workload-sort { gap: 3px; font-size: 10px; }
+.tbl-services td.ta-r { position: relative; }
+.admin-users-table { min-width: 790px; }
+:is(.tbl-services, .admin-users-table) :is(th, td) { white-space: nowrap; vertical-align: middle; padding-inline: 8px; }
+:is(.tbl-services, .admin-users-table) :is(th, td):first-child { padding-inline-start: var(--space-4); }
+:is(.tbl-services, .admin-users-table) :is(th, td):last-child { padding-inline-end: var(--space-4); }
+:is(.tbl-services, .admin-users-table) .ta-r { text-align: end; }
+:is(.tbl-services, .admin-users-table) .record-row { cursor: pointer; }
+:is(.tbl-services, .admin-users-table) tbody th { text-transform: none; letter-spacing: normal; }
+:is(.tbl-services, .admin-users-table) tbody tr:last-child th { border-bottom: 0; }
+:is(.tbl-services, .admin-users-table) tbody tr:is(:hover, :focus-within) th { background: var(--surface-2); }
+.tbl-services tbody .service-trigger { max-inline-size: 100%; font-size: 11.5px; }
+.admin-users-table tbody .admin-record-trigger { max-inline-size: clamp(190px, 24vw, 300px); }
 .service-cell-text { display: block; max-inline-size: 184px; overflow: hidden; text-overflow: ellipsis; }
-.service-region { color: var(--muted); }
+.service-region { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.tbl-services .service-cell-text { max-inline-size: 100%; }
 .service-detail { display: grid; gap: var(--space-4); }
 .service-detail-fields { margin: 0; }
 .service-detail-fields > div { display: grid; gap: var(--space-1); padding-block: var(--space-2); border-bottom: 1px solid var(--line); }

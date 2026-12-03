@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareMetricDescending, indexWorkloadPlacements, summarizeWorkload } from "@/lib/admin/workload-resources";
+import { compareMetricDescending, indexWorkloadPlacements, resolveServiceResources, summarizeWorkload } from "@/lib/admin/workload-resources";
 
 test("service inventory aggregates only the matching kind and ID across nodes", () => {
   const nodes = indexWorkloadPlacements([
@@ -22,4 +22,20 @@ test("service inventory aggregates only the matching kind and ID across nodes", 
 test("descending metrics sort zero above missing evidence", () => {
   const rows = [{ value: undefined }, { value: 0 }, { value: 444 }, { value: 123 }];
   assert.deepEqual(rows.toSorted((a, b) => compareMetricDescending(a.value, b.value)).map(row => row.value), [444, 123, 0, undefined]);
+});
+
+test("placement-only responses fall back to the inventory and configured requests, never CPU limits", () => {
+  assert.deepEqual(resolveServiceResources({}, { cpu_millicores: 0 }, {
+    cpu_millicores: 40, cpu_limit_millicores: 900, memory_mebibytes: 80,
+  }, 2), {
+    resources: { used_cpu_millicores: 0, requested_cpu_millicores: 80, requested_memory_bytes: 160 * 1024 ** 2 },
+    configuredRequests: ["requested_cpu_millicores", "requested_memory_bytes"],
+  });
+});
+
+test("observed data wins and absent replicas and invalid readings stay unknown", () => {
+  assert.deepEqual(resolveServiceResources({ requested_memory_bytes: 512, used_cpu_millicores: 4 },
+    { cpu_millicores: 80, memory_bytes: -3 }, { cpu_millicores: 40 }, undefined), {
+    resources: { requested_memory_bytes: 512, used_cpu_millicores: 4 }, configuredRequests: [],
+  });
 });
