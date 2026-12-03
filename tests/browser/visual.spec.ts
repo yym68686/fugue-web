@@ -285,6 +285,10 @@ for (const width of widths) {
         const counts = header.locator(".users-counts > span");
         await expect(counts).toHaveText(useChinese ? ["2 个用户", "2 个正常", "1 名管理员"] : ["2 users", "2 active", "1 admins"]);
         expect(await counts.evaluateAll(nodes => new Set(nodes.map(el => el.getBoundingClientRect().top)).size)).toBe(1);
+        const balance = page.getByRole("row", { name: /member@example\.invalid/ }).getByText("$0.00", { exact: true });
+        await expect(balance).toHaveCSS("color", theme === "light" ? "rgb(170, 36, 58)" : "rgb(255, 93, 107)");
+        const fundedBalance = page.getByRole("row", { name: /operator-with-a-long-display-identifier/ }).getByText("$23,141.00", { exact: true });
+        await expect(fundedBalance).not.toHaveCSS("color", await balance.evaluate(el => getComputedStyle(el).color));
         if (width <= 390) {
           const region = page.getByRole("region", { name: useChinese ? "所有用户" : "All users", exact: true });
           expect(await region.evaluate(el => { el.scrollLeft = el.scrollWidth; return el.scrollLeft; })).toBeGreaterThan(0);
@@ -344,6 +348,7 @@ test("admin users open details directly and retain billing controls and disk bre
   const member = table.getByRole("button", { name: "member@example.invalid" });
   await member.press("Enter");
   const memberDialog = page.getByRole("dialog", { name: "member@example.invalid" });
+  await expect(memberDialog.locator(".user-balance-empty")).toHaveText("$0.00");
   const memberDisk = memberDialog.getByRole("button", { name: "Disk usage ≥ 3.0 MiB" });
   await memberDisk.scrollIntoViewIfNeeded();
   await memberDisk.focus();

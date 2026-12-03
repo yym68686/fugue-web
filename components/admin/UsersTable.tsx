@@ -49,7 +49,7 @@ function metricValue(row: AdminUserRow, key: Metric) {
   return value && (!value.incomplete || value.bytes) ? value.bytes ?? undefined : undefined;
 }
 
-function metricLabel(row: AdminUserRow, key: Metric): string {
+function metricLabel(row: AdminUserRow, key: Metric) {
   if (key === "disk") {
     const value = accountDisk(row.disk);
     return value ? formatDiskMeasurement(value) : "—";
@@ -58,7 +58,10 @@ function metricLabel(row: AdminUserRow, key: Metric): string {
   if (value == null) return "—";
   if (key === "cpu") return fmtMillicores(value);
   if (key === "memory") return fmtBytes(value);
-  if (key === "balance") return usd.format(value / 100_000_000);
+  if (key === "balance") {
+    const amount = usd.format(value / 100_000_000);
+    return value <= 0 ? <span className="user-balance-empty">{amount}</span> : amount;
+  }
   return String(value);
 }
 

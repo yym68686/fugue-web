@@ -85,9 +85,10 @@ const caps: Record<number, Required<BillingResourceSpec>> = {
   1: { cpu_millicores: 550, memory_mebibytes: 1600, storage_gibibytes: 5 },
 };
 const events: Record<number, BillingEvent[]> = { 0: [], 1: [] };
-const balance = 2314099888872;
+const balances = [2314099888872, 0];
 function billing(tenant: number) {
   const cap = caps[tenant];
+  const balance = balances[tenant];
   const hourly = cap.cpu_millicores * priceBook.cpu_microcents_per_millicore_hour +
     cap.memory_mebibytes * priceBook.memory_microcents_per_mib_hour +
     cap.storage_gibibytes * priceBook.storage_microcents_per_gib_hour;
@@ -184,7 +185,7 @@ createServer(async (req, res) => {
       caps[1] = managed_cap;
       events[1].push({
         id: `fixture-cap-${events[1].length}`, type: "config-updated",
-        amount_microcents: 0, balance_after_microcents: balance, created_at: new Date().toISOString(),
+        amount_microcents: 0, balance_after_microcents: balances[1], created_at: new Date().toISOString(),
       });
       return res.end(JSON.stringify({ billing: billing(1) }));
     } catch {

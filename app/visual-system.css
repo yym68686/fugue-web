@@ -137,6 +137,7 @@
 .tbl-services th:nth-child(n+7) .cluster-workload-sort { gap: 3px; font-size: 10px; }
 .tbl-services td.ta-r { position: relative; }
 .admin-users-table { min-width: 790px; }
+.user-balance-empty { color: var(--err); }
 .phead.users-header { margin-block-end: var(--space-4); }
 .users-header .users-counts { gap: var(--space-1) var(--space-2); }
 .users-counts > span { white-space: nowrap; }
