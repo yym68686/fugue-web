@@ -160,7 +160,8 @@ createServer(async (req, res) => {
   const platform = req.headers.authorization === "Bearer fixture-operator";
   const readingServiceInventory = platform && searchParams.get("include_live_status") === "true";
   if (skeletonDelay > 0 && req.method === "GET" &&
-    (path === "/v1/console/projects/fixture-project" || (path === "/v1/apps" && readingServiceInventory))) {
+    (path === "/v1/console/projects/fixture-project" || path === "/v1/billing/summaries" ||
+      (path === "/v1/apps" && readingServiceInventory))) {
     await new Promise(resolve => setTimeout(resolve, skeletonDelay));
   }
   const tenant = req.headers.authorization?.endsWith("-1") ? 1 : 0;

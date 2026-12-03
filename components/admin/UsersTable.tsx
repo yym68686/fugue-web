@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import UserRowActions from "@/components/admin/UserRowActions";
 import { DetailButton, DetailDialog } from "@/components/ui/DetailDialog";
 import DiskUsageMetric from "@/components/ui/DiskUsageMetric";
@@ -78,38 +78,35 @@ export default function UsersTable({ rows, errors, available }: { rows: AdminUse
   const [status, setStatus] = useState("");
   const [sort, setSort] = useState<Metric>();
   const [selectedEmail, setSelectedEmail] = useState<string>();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const needle = query.trim().toLowerCase();
   const selected = rows.find(row => row.email === selectedEmail);
   const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase();
     const subset = rows.filter(row =>
       (!needle || row.email.toLowerCase().includes(needle) || row.name?.toLowerCase().includes(needle)) &&
       (!status || row.status === status) &&
       (!role || row.isAdmin === (role === "admin")),
     );
     return sort ? subset.sort((a, b) => compareMetricDescending(metricValue(a, sort), metricValue(b, sort))) : subset;
-  }, [rows, query, role, status, sort]);
+  }, [rows, needle, role, status, sort]);
   const activeFilters = Number(Boolean(role)) + Number(Boolean(status));
+  const filtered = Boolean(needle || activeFilters);
 
   return <>
-    <div className="phead"><div>
-      <h1>{t("User management")}</h1>
-      {available && <div className="meta">
-        <span>{t("{count} active", { count: rows.filter(row => row.status === "active").length })}</span>
-        <span>{t("{count} admins", { count: rows.filter(row => row.isAdmin).length })}</span>
-      </div>}
-    </div></div>
-    {errors.map(error => <p key={error} role="alert" className="wb-alert err">{error}</p>)}
-    {available && <section className="panel services-panel" aria-labelledby="admin-user-list">
-      <div className="panel-h">
-        <h2 id="admin-user-list">{t("All users")}</h2>
-        <span className="tail eyebrow" role="status">{t("{count} users", { count: visible.length })}</span>
+    <header className="phead users-header">
+      <div>
+        <h1>{t("User management")}</h1>
+        {available && <div className="meta">
+          <span>{t("{count} active", { count: rows.filter(row => row.status === "active").length })}</span>
+          <span>{t("{count} admins", { count: rows.filter(row => row.isAdmin).length })}</span>
+        </div>}
       </div>
-      {rows.length > 0 && <>
-        <div className="services-controls">
+      {available && rows.length > 0 && (
+        <div className="actions users-controls">
           <label className="services-search">
             <span className="services-search-icon" aria-hidden="true"><Icon name="Search" /></span>
             <span className="sr-only">{t("Search users")}</span>
-            <input className="input" type="search" placeholder={t("Search users")} value={query} onChange={event => setQuery(event.target.value)} />
+            <input ref={searchRef} className="input" type="search" placeholder={t("Search users")} value={query} onChange={event => setQuery(event.target.value)} />
           </label>
           <DetailButton title={t("Filters")} label={activeFilters ? t("Filters ({count})", { count: activeFilters }) : t("Filters")} className="btn">
             <div className="services-filter-list">
@@ -126,39 +123,52 @@ export default function UsersTable({ rows, errors, available }: { rows: AdminUse
               </label>
             </div>
           </DetailButton>
-          {(activeFilters > 0 || query) && <button type="button" className="btn" onClick={() => {
-            setQuery(""); setRole(""); setStatus("");
-          }}>{t("Clear filters")}</button>}
         </div>
-        <div className="table-scroll" role="region" aria-label={t("All users")} tabIndex={0}>
-          <table className="tbl admin-users-table">
-            <thead><tr>
-              {["User", "Role", "Status"].map(label => <th key={label} scope="col">{t(label)}</th>)}
-              {COLUMNS.map(([key, label]) => <th key={key} scope="col" className="ta-r" aria-sort={sort === key ? "descending" : undefined}>
-                <button type="button" className="cluster-workload-sort" onClick={() => setSort(key)}>
-                  {t(label)}<span className="cluster-workload-sort-icon" aria-hidden="true">↓</span>
-                </button>
-              </th>)}
-            </tr></thead>
-            <tbody>{visible.map(row => <tr className="record-row" key={row.email} onClick={event => {
-              if (window.getSelection()?.isCollapsed === false) return;
-              event.currentTarget.querySelector("button")?.focus({ preventScroll: true });
-              setSelectedEmail(row.email);
-            }}>
-              <th scope="row"><button type="button" className="admin-record-trigger" title={row.email} aria-haspopup="dialog" onClick={event => {
-                event.stopPropagation();
-                event.currentTarget.focus({ preventScroll: true });
+      )}
+    </header>
+    {errors.map(error => <p key={error} role="alert" className="wb-alert err">{error}</p>)}
+    {available && <>
+      <div className="users-results">
+        <p className="mono" role="status">{filtered
+          ? t("Matches: {count} / {total}", { count: visible.length, total: rows.length })
+          : t("{count} users", { count: rows.length })}</p>
+        {filtered && <button type="button" className="btn sm ghost" onClick={() => {
+          setQuery(""); setRole(""); setStatus("");
+          searchRef.current?.focus({ preventScroll: true });
+        }}>{t("Clear filters")}</button>}
+      </div>
+      <div className="panel">
+        {rows.length > 0 && (
+          <div className="table-scroll" role="region" aria-label={t("All users")} tabIndex={0}>
+            <table className="tbl admin-users-table">
+              <thead><tr>
+                {["User", "Role", "Status"].map(label => <th key={label} scope="col">{t(label)}</th>)}
+                {COLUMNS.map(([key, label]) => <th key={key} scope="col" className="ta-r" aria-sort={sort === key ? "descending" : undefined}>
+                  <button type="button" className="cluster-workload-sort" onClick={() => setSort(key)}>
+                    {t(label)}<span className="cluster-workload-sort-icon" aria-hidden="true">↓</span>
+                  </button>
+                </th>)}
+              </tr></thead>
+              <tbody>{visible.map(row => <tr className="record-row" key={row.email} onClick={event => {
+                if (window.getSelection()?.isCollapsed === false) return;
+                event.currentTarget.querySelector("button")?.focus({ preventScroll: true });
                 setSelectedEmail(row.email);
-              }}>{row.email}</button></th>
-              <td><Role row={row} t={t} /></td>
-              <td><Status row={row} t={t} /></td>
-              {COLUMNS.map(([key]) => <td key={key} className="mono ta-r">{metricLabel(row, key)}</td>)}
-            </tr>)}</tbody>
-          </table>
-        </div>
-      </>}
-      {!visible.length && <p className="empty">{t(rows.length ? "No users match the filter." : "No users")}</p>}
-    </section>}
+              }}>
+                <th scope="row"><button type="button" className="admin-record-trigger" title={row.email} aria-haspopup="dialog" onClick={event => {
+                  event.stopPropagation();
+                  event.currentTarget.focus({ preventScroll: true });
+                  setSelectedEmail(row.email);
+                }}>{row.email}</button></th>
+                <td><Role row={row} t={t} /></td>
+                <td><Status row={row} t={t} /></td>
+                {COLUMNS.map(([key]) => <td key={key} className="mono ta-r">{metricLabel(row, key)}</td>)}
+              </tr>)}</tbody>
+            </table>
+          </div>
+        )}
+        {!visible.length && <p className="empty">{t(rows.length ? "No users match the filter." : "No users")}</p>}
+      </div>
+    </>}
     {selected && <DetailDialog title={selected.email} onDismiss={() => setSelectedEmail(undefined)}>
       <div className="service-detail">
         <div className="cluster-role-chips"><Role row={selected} t={t} /><Status row={selected} t={t} /></div>

@@ -1250,6 +1250,7 @@ export const zhCN = {
   "Never signed in": "从未登录",
   "User management": "用户管理",
   "{count} users": "{count} 个用户",
+  "Matches: {count} / {total}": "匹配 {count} / {total}",
   "{count} admins": "{count} 名管理员",
   "{count} active": "{count} 个正常",
   "All users": "所有用户",

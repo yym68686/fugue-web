@@ -200,11 +200,12 @@ function PageBody({ page }: { page: Page }) {
       </div>
     );
     case "users": return (
-      <div className="panel services-panel">
-        <div className="panel-h"><Bone width={100} size="heading" /><Bone width={64} size="hint" /></div>
-        <div className="services-controls"><Bone width="min(66%, 320px)" size="field" /><Bone width={68} size="button" /></div>
-        <TableSkeleton columns={["text", "chip", "chip", "text", "text", "text", "text", "text"]} className="admin-users-table" rows={5} />
-      </div>
+      <>
+        <div className="users-results"><Bone width={82} size="hint" /></div>
+        <div className="panel">
+          <TableSkeleton columns={["text", "chip", "chip", "text", "text", "text", "text", "text"]} className="admin-users-table" rows={5} />
+        </div>
+      </>
     );
     case "admin-storage": return <AdminStorageSkeleton />;
     case "admin-settings": return (
@@ -235,12 +236,16 @@ export async function PageLoadingContent({ page }: { page: Page }) {
           <Bone width={91} size="hint" />
         </div>
       )}
-      <div className="phead">
+      <div className={page === "users" ? "phead users-header" : "phead"}>
         <div className="sk-stack sk-page-heading">
-          <Bone width={page === "project" ? 212 : 265} size="title" />
+          <Bone width={page === "users" ? 205 : page === "project" ? 212 : 265} size="title" />
           {meta && <Bone width={meta} size="line" />}
         </div>
         {action && <div className="actions"><Bone width={action} size="button" /></div>}
+        {page === "users" && <div className="actions users-controls">
+          <div className="services-search"><Bone size="field" /></div>
+          <Bone width={62} size="button" />
+        </div>}
       </div>
       <PageBody page={page} />
     </LoadingRegion>
