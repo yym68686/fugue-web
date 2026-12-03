@@ -8469,6 +8469,26 @@ export interface components {
       pods?: components["schemas"]["ClusterNodeWorkloadPod"][];
       /** Format: int32 */
       pod_count: number;
+      /**
+       * Format: int64
+       * @description Sum of effective CPU requests for the workload's Pods on this node.
+       */
+      requested_cpu_millicores?: number;
+      /**
+       * Format: int64
+       * @description Sum of observed Pod CPU usage on this node. Omitted when any included Pod lacks a CPU measurement.
+       */
+      used_cpu_millicores?: number;
+      /**
+       * Format: int64
+       * @description Sum of effective memory requests for the workload's Pods on this node.
+       */
+      requested_memory_bytes?: number;
+      /**
+       * Format: int64
+       * @description Sum of observed Pod memory working set (or usage when working set is unavailable) on this node. Omitted when any included Pod lacks a memory measurement.
+       */
+      used_memory_bytes?: number;
     };
     ClusterNode: {
       /**

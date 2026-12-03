@@ -110,6 +110,72 @@ function workloadLabel(w: ClusterNodeWorkload, t: TranslateFn): string {
   return t("App");
 }
 
+const WORKLOAD_METRICS = [
+  { key: "requested_cpu_millicores", label: "CPU requested", format: fmtMillicores },
+  { key: "used_cpu_millicores", label: "CPU used", format: fmtMillicores },
+  { key: "requested_memory_bytes", label: "Memory requested", format: fmtBytes },
+  { key: "used_memory_bytes", label: "Memory used", format: fmtBytes },
+] as const;
+
+type WorkloadMetric = (typeof WORKLOAD_METRICS)[number]["key"];
+
+function WorkloadTable({ workloads, t }: { workloads: ClusterNodeWorkload[]; t: TranslateFn }) {
+  const [sortKey, setSortKey] = useState<WorkloadMetric>();
+  const rows = sortKey ? workloads.toSorted((a, b) => {
+    const first = a[sortKey];
+    const second = b[sortKey];
+    if (first == null) return second == null ? 0 : 1;
+    if (second == null) return -1;
+    return second - first;
+  }) : workloads;
+  const label = t("Services on this node ({count})", { count: workloads.length });
+
+  return (
+    <div className="node-detail-workloads">
+      <div className="node-detail-k" style={{ marginBottom: 8 }}>{label}</div>
+      {rows.length === 0 ? (
+        <div className="faint">{t("No services scheduled here.")}</div>
+      ) : (
+        <div className="table-scroll" tabIndex={0} role="region" aria-label={label}>
+          <table className="tbl tbl-sub cluster-workloads-table">
+            <thead>
+              <tr>
+                <th scope="col">{t("Workload")}</th>
+                <th scope="col">{t("Type")}</th>
+                <th scope="col">{t("Tenant")}</th>
+                <th scope="col" className="ta-r">{t("Pods")}</th>
+                {WORKLOAD_METRICS.map(({ key, label }) => (
+                  <th key={key} scope="col" className="ta-r" aria-sort={key === sortKey ? "descending" : undefined}>
+                    <button type="button" className="cluster-workload-sort" onClick={() => setSortKey(key)}>
+                      {t(label)}
+                      <span aria-hidden="true" className="cluster-workload-sort-icon">↓</span>
+                    </button>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((w) => (
+                <tr key={`${w.kind}:${w.id}`}>
+                  <th scope="row" className="mono cluster-workload-name">{w.name}</th>
+                  <td>{workloadLabel(w, t)}</td>
+                  <td className="mono faint">{w.tenant_id || "—"}</td>
+                  <td className="ta-r mono">{w.pod_count}</td>
+                  {WORKLOAD_METRICS.map(({ key, format }) => (
+                    <td key={key} className="ta-r mono">
+                      {w[key] == null ? <span className="faint" title={t("Unavailable")}>—</span> : format(w[key])}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const REGION_LABELS = new Map([
   ["africa", "Africa"],
   ["asia", "Asia"],
@@ -135,7 +201,6 @@ function NodeRegion({ region, t }: { region?: string; t: TranslateFn }) {
 
 /** Node addresses and the workloads scheduled on it. */
 function NodeDetail({ node, t }: { node: ClusterNode; t: TranslateFn }) {
-  const workloads = node.workloads ?? [];
   const observation = node.edge_observation;
   const dnsIntent = observation?.dns_admission_intent;
   const intentStates: Record<string, string> = {
@@ -231,37 +296,7 @@ function NodeDetail({ node, t }: { node: ClusterNode; t: TranslateFn }) {
         ))}
       </div>
 
-      <div className="node-detail-workloads">
-        <div className="node-detail-k" style={{ marginBottom: 8 }}>
-          {t("Services on this node ({count})", { count: workloads.length })}
-        </div>
-        {workloads.length === 0 ? (
-          <div className="faint">{t("No services scheduled here.")}</div>
-        ) : (
-          <div className="table-scroll" tabIndex={0} role="region" aria-label={t("Services on this node ({count})", { count: workloads.length })}>
-            <table className="tbl tbl-sub cluster-workloads-table">
-              <thead>
-                <tr>
-                  <th scope="col">{t("Workload")}</th>
-                  <th scope="col">{t("Type")}</th>
-                  <th scope="col">{t("Tenant")}</th>
-                  <th scope="col" className="ta-r">{t("Pods")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {workloads.map((w) => (
-                  <tr key={`${w.kind}:${w.id}`}>
-                    <td className="mono">{w.name}</td>
-                    <td>{workloadLabel(w, t)}</td>
-                    <td className="mono faint">{w.tenant_id || "—"}</td>
-                    <td className="ta-r mono">{w.pod_count}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <WorkloadTable workloads={node.workloads ?? []} t={t} />
     </div>
   );
 }
@@ -315,7 +350,7 @@ export default function ClusterNodeTable({ nodes }: { nodes: ClusterNode[] }) {
       </table>
     </div>
     {selected && (
-      <DetailDialog title={selected.name} onDismiss={() => setSelectedName(undefined)} wide>
+      <DetailDialog title={selected.name} onDismiss={() => setSelectedName(undefined)} wide className="cluster-node-dialog">
         <NodeDetail node={selected} t={t} />
       </DetailDialog>
     )}

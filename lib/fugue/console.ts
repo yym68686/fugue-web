@@ -248,24 +248,10 @@ export type ClusterNodeCpuStat = {
 };
 
 /** A pod belonging to a workload scheduled on a node. */
-export type ClusterNodeWorkloadPod = {
-  name: string;
-  phase?: string;
-};
+export type ClusterNodeWorkloadPod = FugueAPIComponents["schemas"]["ClusterNodeWorkloadPod"];
 
 /** A workload (app or backing service) scheduled on a node. */
-export type ClusterNodeWorkload = {
-  kind: string; // "app" | "backing_service"
-  id: string;
-  name: string;
-  tenant_id?: string;
-  project_id?: string;
-  service_type?: string;
-  owner_app_id?: string;
-  namespace?: string;
-  pods?: ClusterNodeWorkloadPod[];
-  pod_count: number;
-};
+export type ClusterNodeWorkload = FugueAPIComponents["schemas"]["ClusterNodeWorkload"];
 
 /**
  * Effective node role/capability policy. The backend fills the `effective_*`

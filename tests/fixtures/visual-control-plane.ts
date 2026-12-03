@@ -66,7 +66,16 @@ const node = {
   cpu: { usage_percent: 72, request_percent: 80, capacity_millicores: 4000, used_millicores: 2880 },
   memory: { usage_percent: 90, request_percent: 92, capacity_bytes: 17000000000, used_bytes: 15300000000 },
   ephemeral_storage: { usage_percent: 54, capacity_bytes: 50000000000, used_bytes: 27000000000 },
-  workloads: [{ kind: "app", id: "fixture-app", name: "fixture-cluster-workload", pod_count: 2 }],
+  workloads: [
+    { kind: "app", id: "fixture-app", name: "fixture-cluster-workload", pod_count: 2,
+      requested_cpu_millicores: 1000, used_cpu_millicores: 18, requested_memory_bytes: 256 << 20, used_memory_bytes: 64 << 20 },
+    { kind: "app", id: "fixture-idle", name: "idle-app", pod_count: 1,
+      requested_cpu_millicores: 10, used_cpu_millicores: 0, requested_memory_bytes: 32 << 20, used_memory_bytes: 0 },
+    { kind: "backing_service", id: "fixture-db", name: "postgres-db", service_type: "postgres", pod_count: 1,
+      requested_cpu_millicores: 250, used_cpu_millicores: 900, requested_memory_bytes: 1 << 30, used_memory_bytes: 512 << 20 },
+    { kind: "app", id: "fixture-pending", name: "pending-app", pod_count: 1,
+      requested_cpu_millicores: 100, requested_memory_bytes: 64 << 20 },
+  ],
 };
 const store = { id: "fixture-storage", project_id: project.id, name: "release-artifacts-and-object-storage", bucket: "fixture-bucket", endpoint: "https://objects.example.invalid", status: "active" };
 const mutableBilling = process.env.FUGUE_TEST_BILLING_WRITE === "1";

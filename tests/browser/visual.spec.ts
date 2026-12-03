@@ -752,6 +752,38 @@ test("mobile service routes, secrets and files reflow with real content", async 
   await page.screenshot({ path: info.outputPath("390-service-observability.png") });
 });
 
+test("node workload resource columns sort descending without treating missing metrics as zero", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await page.setViewportSize({ width: 320, height: 840 });
+  await signIn(page, true, "zh-CN", "dark");
+  await page.goto("/admin/cluster");
+  await page.locator(".cluster-node-trigger").first().click();
+  const dialog = page.getByRole("dialog");
+  const region = dialog.getByRole("region", { name: "该节点上的服务（4）" });
+  const table = region.getByRole("table");
+  expect(await region.evaluate(el => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+  const rowNames = table.getByRole("rowheader");
+  const app = "fixture-cluster-workload";
+  const db = "postgres-db";
+  for (const [label, expected] of [
+    ["请求 CPU", [app, db, "pending-app", "idle-app"]],
+    ["实际 CPU", [db, app, "idle-app", "pending-app"]],
+    ["请求内存", [db, app, "pending-app", "idle-app"]],
+    ["实际内存", [db, app, "idle-app", "pending-app"]],
+  ] as const) {
+    const button = table.getByRole("button", { name: label, exact: true });
+    await button.press("Enter");
+    await expect(rowNames).toHaveText([...expected]);
+    await expect(table.getByRole("columnheader", { name: label, exact: true })).toHaveAttribute("aria-sort", "descending");
+    await expect(table.locator("[aria-sort]")).toHaveCount(1);
+  }
+  await expect(table.getByRole("row").filter({ hasText: db }).getByRole("cell").last()).toHaveText("512 MB");
+  await expect(table.getByRole("row").filter({ hasText: "idle-app" }).getByRole("cell").last()).toHaveText("0");
+  await expect(table.getByRole("row").filter({ hasText: "pending-app" }).getByRole("cell").last()).toHaveText("—");
+  expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await noPageOverflow(page);
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`status colors remain distinct and readable in ${theme} mode`, async ({ page }, info) => {
     test.skip(!hasFixture, "Requires the local visual fixture");
@@ -766,7 +798,7 @@ for (const theme of ["light", "dark"] as const) {
     const row = table.getByRole("row").filter({ has: page.getByRole("button", { name: nodeName, exact: true }) });
     await expect(row.getByRole("cell")).toHaveCount(8);
     await expect(row.getByRole("cell").nth(1).locator(".country-label-text")).toHaveText("United States");
-    await expect(row.getByRole("cell").nth(2)).toHaveText("1");
+    await expect(row.getByRole("cell").nth(2)).toHaveText("4");
     await expect(table.getByRole("row").filter({ hasText: "node-draining" }).getByRole("cell").nth(2)).toHaveText("0");
     await expect(row.locator(".cluster-role-chip")).toHaveText(["Control plane", "App runtime"]);
     await expect(table.getByRole("button", { name: /Details/ })).toHaveCount(0);

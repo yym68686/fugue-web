@@ -4,15 +4,16 @@ import { useState, type ReactNode } from "react";
 import Modal from "@/components/ui/Modal";
 import { useT } from "@/lib/i18n/client";
 
-export function DetailDialog({ title, children, onDismiss, wide }: {
+export function DetailDialog({ title, children, onDismiss, wide, className }: {
   title: string;
   children: ReactNode;
   onDismiss: () => void;
   wide?: boolean;
+  className?: string;
 }) {
   const t = useT();
   return (
-    <Modal title={title} onDismiss={onDismiss} wide={wide}>
+    <Modal title={title} onDismiss={onDismiss} wide={wide} className={className}>
       <div className="modal-h"><h3>{title}</h3></div>
       <div className="modal-b">{children}</div>
       <div className="modal-f">

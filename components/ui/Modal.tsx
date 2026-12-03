@@ -2,12 +2,13 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
-export default function Modal({ title, children, onDismiss, dismissDisabled = false, wide = false }: {
+export default function Modal({ title, children, onDismiss, dismissDisabled = false, wide = false, className }: {
   title: string;
   children: ReactNode;
   onDismiss: () => void;
   dismissDisabled?: boolean;
   wide?: boolean;
+  className?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -25,7 +26,7 @@ export default function Modal({ title, children, onDismiss, dismissDisabled = fa
   return (
     <dialog
       ref={dialog}
-      className={wide ? "modal-card ui-modal ui-modal-wide" : "modal-card ui-modal"}
+      className={["modal-card ui-modal", wide && "ui-modal-wide", className].filter(Boolean).join(" ")}
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();

@@ -168,6 +168,30 @@
 .tbl-cluster > tbody > tr > td > .usage-cell > .usage-meta { flex-wrap: nowrap; gap: var(--space-1); line-height: 16px; }
 .cluster-detail-usage { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); }
 .cluster-workloads-table :is(th, td) { white-space: nowrap; }
+.cluster-workloads-table .ta-r { text-align: end; }
+.modal-card.cluster-node-dialog { width: min(1120px, calc(100vw - 32px)); max-width: 1120px; }
+.cluster-workloads-table tbody .cluster-workload-name {
+  color: var(--fg);
+  font-family: var(--mono);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.cluster-workload-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.cluster-workload-sort:is(:hover, :focus-visible), th[aria-sort="descending"] .cluster-workload-sort { color: var(--accent-fg); }
+.cluster-workload-sort-icon { opacity: 0.55; }
+th[aria-sort="descending"] .cluster-workload-sort-icon { opacity: 1; }
 .node-detail .cluster-role-chips { flex-wrap: wrap; }
 .tbl-cluster.sk-table .sk-cell-bar { width: 13%; }
 .tbl-cluster.sk-table .sk-cell-bar .sk-bar { order: -1; }
