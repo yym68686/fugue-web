@@ -8,6 +8,7 @@ import type {
   FilesystemFile,
   FilesystemTree,
 } from "@/lib/fugue/console";
+import { readFilesystem } from "@/lib/console/filesystem-read";
 import { fmtBytes, fmtDate } from "@/lib/format";
 import { useT } from "@/lib/i18n/client";
 import CopyValue from "@/components/ui/CopyValue";
@@ -41,17 +42,6 @@ function pathDepth(p: string): number {
   return trimmed === "" ? 0 : trimmed.split("/").length;
 }
 
-/** GET a console filesystem endpoint, unwrapping { ok, result }. */
-async function fsGet<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(url, { signal, cache: "no-store" });
-  const text = await res.text();
-  const body = text ? JSON.parse(text) : null;
-  if (!res.ok) {
-    throw new Error(body?.error || `Request failed (${res.status})`);
-  }
-  return (body?.result ?? body) as T;
-}
-
 export default function FilesBrowser({ app }: { app: ConsoleAppDetail }) {
   const t = useT();
   const base = `/api/console/apps/${encodeURIComponent(app.id)}`;
@@ -62,13 +52,15 @@ export default function FilesBrowser({ app }: { app: ConsoleAppDetail }) {
   const [root, setRoot] = useState<FilesystemTree | null>(null);
   const [rootLoading, setRootLoading] = useState(true);
   const [rootError, setRootError] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
 
   // Per-directory-path children, expansion state, and the selected file.
   const [dirs, setDirs] = useState<Record<string, DirNode>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
 
-  const reqId = useRef(0);
+  const browsing = useRef<AbortController | null>(null);
+  const pendingDirs = useRef(new Set<string>());
   const tree = useRef<HTMLDivElement>(null);
   const directoryScroll = useRef(0);
 
@@ -84,84 +76,85 @@ export default function FilesBrowser({ app }: { app: ConsoleAppDetail }) {
   );
 
   // Load the root level (path=""). Also captures the pod to pin the session.
-  const loadRoot = useCallback(() => {
-    const id = ++reqId.current;
+  useEffect(() => {
     const ctrl = new AbortController();
+    browsing.current = ctrl;
+    pendingDirs.current = new Set();
+    setDirs({});
+    setExpanded(new Set());
+    setSelected(null);
+    directoryScroll.current = 0;
     setRootLoading(true);
     setRootError(null);
     setRoot(null);
     setPod(null);
-    fsGet<FilesystemTree>(`${base}/filesystem/tree`, ctrl.signal)
+    readFilesystem<FilesystemTree>(`${base}/filesystem/tree`, ctrl.signal)
       .then((data) => {
-        if (id !== reqId.current) return;
+        if (ctrl.signal.aborted) return;
         setRoot(data);
         if (data.pod) setPod(data.pod);
         setRootLoading(false);
       })
       .catch((err: unknown) => {
-        if (ctrl.signal.aborted || id !== reqId.current) return;
-        setRootError(err instanceof Error ? err.message : t("Failed to load."));
+        if (ctrl.signal.aborted) return;
+        setRootError(err instanceof Error ? err.message : "Failed to load.");
         setRootLoading(false);
       });
     return () => ctrl.abort();
-  }, [base, t]);
-
-  useEffect(() => loadRoot(), [loadRoot]);
+  }, [base, revision]);
 
   // Fetch (or refetch) one directory's children.
   const loadDir = useCallback(
     async (path: string) => {
-      const id = reqId.current;
+      const signal = browsing.current?.signal;
+      const pending = pendingDirs.current;
+      if (!signal || signal.aborted || pending.has(path)) return;
+      pending.add(path);
       setDirs((prev) => ({
         ...prev,
         [path]: { entries: prev[path]?.entries ?? [], loading: true, error: null },
       }));
       try {
-        const data = await fsGet<FilesystemTree>(treeUrl(path));
-        if (id !== reqId.current) return;
+        const data = await readFilesystem<FilesystemTree>(treeUrl(path), signal);
+        if (signal.aborted) return;
         setDirs((prev) => ({
           ...prev,
           [path]: { entries: data.entries ?? [], loading: false, error: null },
         }));
       } catch (err) {
-        if (id !== reqId.current) return;
+        if (signal.aborted) return;
         setDirs((prev) => ({
           ...prev,
           [path]: {
             entries: [],
             loading: false,
-            error: err instanceof Error ? err.message : t("Failed to load."),
+            error: err instanceof Error ? err.message : "Failed to load.",
           },
         }));
+      } finally {
+        pending.delete(path);
       }
     },
-    [treeUrl, t],
+    [treeUrl],
   );
 
   const toggleDir = useCallback(
     (path: string) => {
+      if (!expanded.has(path) && (!dirs[path] || dirs[path].error)) void loadDir(path);
       setExpanded((prev) => {
         const next = new Set(prev);
-        if (next.has(path)) {
-          next.delete(path);
-        } else {
-          next.add(path);
-          // Lazy-load the first time a directory is opened.
-          if (!dirs[path]) void loadDir(path);
-        }
+        if (next.has(path)) next.delete(path);
+        else next.add(path);
         return next;
       });
     },
-    [dirs, loadDir],
+    [dirs, expanded, loadDir],
   );
 
   const refreshAll = useCallback(() => {
-    setDirs({});
-    setExpanded(new Set());
-    setSelected(null);
-    directoryScroll.current = 0;
-    loadRoot();
-  }, [loadRoot]);
+    browsing.current?.abort();
+    setRevision((previous) => previous + 1);
+  }, []);
 
   function selectFile(path: string) {
     directoryScroll.current = tree.current?.scrollTop ?? 0;
@@ -199,7 +192,7 @@ export default function FilesBrowser({ app }: { app: ConsoleAppDetail }) {
       {rootLoading && <WorkbenchSkeleton section="file-tree" />}
       {rootError && (
         <div style={{ padding: 14 }}>
-          <TabError message={rootError} />
+          <div role="alert"><TabError message={t(rootError)} /></div>
         </div>
       )}
 
@@ -225,6 +218,17 @@ export default function FilesBrowser({ app }: { app: ConsoleAppDetail }) {
                     {expanded.has(r.entry.path) && dirs[r.entry.path]?.loading && (
                       <div role="treeitem" aria-hidden="true" style={{ paddingInlineStart: (r.depth + 1) * 14 }}>
                         <div className="sk-content"><FileTreeSkeleton nested /></div>
+                      </div>
+                    )}
+                    {expanded.has(r.entry.path) && dirs[r.entry.path]?.error && (
+                      <div className="fs-read-error" style={{ marginInlineStart: Math.min(r.depth + 1, 7) * 14 }}>
+                        <div role="alert"><TabError message={t(dirs[r.entry.path].error!)} /></div>
+                        <button type="button" className="btn sm" aria-label={t("Retry opening {name}", { name: r.entry.name })}
+                          onClick={(event) => {
+                            const row = event.currentTarget.parentElement?.previousElementSibling;
+                            if (row instanceof HTMLElement) row.focus({ preventScroll: true });
+                            void loadDir(r.entry.path);
+                          }}>{t("Retry")}</button>
                       </div>
                     )}
                   </Fragment>
@@ -355,6 +359,7 @@ function FileViewer({
   const [file, setFile] = useState<FilesystemFile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
   const [draft, setDraft] = useState("");
   const [dirty, setDirty] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -371,19 +376,20 @@ function FileViewer({
     setLoading(true);
     setError(null);
     setDirty(false);
-    fsGet<FilesystemFile>(fileUrl, ctrl.signal)
+    readFilesystem<FilesystemFile>(fileUrl, ctrl.signal)
       .then((data) => {
+        if (ctrl.signal.aborted) return;
         setFile(data);
         setDraft(data.encoding === "base64" ? "" : data.content ?? "");
         setLoading(false);
       })
       .catch((err: unknown) => {
         if (ctrl.signal.aborted) return;
-        setError(err instanceof Error ? err.message : t("Failed to load."));
+        setError(err instanceof Error ? err.message : "Failed to load.");
         setLoading(false);
       });
     return () => ctrl.abort();
-  }, [fileUrl, t]);
+  }, [fileUrl, revision]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -445,8 +451,9 @@ function FileViewer({
       <div className="fs-pane">
         {loading && <WorkbenchSkeleton section="file" />}
         {error && (
-          <div style={{ padding: 14 }}>
-            <TabError message={error} />
+          <div className="fs-read-error">
+            <div role="alert"><TabError message={t(error)} /></div>
+            <button type="button" className="btn sm" onClick={() => setRevision((previous) => previous + 1)}>{t("Retry")}</button>
           </div>
         )}
 

@@ -3853,6 +3853,23 @@ select.input {
   overflow: hidden;
 }
 
+.fs-read-error {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+}
+
+.fs-read-error > [role="alert"] {
+  width: 100%;
+  min-width: 0;
+}
+
+.fs-read-error .wb-alert {
+  margin-bottom: 0;
+}
+
 @media (max-width: 860px) {
   .fs-split {
     grid-template-columns: 1fr;

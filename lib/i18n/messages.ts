@@ -237,6 +237,8 @@ export const zhCN = {
   "{count} ready": "{count} 台就绪",
   "Refreshing…": "刷新中…",
   "Retry": "重试",
+  "Retry opening {name}": "重试打开 {name}",
+  "File access is temporarily unavailable. Try again.": "暂时无法访问文件，请重试。",
   "Connected servers": "关联服务器",
   "Copy join command": "复制接入命令",
   "Copy secret": "复制密钥",

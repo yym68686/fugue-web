@@ -88,6 +88,85 @@ test("opening a file tab keeps the service visible while its tree loads", async 
   await expect(page.getByRole("treeitem", { name: /config.toml/ })).toBeVisible();
 });
 
+test("filesystem reads recover from a transient outage without switching replicas", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await signIn(page, false, "zh-CN", "dark");
+  await page.setViewportSize({ width: 320, height: 760 });
+  const pod = "fixture-app-0123456789-abcde";
+  let failedRoots = 0;
+  let directoryReads = 0;
+  let fileAllowed = false;
+  let fileFailures = 0;
+  page.on("response", response => {
+    if (response.url().endsWith("/filesystem/tree") && response.status() === 500) failedRoots++;
+    if (new URL(response.url()).pathname.endsWith("/filesystem/file") && response.status() === 502) fileFailures++;
+  });
+  await page.route("**/api/console/apps/fixture-app/filesystem/tree**", async route => {
+    const { searchParams } = new URL(route.request().url());
+    if (!searchParams.has("path")) {
+      expect(searchParams.has("pod")).toBe(false);
+      if (failedRoots === 0) return route.fulfill({ status: 500, json: { error: "synthetic internal failure" } });
+    } else {
+      expect(searchParams.get("path")).toBe("/data");
+      expect(searchParams.get("pod")).toBe(pod);
+      if (++directoryReads <= 2) return route.fulfill({ status: 503, contentType: "text/html", body: "<html>proxy failure</html>" });
+    }
+    await route.continue();
+  });
+  await page.route("**/api/console/apps/fixture-app/filesystem/file?**", async route => {
+    const { searchParams } = new URL(route.request().url());
+    expect(searchParams.get("path")).toBe("/data/notes.txt");
+    expect(searchParams.get("pod")).toBe(pod);
+    if (!fileAllowed) return route.fulfill({ status: 403, json: { error: "Access denied" } });
+    if (fileFailures === 0) return route.fulfill({ status: 502, contentType: "text/html", body: "<html>proxy failure</html>" });
+    await route.continue();
+  });
+
+  await page.goto("/projects/fixture-project?service=fixture-app&tab=Files");
+  const panel = page.getByRole("tabpanel");
+  const dir = panel.getByRole("treeitem", { name: "data", exact: true });
+  await expect(dir).toBeVisible();
+  expect(failedRoots).toBe(1);
+  await dir.focus();
+  await dir.press("Enter");
+  await expect(panel.getByRole("alert").filter({ hasText: "暂时无法访问文件，请重试。" })).toBeVisible();
+  expect(directoryReads).toBe(2);
+  await noPageOverflow(page);
+  await panel.getByRole("button", { name: "重试打开 data" }).click();
+  await expect(dir).toBeFocused();
+  await panel.getByRole("treeitem", { name: /notes.txt/ }).click();
+  await expect(panel.getByRole("alert").filter({ hasText: "Access denied" })).toBeVisible();
+  fileAllowed = true;
+  await panel.getByRole("button", { name: "重试", exact: true }).click();
+  await expect(panel.getByRole("textbox", { name: "/data/notes.txt" })).toHaveValue(/visual-fixture/);
+  expect(fileFailures).toBe(1);
+  expect(directoryReads).toBe(3);
+  await noPageOverflow(page);
+});
+
+test("refreshing the Files tab starts a fresh read after retry is exhausted", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await signIn(page, false, "en", "light");
+  let roots = 0;
+  let unavailable = true;
+  await page.route("**/api/console/apps/fixture-app/filesystem/tree**", async route => {
+    roots++;
+    if (unavailable) return route.fulfill({ status: 500, json: { error: "synthetic internal detail" } });
+    await route.continue();
+  });
+  await page.goto("/projects/fixture-project?service=fixture-app");
+  await page.getByRole("tab", { name: "Files", exact: true }).click();
+  const panel = page.getByRole("tabpanel");
+  await expect(panel.getByRole("alert")).toHaveText("File access is temporarily unavailable. Try again.");
+  expect(roots).toBeGreaterThanOrEqual(2);
+  const failedReads = roots;
+  unavailable = false;
+  await panel.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(panel.getByRole("treeitem", { name: /config.toml/ })).toBeVisible();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  expect(roots).toBe(failedReads + 1);
+});
+
 test("entry points, protected routes and invalid templates keep their HTTP status", async ({ page }) => {
   expect((await page.request.get("/", { maxRedirects: 0 })).status()).toBe(200);
   const legacy = await page.request.get("/app", { maxRedirects: 0 });

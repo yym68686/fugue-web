@@ -253,8 +253,17 @@ createServer(async (req, res) => {
     case "/v1/apps/fixture-app/env": body = { env: { DEMO_CREDENTIAL: "fake-example", LONG_CONFIGURATION_NAME: "long-example" } }; break;
     case "/v1/apps/fixture-app/runtime-logs": body = { logs: "Synthetic runtime log: " + "line-without-breaks-".repeat(16), pods: [worktree.pod] }; break;
     case "/v1/apps/fixture-app/build-logs": body = { available: true, logs: "Synthetic build log" }; break;
-    case "/v1/apps/fixture-app/filesystem/tree": body = { ...worktree, entries: [{ name: "config.toml", path: "config.toml", kind: "file", size: 28 }] }; break;
-    case "/v1/apps/fixture-app/filesystem/file": body = { ...worktree, path: "config.toml", content: "name = \"visual-fixture\"", size: 28, encoding: "utf-8" }; break;
+    case "/v1/apps/fixture-app/filesystem/tree": {
+      const path = searchParams.get("path") ?? "/";
+      body = { ...worktree, path, entries: path === "/data"
+        ? [{ name: "notes.txt", path: "/data/notes.txt", kind: "file", size: 28 }]
+        : [
+            { name: "config.toml", path: "/config.toml", kind: "file", size: 28 },
+            { name: "data", path: "/data", kind: "dir", has_children: true },
+          ] };
+      break;
+    }
+    case "/v1/apps/fixture-app/filesystem/file": body = { ...worktree, path: searchParams.get("path"), content: "name = \"visual-fixture\"", size: 28, encoding: "utf-8" }; break;
     case "/v1/apps/fixture-app/images": body = { app_id: app.id, registry_configured: true, measurement_status: "unavailable", measurement_reasons: ["no_storage_evidence"], versions: [{ image_ref: "registry.example.invalid/long-owner/long-repository@sha256:" + "abc123".repeat(10), current: true, size_measurement_status: "unavailable", size_measurement_reasons: ["no_storage_evidence"] }] }; break;
     case "/v1/apps/fixture-app/observability/metrics/summary": body = { source: { available: false, reason: "No synthetic metrics for this interval" }, metrics: [] }; break;
     case "/v1/apps/fixture-app/observability/requests": body = { source: { available: true }, requests: [{ method: "GET", route: "/long-audit-route/isolated-browser-fixture", status: 200, request_id: "fixture-request-01", trace_id: "fixture-trace-01", duration_ms: 72 }] }; break;
