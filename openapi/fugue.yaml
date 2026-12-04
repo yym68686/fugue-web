@@ -11793,6 +11793,7 @@ paths:
     put:
       operationId: putAppFilesystemFile
       summary: Put App Filesystem File
+      description: Fugue does not replay a mutation whose execution outcome is unknown. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target before retrying.
       tags: [Apps]
       x-fugue-handler: handlePutAppFilesystemFile
       security:
@@ -11820,6 +11821,7 @@ paths:
     post:
       operationId: createAppFilesystemDirectory
       summary: Create App Filesystem Directory
+      description: Fugue does not replay a mutation whose execution outcome is unknown. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target before retrying.
       tags: [Apps]
       x-fugue-handler: handleCreateAppFilesystemDirectory
       security:
@@ -11847,6 +11849,7 @@ paths:
     delete:
       operationId: deleteAppFilesystemPath
       summary: Delete App Filesystem Path
+      description: Fugue does not replay a mutation whose execution outcome is unknown. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target before retrying.
       tags: [Apps]
       x-fugue-handler: handleDeleteAppFilesystemPath
       security:
@@ -20912,6 +20915,8 @@ components:
       additionalProperties: false
       required: [weight, upstream_url]
       properties:
+        origin_binding:
+          $ref: "#/components/schemas/EdgeOriginServiceBinding"
         role:
           type: string
         release_id:
@@ -20940,6 +20945,22 @@ components:
           enum: [active, disabled, unavailable, runtime-missing]
         status_reason:
           type: string
+    EdgeOriginServiceBinding:
+      type: object
+      additionalProperties: false
+      description: Authority-issued authorization to dial an exact protected Service while retaining the upstream URL as its HTTP/TLS identity.
+      required: [cluster_id, tenant_id, app_id, release_id, runtime_id, service_uid, cluster_ip, port, issued_at, valid_until]
+      properties:
+        cluster_id: {type: string}
+        tenant_id: {type: string}
+        app_id: {type: string}
+        release_id: {type: string}
+        runtime_id: {type: string}
+        service_uid: {type: string}
+        cluster_ip: {type: string}
+        port: {type: integer, minimum: 1, maximum: 65535}
+        issued_at: {type: string, format: date-time}
+        valid_until: {type: string, format: date-time}
     EdgeRoutePolicy:
       type: object
       additionalProperties: false
@@ -29072,7 +29093,13 @@ components:
       properties:
         label:
           type: string
-          description: An active rollout awaiting handoff may report Handoff pending when its destination was recently verified; unverified or unrelated failures retain their own state.
+          description: >-
+            Unknown means the current lifecycle could not be determined from runtime
+            observations, for example when they timed out, were stale, or lacked
+            readiness evidence. Unavailable means unavailability was confirmed,
+            not merely that an observation failed. An active rollout awaiting
+            handoff may report Handoff pending when its destination was recently
+            verified; unrelated failures retain their own state.
         live:
           type: boolean
         sync_mode:
@@ -39208,6 +39235,10 @@ components:
       additionalProperties: false
       required: [weight, upstream_url]
       properties:
+        origin_binding:
+          readOnly: true
+          allOf:
+            - $ref: "#/components/schemas/EdgeOriginServiceBinding"
         role:
           type: string
         release_id:
@@ -40745,6 +40776,10 @@ components:
       description: Fixed release readiness evidence. Managed stable and candidate releases are observed independently from exact Kubernetes deployment, image, owner, service selector and current service-owned EndpointSlices. Endpoint target UIDs, addresses, Pod readiness and Pod-to-ReplicaSet-to-Deployment ownership must match the workload and executable release key; distinct ready Pods, not address count, establish replica coverage. Active means ready to receive traffic, not already serving. The capture keeps cluster and resource identities in runtime_snapshot.facts.release_readiness. App-level serving status, desired weights and business-row timestamps cannot establish readiness. Transport or cluster-identity failure preserves unknown evidence; authoritative absent or unready resources produce a fresh unavailable observation. Actual serving still requires the separate trusted consumer apply and probe gates.
       required: [id, app_id, tenant_id, observed_at, status, upstream_url]
       properties:
+        origin_binding:
+          readOnly: true
+          allOf:
+            - $ref: "#/components/schemas/EdgeOriginServiceBinding"
         id: {type: string}
         app_id: {type: string}
         tenant_id: {type: string}

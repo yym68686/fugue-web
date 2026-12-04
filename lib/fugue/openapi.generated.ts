@@ -1879,15 +1879,24 @@ export interface paths {
   "/v1/apps/{id}/filesystem/file": {
     /** Get App Filesystem File */
     get: operations["getAppFilesystemFile"];
-    /** Put App Filesystem File */
+    /**
+     * Put App Filesystem File
+     * @description Fugue does not replay a mutation whose execution outcome is unknown. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target before retrying.
+     */
     put: operations["putAppFilesystemFile"];
   };
   "/v1/apps/{id}/filesystem/directory": {
-    /** Create App Filesystem Directory */
+    /**
+     * Create App Filesystem Directory
+     * @description Fugue does not replay a mutation whose execution outcome is unknown. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target before retrying.
+     */
     post: operations["createAppFilesystemDirectory"];
   };
   "/v1/apps/{id}/filesystem": {
-    /** Delete App Filesystem Path */
+    /**
+     * Delete App Filesystem Path
+     * @description Fugue does not replay a mutation whose execution outcome is unknown. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target before retrying.
+     */
     delete: operations["deleteAppFilesystemPath"];
   };
   "/v1/apps/{id}/rebuild": {
@@ -4895,6 +4904,7 @@ export interface components {
       retry_after_seconds?: number;
     };
     EdgeRouteUpstream: {
+      origin_binding?: components["schemas"]["EdgeOriginServiceBinding"];
       role?: string;
       release_id?: string;
       /** Format: int32 */
@@ -4914,6 +4924,21 @@ export interface components {
        */
       status?: "active" | "disabled" | "unavailable" | "runtime-missing";
       status_reason?: string;
+    };
+    /** @description Authority-issued authorization to dial an exact protected Service while retaining the upstream URL as its HTTP/TLS identity. */
+    EdgeOriginServiceBinding: {
+      cluster_id: string;
+      tenant_id: string;
+      app_id: string;
+      release_id: string;
+      runtime_id: string;
+      service_uid: string;
+      cluster_ip: string;
+      port: number;
+      /** Format: date-time */
+      issued_at: string;
+      /** Format: date-time */
+      valid_until: string;
     };
     EdgeRoutePolicy: {
       id: string;
@@ -9635,7 +9660,7 @@ export interface components {
       meta: string;
     };
     ConsoleProjectLifecycle: {
-      /** @description An active rollout awaiting handoff may report Handoff pending when its destination was recently verified; unverified or unrelated failures retain their own state. */
+      /** @description Unknown means the current lifecycle could not be determined from runtime observations, for example when they timed out, were stale, or lacked readiness evidence. Unavailable means unavailability was confirmed, not merely that an observation failed. An active rollout awaiting handoff may report Handoff pending when its destination was recently verified; unrelated failures retain their own state. */
       label: string;
       live: boolean;
       sync_mode: string;
@@ -14716,6 +14741,7 @@ export interface components {
       ttl?: number;
     };
     PlatformConfigUpstreamIntent: {
+      origin_binding?: components["schemas"]["EdgeOriginServiceBinding"];
       role?: string;
       release_id?: string;
       weight: number;
@@ -15695,6 +15721,7 @@ export interface components {
     };
     /** @description Fixed release readiness evidence. Managed stable and candidate releases are observed independently from exact Kubernetes deployment, image, owner, service selector and current service-owned EndpointSlices. Endpoint target UIDs, addresses, Pod readiness and Pod-to-ReplicaSet-to-Deployment ownership must match the workload and executable release key; distinct ready Pods, not address count, establish replica coverage. Active means ready to receive traffic, not already serving. The capture keeps cluster and resource identities in runtime_snapshot.facts.release_readiness. App-level serving status, desired weights and business-row timestamps cannot establish readiness. Transport or cluster-identity failure preserves unknown evidence; authoritative absent or unready resources produce a fresh unavailable observation. Actual serving still requires the separate trusted consumer apply and probe gates. */
     PlatformReleaseObservation: {
+      origin_binding?: components["schemas"]["EdgeOriginServiceBinding"];
       id: string;
       app_id: string;
       tenant_id: string;
@@ -25097,7 +25124,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Put App Filesystem File */
+  /**
+   * Put App Filesystem File
+   * @description Fugue does not replay a mutation whose execution outcome is unknown. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target before retrying.
+   */
   putAppFilesystemFile: {
     parameters: {
       query?: {
@@ -25123,7 +25153,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Create App Filesystem Directory */
+  /**
+   * Create App Filesystem Directory
+   * @description Fugue does not replay a mutation whose execution outcome is unknown. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target before retrying.
+   */
   createAppFilesystemDirectory: {
     parameters: {
       query?: {
@@ -25149,7 +25182,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Delete App Filesystem Path */
+  /**
+   * Delete App Filesystem Path
+   * @description Fugue does not replay a mutation whose execution outcome is unknown. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target before retrying.
+   */
   deleteAppFilesystemPath: {
     parameters: {
       query?: {
