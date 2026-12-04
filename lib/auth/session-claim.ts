@@ -4,7 +4,7 @@ import { readPositiveSessionVersion } from "@/lib/auth/session-policy";
 import { verifyToken } from "@/lib/auth/token";
 import { isValidEmail, normalizeEmail } from "@/lib/auth/validation";
 
-export type SessionAuthMethod = "email_link" | "password" | "google" | "github";
+export type SessionAuthMethod = "email_link" | "password" | "google" | "github" | "passkey";
 
 export type SessionUser = {
   email: string;
@@ -33,6 +33,7 @@ function readSessionAuthMethod(
   if (
     authMethod === "email_link" ||
     authMethod === "password" ||
+    authMethod === "passkey" ||
     authMethod === "google" ||
     authMethod === "github"
   ) {
@@ -97,6 +98,7 @@ function isSessionAuthMethod(value: unknown): value is SessionAuthMethod | undef
     value === undefined ||
     value === "email_link" ||
     value === "password" ||
+    value === "passkey" ||
     value === "google" ||
     value === "github"
   );

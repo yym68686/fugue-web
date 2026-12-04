@@ -5,6 +5,29 @@ import type { MessageCatalog } from "@/lib/i18n/translate";
 // falls back to its English source. Grouped loosely by area; kept flat so
 // lookups stay O(1).
 export const zhCN = {
+  // --- Passkeys ---
+  "Sign in with a passkey": "使用通行密钥登录",
+  "Passkeys": "通行密钥",
+  "Passkey": "通行密钥",
+  "Add passkey": "绑定通行密钥",
+  "Remove passkey": "移除通行密钥",
+  "Remove passkey: {name}": "移除通行密钥：{name}",
+  "Passkey name (optional)": "通行密钥名称（可选）",
+  "No passkeys": "尚未绑定通行密钥",
+  "Added {date}": "绑定于 {date}",
+  "Last used {date}": "上次使用：{date}",
+  "This passkey will no longer work for Fugue. Other sessions will be signed out.": "此通行密钥将无法登录 Fugue，其他会话也会退出登录。",
+  "This browser does not support passkeys.": "此浏览器不支持通行密钥。",
+  "Passkey sign-in was canceled or no passkey was available.": "通行密钥登录已取消，或没有可用的通行密钥。",
+  "Passkey setup was canceled or could not be completed.": "通行密钥绑定已取消或未能完成。",
+  "Could not verify the passkey.": "无法验证通行密钥。",
+  "Enter a passkey name of up to 64 characters.": "通行密钥名称不能超过 64 个字符。",
+  "Passkey limit reached.": "已达到通行密钥数量上限。",
+  "Passkey not found.": "找不到此通行密钥。",
+  "Passkey request expired. Try again.": "通行密钥请求已过期，请重试。",
+  "Passkeys are temporarily unavailable. Try again.": "通行密钥暂不可用，请重试。",
+  "Passkeys are unavailable on this address.": "此地址不支持通行密钥。",
+  "This passkey is already registered.": "此通行密钥已绑定。",
   // --- GitHub App image notifications ---
   "GitHub App image notifications": "GitHub App 镜像更新通知",
   "GitHub App installed. Save the repository link to enable notifications.": "GitHub App 已安装。保存仓库绑定后才会启用通知。",

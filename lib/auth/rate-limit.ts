@@ -30,6 +30,8 @@ export type AuthRateLimitPolicy =
   | "oauth-callback-google"
   | "oauth-start-github"
   | "oauth-start-google"
+  | "passkey-authentication"
+  | "passkey-registration"
   | "password-sign-up"
   | "password-sign-in";
 
@@ -184,6 +186,24 @@ function createRules(
   const subjectIdentifier = subject?.trim().toLowerCase() || "unknown-subject";
 
   switch (policy) {
+    case "passkey-authentication": {
+      const ip = readClientIp(request);
+      return [{
+        scope: policy,
+        identifier: ip ? `ip:${ip}` : "unverified-client",
+        limit: ip ? 40 : 600,
+        windowSeconds: ip ? 300 : 60,
+        blockSeconds: 30,
+      }];
+    }
+    case "passkey-registration":
+      return [{
+        scope: policy,
+        identifier: `email:${subjectIdentifier}`,
+        limit: 24,
+        windowSeconds: 600,
+        blockSeconds: 30,
+      }];
     case "email-start":
       return [
         {

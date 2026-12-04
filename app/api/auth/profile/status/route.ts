@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getAppUserByEmail } from "@/lib/app-users/store";
 import { isGoogleAuthConfigured } from "@/lib/auth/google";
 import { listAuthMethodsByEmail } from "@/lib/auth/methods";
+import { getPasskeyConfig, listPasskeys } from "@/lib/auth/passkeys";
 import { getCurrentSession } from "@/lib/auth/session";
 import {
   getGitHubConnectionSnapshotByEmail,
@@ -30,10 +31,12 @@ export async function GET() {
   }
 
   try {
-    const [user, methods, githubSnapshot] = await Promise.all([
+    const passkeyConfig = getPasskeyConfig();
+    const [user, methods, githubSnapshot, passkeys] = await Promise.all([
       getAppUserByEmail(session.email),
       listAuthMethodsByEmail(session.email),
       getGitHubConnectionSnapshotByEmail(session.email),
+      passkeyConfig ? listPasskeys(session.email, passkeyConfig).catch(() => null) : null,
     ]);
 
     if (!user || user.status !== "active") {
@@ -48,6 +51,8 @@ export async function GET() {
           pictureUrl: user.pictureUrl,
         },
         methods,
+        passkeys,
+        passkeyOrigin: passkeyConfig?.origin ?? null,
         providers: {
           google: { authEnabled: isGoogleAuthConfigured() },
           github: {

@@ -9,6 +9,7 @@ const CONSOLE_PREFIXES = [
   "/keys",
   "/servers",
   "/billing",
+  "/profile",
   "/admin",
 ];
 
@@ -40,5 +41,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/storage/:path*", "/projects/:path*", "/keys/:path*", "/servers/:path*", "/billing/:path*", "/admin/:path*"],
+  matcher: ["/storage/:path*", "/projects/:path*", "/keys/:path*", "/servers/:path*", "/billing/:path*", "/profile", "/admin/:path*"],
 };

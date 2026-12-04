@@ -34,7 +34,8 @@ export WORKSPACE_STORE_SECRET=local-test-sealing-secret
 export FUGUE_BOOTSTRAP_KEY=fixture-operator
 export FUGUE_API_URL=http://127.0.0.1:3319
 export FUGUE_INTERNAL_API_URL=http://127.0.0.1:3319
-export APP_BASE_URL=http://127.0.0.1:3318
+export APP_BASE_URL=http://localhost:3318
+export FUGUE_VISUAL_URL=http://localhost:3318
 export FUGUE_VISUAL_FIXTURE=1
 
 # In separate terminals, with the same environment:
@@ -48,6 +49,19 @@ database. Its mock control plane rejects writes; do not point it at live service
 Set `FUGUE_TEST_BILLING_WRITE=1` in the mock server and test process to run the
 cap-save regression; the only enabled write changes the member's in-memory
 fixture cap and does not contact any live service.
+
+### Passkey sign-in
+
+Users can bind a passkey in **Profile and security**, then choose **Sign in
+with a passkey** without entering an email. Existing sign-in methods remain
+available. Removing a passkey revokes other sessions for that account.
+
+Use the canonical HTTPS site in `APP_BASE_URL`. The passkey's relying-party
+ID is that URL's exact hostname, and verification accepts only its origin.
+Keep the public hostname stable across deployments; credentials registered for
+an old hostname cannot sign in on a new hostname. For local development, use
+`http://localhost` with the appropriate port, not an IP address. Fugue stores
+only credential public keys and metadata; the authenticator retains the private key.
 
 ### Fugue API endpoints
 

@@ -7,7 +7,7 @@ declare global {
   var __fugueDbSchemaVersion: string | undefined;
 }
 
-export const SCHEMA_VERSION = "2026-11-26-password-registration-proof";
+export const SCHEMA_VERSION = "2026-12-04-passkeys";
 
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS app_integration_credentials (
@@ -134,6 +134,35 @@ CREATE TABLE IF NOT EXISTS app_auth_methods (
     method IN ('email_link', 'password', 'google', 'github')
   )
 );
+
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS passkey_user_handle UUID;
+
+CREATE TABLE IF NOT EXISTS app_auth_passkeys (
+  id UUID PRIMARY KEY,
+  rp_id TEXT NOT NULL,
+  credential_id TEXT NOT NULL,
+  user_email TEXT NOT NULL REFERENCES app_users(email) ON DELETE CASCADE,
+  label TEXT,
+  public_key BYTEA NOT NULL,
+  sign_count BIGINT NOT NULL CHECK (sign_count BETWEEN 0 AND 4294967295),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_used_at TIMESTAMPTZ,
+  UNIQUE (rp_id, credential_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_app_auth_passkeys_owner
+  ON app_auth_passkeys (user_email, rp_id, created_at);
+
+CREATE TABLE IF NOT EXISTS app_auth_passkey_challenges (
+  proof_hash TEXT PRIMARY KEY,
+  challenge TEXT NOT NULL,
+  origin TEXT NOT NULL,
+  user_email TEXT REFERENCES app_users(email) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_app_auth_passkey_challenges_expiry
+  ON app_auth_passkey_challenges (expires_at);
 
 CREATE TABLE IF NOT EXISTS app_pending_password_registrations (
   id UUID PRIMARY KEY,

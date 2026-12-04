@@ -3,6 +3,7 @@ import { Bone, FormSkeleton, PanelSkeleton } from "@/components/ui/Skeleton";
 export function ProfileMethodsSkeleton() {
   return (
     <>
+      <PanelSkeleton><FormSkeleton rows={1} action /></PanelSkeleton>
       <PanelSkeleton>
         <div className="form sk-stack">
           {[108, 92].map(width => (

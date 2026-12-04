@@ -1,7 +1,9 @@
 "use client";
 
+import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
+import Icon from "@/components/ui/Icon";
 import {
   checkPasswordPolicy,
   PASSWORD_MIN_LENGTH,
@@ -13,7 +15,7 @@ import type { TranslateFn } from "@/lib/i18n/translate";
 
 type AuthMode = "sign-in" | "sign-up";
 type AuthMethod = "password" | "email";
-type LoadingTarget = "email" | "github" | "google" | "password" | null;
+type LoadingTarget = "email" | "github" | "google" | "password" | "passkey" | null;
 
 class AuthRequestError extends Error {
   constructor(
@@ -77,11 +79,13 @@ function normalizeError(error: unknown, t: TranslateFn) {
 export function AuthPanel({
   initialError,
   mode,
+  passkeyOrigin,
   returnTo,
   signUpOrigin,
 }: {
   initialError?: string;
   mode: AuthMode;
+  passkeyOrigin?: string;
   returnTo: string;
   signUpOrigin?: string;
 }) {
@@ -219,6 +223,47 @@ export function AuthPanel({
     }
   }
 
+  async function onPasskeySignIn() {
+    if (requestInFlightRef.current || !passkeyOrigin) return;
+    if (window.location.origin !== passkeyOrigin) {
+      const url = new URL("/auth/sign-in", passkeyOrigin);
+      url.searchParams.set("returnTo", returnTo);
+      window.location.assign(url);
+      return;
+    }
+    requestInFlightRef.current = true;
+    setLoading("passkey");
+    setError(null);
+    setNotice(null);
+    let authenticating = false;
+    try {
+      if (!browserSupportsWebAuthn()) {
+        setError(t("This browser does not support passkeys."));
+      } else {
+        const request = <T,>(body: object) => requestAuth<T>("/api/auth/passkeys", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        }, t);
+        const { options } = await request<{ options: Parameters<typeof startAuthentication>[0]["optionsJSON"] }>({ action: "login-options" });
+        authenticating = true;
+        const credential = await startAuthentication({ optionsJSON: options });
+        authenticating = false;
+        const result = await request<{ redirectTo: string }>({ action: "login-verify", credential, returnTo });
+        window.location.assign(result.redirectTo);
+        return;
+      }
+    } catch (error) {
+      setError(error instanceof AuthRequestError
+        ? normalizeError(error, t)
+        : authenticating
+          ? t("Passkey sign-in was canceled or no passkey was available.")
+          : t("Passkeys are temporarily unavailable. Try again."));
+    }
+    setLoading(null);
+    requestInFlightRef.current = false;
+  }
+
   const busy = loading !== null;
 
   return (
@@ -232,6 +277,12 @@ export function AuthPanel({
       </p>
 
       <div className="auth-oauth">
+        {!isSignUp && passkeyOrigin && (
+          <button type="button" className="btn block" disabled={busy} onClick={onPasskeySignIn}>
+            <Icon name="Keys" />
+            {loading === "passkey" ? t("Processing…") : t("Sign in with a passkey")}
+          </button>
+        )}
         <button
           type="button"
           className="btn block"

@@ -14,6 +14,7 @@ import RowActions from "@/components/ui/RowActions";
 import { LoadingRegion } from "@/components/ui/Skeleton";
 import { ConfirmDialog } from "@/components/workbench/shared";
 import { ProfileMethodsSkeleton } from "./ProfileSkeleton";
+import PasskeyPanel, { type ProfilePasskey } from "./PasskeyPanel";
 
 type AuthMethodKind = "email_link" | "password" | "google" | "github";
 
@@ -29,6 +30,8 @@ type AuthMethodRecord = {
 type ProfileStatus = {
   user: { email: string; name: string | null; pictureUrl: string | null };
   methods: AuthMethodRecord[];
+  passkeys: ProfilePasskey[] | null;
+  passkeyOrigin: string | null;
   providers: {
     google: { authEnabled: boolean };
     github: {
@@ -96,6 +99,7 @@ export default function ProfileSecurity({ initialName, email, pictureUrl }: Prop
 
       {status ? (
         <>
+          <PasskeyPanel passkeys={status.passkeys} origin={status.passkeyOrigin} methodCount={methodCount} onChanged={refresh} />
           <ProviderBindings methods={methods} googleEnabled={googleEnabled} github={github} methodCount={methodCount} onChanged={refresh} />
           <EmailLinkPanel methods={methods} methodCount={methodCount} onChanged={refresh} />
           <PasswordPanel methods={methods} methodCount={methodCount} onChanged={refresh} />

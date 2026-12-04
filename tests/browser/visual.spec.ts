@@ -1,4 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
 import { signToken } from "../../lib/auth/token";
 
 const widths = [320, 390, 768, 1024, 1440];
@@ -1075,4 +1077,103 @@ test("admin services loading mirrors the inventory without interactive controls"
   await noPageOverflow(page);
   await expect(skeleton).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "All services" })).toBeVisible();
+});
+
+test("passkeys bind on profile, sign in without an email, reject replay and can be revoked", async ({ page }) => {
+  const databaseUrl = "postgresql://127.0.0.1:55461/fugue_visual";
+  test.skip(!hasFixture || fixtureOrigin.hostname !== "localhost" || process.env.DATABASE_URL !== databaseUrl,
+    "Requires the localhost WebAuthn origin and dedicated local visual database");
+  const email = `passkey-${randomUUID()}@example.invalid`;
+  const password = "A long synthetic browser-test password";
+  const db = new Pool({ connectionString: databaseUrl });
+  const headers = { origin: fixtureOrigin.origin, "sec-fetch-site": "same-origin" };
+  const path = "/api/auth/passkeys";
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: {
+    protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true,
+    isUserVerified: true, automaticPresenceSimulation: true,
+  } });
+
+  try {
+    await db.query("INSERT INTO app_users(email, provider, verified) VALUES($1, 'email', TRUE)", [email]);
+    const workspace = await db.query(`INSERT INTO app_workspaces
+      (user_email, tenant_id, tenant_name, admin_key_id, admin_key_label, admin_key_secret_sealed, admin_key_scopes)
+      SELECT $1, $2, tenant_name, $2, admin_key_label, admin_key_secret_sealed, admin_key_scopes
+      FROM app_workspaces WHERE tenant_id = 'fixture-tenant-1'`, [email, `fixture-${randomUUID()}`]);
+    expect(workspace.rowCount).toBe(1);
+
+    expect((await page.request.post(path, { headers, data: { action: "register-options" } })).status()).toBe(401);
+    expect((await page.request.post(path, {
+      headers: { ...headers, origin: "https://other.invalid" }, data: { action: "login-options" },
+    })).status()).toBe(403);
+    await page.context().addCookies([
+      { url, name: "fugue_session", value: signToken({ type: "session", email, provider: "email", verified: true, sessionVersion: 1 }, 300) },
+      { url, name: "fg_locale", value: "zh-CN" },
+      { url, name: "fg_theme", value: "dark" },
+    ]);
+    expect((await page.request.post("/api/auth/methods/password", {
+      headers, data: { newPassword: password },
+    })).status()).toBe(200);
+    await page.setViewportSize({ width: 320, height: 650 });
+    await page.goto("/profile");
+    const panel = page.getByRole("region", { name: "通行密钥" });
+    const add = panel.getByRole("button", { name: "绑定通行密钥" });
+    await expect(panel.getByText("尚未绑定通行密钥")).toBeVisible();
+    await add.click();
+    const dialog = page.getByRole("dialog", { name: "绑定通行密钥" });
+    await dialog.getByRole("textbox", { name: "通行密钥名称（可选）" }).fill("Virtual browser key");
+    await noPageOverflow(page);
+    await dialog.getByRole("button", { name: "绑定通行密钥" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(add).toBeFocused();
+    await expect(panel.getByText("Virtual browser key")).toBeVisible();
+    const saved = await cdp.send("WebAuthn.getCredentials", { authenticatorId });
+    expect(saved.credentials).toHaveLength(1);
+    expect(saved.credentials[0].isResidentCredential).toBe(true);
+
+    await page.context().clearCookies({ name: "fugue_session" });
+    await page.goto("/auth/sign-in?returnTo=%2Fprofile");
+    const login = page.getByRole("button", { name: "使用通行密钥登录" });
+    await expect(page.getByRole("textbox", { name: "邮箱" })).toHaveValue("");
+    const loginOptions = page.waitForResponse(r => r.url().endsWith(path) && r.request().postDataJSON().action === "login-options");
+    const assertion = page.waitForRequest(r => r.url().endsWith(path) && r.postDataJSON().action === "login-verify");
+    await login.click();
+    const proofCookie = (await (await loginOptions).headerValue("set-cookie"))?.split(";")[0];
+    const submitted = (await assertion).postDataJSON();
+    await expect(page).toHaveURL(/\/profile$/);
+    const session = await (await page.request.get("/api/auth/session")).json();
+    expect(session.user).toMatchObject({ email, authMethod: "passkey" });
+    await expect(panel.getByText(/上次使用：/)).toBeVisible();
+
+    const replay = await page.request.post(path, { headers: { ...headers, cookie: proofCookie! }, data: submitted });
+    expect(replay.status()).toBe(400);
+    expect(replay.headers()["set-cookie"]).not.toContain("fugue_session");
+
+    const priorSession = (await page.context().cookies()).find(cookie => cookie.name === "fugue_session");
+    expect(priorSession).toBeDefined();
+    await panel.getByRole("button", { name: "移除通行密钥：Virtual browser key" }).click();
+    await page.getByRole("dialog", { name: "移除通行密钥" }).getByRole("button", { name: "移除", exact: true }).click();
+    await expect(panel.getByText("尚未绑定通行密钥")).toBeVisible();
+    await expect(add).toBeFocused();
+    expect((await (await page.request.get("/api/auth/session")).json()).authenticated).toBe(true);
+    const revokedSession = await page.request.get("/api/auth/session", {
+      headers: { cookie: `fugue_session=${priorSession!.value}` },
+    });
+    expect((await revokedSession.json()).authenticated).toBe(false);
+    await page.context().clearCookies({ name: "fugue_session" });
+    await page.goto("/auth/sign-in?returnTo=%2Fprofile");
+    await login.click();
+    await expect(page.getByRole("alert").filter({ hasText: "无法验证通行密钥。" })).toBeVisible();
+    expect((await (await page.request.get("/api/auth/session")).json()).authenticated).toBe(false);
+    await expect(login).toBeEnabled();
+    const fallback = await page.request.post("/api/auth/password/sign-in", { headers, data: { email, password } });
+    expect(fallback.status()).toBe(200);
+    expect((await (await page.request.get("/api/auth/session")).json()).user.authMethod).toBe("password");
+  } finally {
+    await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId }).catch(() => {});
+    await db.query("DELETE FROM app_workspaces WHERE user_email = $1", [email]);
+    await db.query("DELETE FROM app_users WHERE email = $1", [email]);
+    await db.end();
+  }
 });

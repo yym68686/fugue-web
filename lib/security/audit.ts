@@ -26,6 +26,8 @@ export type SecurityAuditAction =
   | "admin.user.billing.completed"
   | "admin.user.billing.requested"
   | "user.admin-role.changed"
+  | "user.passkey.added"
+  | "user.passkey.removed"
   | "user.password.registered"
   | "user.billing-cap.completed"
   | "user.billing-cap.requested"
