@@ -947,26 +947,28 @@ test("node workload resource columns sort descending without treating missing me
   await page.goto("/admin/cluster");
   await page.locator(".cluster-node-trigger").first().click();
   const dialog = page.getByRole("dialog");
-  const region = dialog.getByRole("region", { name: "该节点上的服务（4）" });
+  const region = dialog.getByRole("region", { name: "该节点上的工作负载（5）" });
+  await expect(region).toBeVisible();
   const table = region.getByRole("table");
   expect(await region.evaluate(el => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
   const rowNames = table.getByRole("rowheader");
   const app = "fixture-cluster-workload";
   const db = "postgres-db";
+  const system = "fixture-storage-controllerfixture-system";
   await expect(table.getByRole("columnheader", { name: "用户", exact: true })).toBeVisible();
   await expect(table.getByRole("row").filter({ hasText: app })).toContainText("operator-with-a-long-display-identifier@example.invalid");
   await expect(table.getByRole("row").filter({ hasText: db })).toContainText("member@example.invalid");
   await expect(table.getByRole("row").filter({ hasText: "pending-app" }).getByRole("cell").nth(1)).toHaveText("—");
   await expect(table).not.toContainText("fixture-tenant");
   for (const [label, expected] of [
-    ["请求 CPU", [app, db, "pending-app", "idle-app"]],
-    ["实际 CPU", [db, app, "idle-app", "pending-app"]],
-    ["请求内存", [db, app, "pending-app", "idle-app"]],
-    ["实际内存", [db, app, "idle-app", "pending-app"]],
+    ["请求 CPU", [app, db, system, "pending-app", "idle-app"]],
+    ["实际 CPU", [db, system, app, "idle-app", "pending-app"]],
+    ["请求内存", [db, app, system, "pending-app", "idle-app"]],
+    ["实际内存", [db, system, app, "idle-app", "pending-app"]],
   ] as const) {
     const button = table.getByRole("button", { name: label, exact: true });
     await button.press("Enter");
-    await expect(rowNames).toHaveText([...expected]);
+    await expect(rowNames).toHaveText(expected.map(name => name === system ? /fixture-storage-controller\s*fixture-system/ : name));
     await expect(table.getByRole("columnheader", { name: label, exact: true })).toHaveAttribute("aria-sort", "descending");
     await expect(table.locator("[aria-sort]")).toHaveCount(1);
   }
@@ -978,6 +980,50 @@ test("node workload resource columns sort descending without treating missing me
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".cluster-node-trigger").first()).toBeFocused();
   await noPageOverflow(page);
+});
+
+test("node refresh updates resource samples in place and keeps the last report on failure", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  const endpoint = "**/api/admin/cluster/node-resources?**";
+  const query = "/api/admin/cluster/node-resources?node=node-inventory";
+  expect((await page.request.get(query)).status()).toBe(401);
+  await signIn(page, false, "en", "light");
+  expect((await page.request.get(query)).status()).toBe(403);
+  await signIn(page, true, "en", "light");
+  expect((await page.request.get("/api/admin/cluster/node-resources?node=%2F")).status()).toBe(400);
+  await page.goto("/admin/cluster");
+  await page.locator(".cluster-node-trigger").first().click();
+  const dialog = page.getByRole("dialog");
+  const system = dialog.getByRole("row").filter({ hasText: "fixture-storage-controller" });
+  await expect(system).toContainText("System · StorageController");
+  await expect(system).toContainText("≥ 451.29m");
+  await expect(system.getByText("256 MB", { exact: true })).toBeVisible();
+  await expect(system.getByRole("cell").nth(1)).toHaveText("—");
+  const button = dialog.getByRole("button", { name: "Refresh", exact: true });
+  await dialog.getByRole("button", { name: "Memory used", exact: true }).click();
+
+  await page.route(endpoint, route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+  await button.click();
+  await expect(dialog.getByRole("status")).toContainText("Showing the previous report.");
+  await expect(system).toContainText("≥ 451.29m");
+
+  await page.route(endpoint, async route => {
+    expect(new URL(route.request().url()).searchParams.get("refresh_summary")).toBe("1");
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    const json = await response.json();
+    json.summary.cpu.usage_percent = 62;
+    json.report.services.find((row: { kind: string }) => row.kind === "StorageController").cpu_usage_millicores = 712.5;
+    json.report.observed_at = "2026-11-26T09:01:02Z";
+    await route.fulfill({ response, json });
+  }, { times: 1 });
+  await button.click();
+  await expect(system).toContainText("≥ 712.5m");
+  await expect(dialog.getByRole("status").locator("time")).toHaveAttribute("datetime", "2026-11-26T09:01:02Z");
+  await expect(dialog.getByRole("status")).not.toContainText("Showing the previous report.");
+  await expect(dialog.getByRole("columnheader", { name: "Memory used", exact: true })).toHaveAttribute("aria-sort", "descending");
+  await expect(dialog.locator(".bar-val").first()).toHaveText("62%");
 });
 
 for (const theme of ["light", "dark"] as const) {

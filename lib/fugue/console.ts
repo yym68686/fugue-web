@@ -287,6 +287,7 @@ export type ClusterNode = {
   image_filesystem?: ClusterNodeStat | null;
   policy?: ClusterNodePolicy;
   workloads?: ClusterNodeWorkload[];
+  observed_at?: string;
   created_at?: string;
 };
 
@@ -912,6 +913,19 @@ export async function listClusterNodes(): Promise<ClusterNode[]> {
   );
   if (!Array.isArray(data?.cluster_nodes)) throw new Error("Fugue returned an incomplete node inventory");
   return data.cluster_nodes;
+}
+
+export async function getClusterNodeResourceReport(node: string) {
+  const query = new URLSearchParams({ node, window_hours: "1" });
+  const report = await fugueGet<FugueAPIComponents["schemas"]["ClusterResourceReport"]>(
+    readBootstrapKey(),
+    `/v1/cluster/resources?${query}`,
+    { signal: AbortSignal.timeout(12_000) },
+  );
+  if (report?.node !== node || !Array.isArray(report.services)) {
+    throw new Error("Fugue returned an incomplete node resource report");
+  }
+  return report;
 }
 
 export async function listEdgeInventory(): Promise<FugueAPIComponents["schemas"]["EdgeNode"][]> {

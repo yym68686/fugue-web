@@ -4,7 +4,9 @@ import { queryDb, withDbTransaction } from "@/lib/db/pool";
 import { sealText } from "@/lib/security/seal";
 import type { BillingEvent, BillingResourceSpec } from "@/lib/fugue/console";
 
-if (process.env.DATABASE_URL !== "postgresql://127.0.0.1:55461/fugue_visual" ||
+const fixtureDbPort = process.env.FUGUE_TEST_DATABASE_PORT ?? "55461";
+if (!/^\d{1,5}$/.test(fixtureDbPort) ||
+    process.env.DATABASE_URL !== `postgresql://127.0.0.1:${fixtureDbPort}/fugue_visual` ||
     process.env.FUGUE_VISUAL_FIXTURE !== "1") {
   throw new Error("Use the dedicated local fugue_visual test database.");
 }
@@ -78,6 +80,20 @@ const node = {
   ],
 };
 const store = { id: "fixture-storage", project_id: project.id, name: "release-artifacts-and-object-storage", bucket: "fixture-bucket", endpoint: "https://objects.example.invalid", status: "active" };
+const nodeResourceRows = node.workloads.map(workload => ({
+  kind: workload.kind, id: workload.id, name: workload.name, namespace: "fixture-namespace",
+  pod_count: workload.pod_count, container_count: workload.pod_count,
+  cpu_measured_containers: "used_cpu_millicores" in workload ? workload.pod_count : 0,
+  memory_measured_containers: "used_memory_bytes" in workload ? workload.pod_count : 0,
+  cpu_request_millicores: workload.requested_cpu_millicores,
+  memory_request_bytes: workload.requested_memory_bytes,
+  cpu_usage_millicores: workload.used_cpu_millicores ?? null, memory_usage_bytes: workload.used_memory_bytes ?? null,
+}));
+nodeResourceRows.push({
+  kind: "StorageController", id: "fixture-storage-controller", name: "fixture-storage-controller", namespace: "fixture-system",
+  pod_count: 1, container_count: 2, cpu_measured_containers: 1, memory_measured_containers: 2,
+  cpu_request_millicores: 125, memory_request_bytes: 128 << 20, cpu_usage_millicores: 451.285, memory_usage_bytes: 256 << 20,
+});
 const mutableBilling = process.env.FUGUE_TEST_BILLING_WRITE === "1";
 const priceBook = { currency: "USD", hours_per_month: 730, cpu_microcents_per_millicore_hour: 154, memory_microcents_per_mib_hour: 53, storage_microcents_per_gib_hour: 760 };
 const caps: Record<number, Required<BillingResourceSpec>> = {
@@ -277,6 +293,12 @@ createServer(async (req, res) => {
       { name: "node-unavailable", region: "Asia Pacific", roles: [], status: "NotReady" },
       { name: "node-unknown-region", roles: [], status: "Unknown" },
     ] }; break;
+    case "/v1/cluster/resources": {
+      const name = searchParams.get("node");
+      const services = name === node.name ? nodeResourceRows : [];
+      body = { node: name, observed_at: new Date().toISOString(), services };
+      break;
+    }
     case "/v1/projects/image-usage": body = platform ? platformDiskImages : imageUsage; break;
     case "/v1/projects": body = { projects: [project] }; break;
     case "/v1/runtimes": body = { runtimes: [] }; break;
@@ -298,4 +320,4 @@ createServer(async (req, res) => {
     default: return res.writeHead(404).end(JSON.stringify({ error: `No synthetic data for ${path}` }));
   }
   res.end(JSON.stringify(body));
-}).listen(3319, "127.0.0.1", () => console.log("Synthetic demo control plane ready"));
+}).listen(Number(process.env.FUGUE_TEST_CONTROL_PLANE_PORT ?? 3319), "127.0.0.1", () => console.log("Synthetic demo control plane ready"));

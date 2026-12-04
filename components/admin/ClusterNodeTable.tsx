@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import type { ClusterNode, ClusterNodeWorkload } from "@/lib/fugue/console";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ClusterNode } from "@/lib/fugue/console";
 import { fmtBytes, fmtMillicores } from "@/lib/format";
 import UsageCell from "@/components/ResourceUsage";
 import NodeRegion from "@/components/admin/NodeRegion";
 import { DetailDialog } from "@/components/ui/DetailDialog";
+import { nodeWorkloadRows, type NodeResourcesResponse, type NodeWorkloadRow } from "@/lib/admin/node-resources";
 import { compareMetricDescending, WORKLOAD_METRICS, type WorkloadMetric } from "@/lib/admin/workload-resources";
-import { useT } from "@/lib/i18n/client";
+import { useI18n, useT } from "@/lib/i18n/client";
 import { translateRuntimeStatus } from "@/lib/i18n/status";
 import type { TranslateFn } from "@/lib/i18n/translate";
 
@@ -85,7 +86,7 @@ function NodeRoles({ node, t }: { node: ClusterNode; t: TranslateFn }) {
   );
 }
 
-function nodeMetrics(node: ClusterNode, t: TranslateFn) {
+function nodeMetrics(node: Pick<ClusterNode, "cpu" | "memory" | "ephemeral_storage">, t: TranslateFn) {
   const { cpu, memory, ephemeral_storage: disk } = node;
   return [
     {
@@ -103,25 +104,36 @@ function nodeMetrics(node: ClusterNode, t: TranslateFn) {
   ];
 }
 
-function workloadLabel(w: ClusterNodeWorkload, t: TranslateFn): string {
+function workloadLabel(w: NodeWorkloadRow, t: TranslateFn): string {
   if (w.kind === "backing_service") {
     return w.service_type ? t("Service · {type}", { type: w.service_type }) : t("Service");
   }
-  return t("App");
+  if (w.kind === "app") return t("App");
+  return t("System · {kind}", { kind: w.kind });
 }
 
 type WorkspaceEmails = Readonly<Record<string, string>>;
 
-function WorkloadTable({ workloads, emails, t }: { workloads: ClusterNodeWorkload[]; emails: WorkspaceEmails; t: TranslateFn }) {
-  const [sortKey, setSortKey] = useState<WorkloadMetric>();
-  const rows = sortKey ? workloads.toSorted((a, b) => compareMetricDescending(a[sortKey], b[sortKey])) : workloads;
-  const label = t("Services on this node ({count})", { count: workloads.length });
+function WorkloadTable({ workloads, emails, completeInventory, pending, t }: {
+  workloads: NodeWorkloadRow[];
+  emails: WorkspaceEmails;
+  completeInventory: boolean;
+  pending: boolean;
+  t: TranslateFn;
+}) {
+  const [sortKey, setSortKey] = useState<WorkloadMetric>("used_cpu_millicores");
+  const rows = workloads.toSorted((a, b) => compareMetricDescending(a[sortKey], b[sortKey]));
+  const label = t(completeInventory ? "Workloads on this node ({count})" : "Services on this node ({count})", {
+    count: workloads.length,
+  });
+
+  if (!rows.length && !completeInventory) return null;
 
   return (
-    <div className="node-detail-workloads">
+    <div className="node-detail-workloads" aria-busy={pending}>
       <div className="node-detail-k" style={{ marginBottom: 8 }}>{label}</div>
       {rows.length === 0 ? (
-        <div className="faint">{t("No services scheduled here.")}</div>
+        <div className="faint">{t("No workloads scheduled here.")}</div>
       ) : (
         <div className="table-scroll" tabIndex={0} role="region" aria-label={label}>
           <table className="tbl tbl-sub cluster-workloads-table">
@@ -135,7 +147,6 @@ function WorkloadTable({ workloads, emails, t }: { workloads: ClusterNodeWorkloa
                   <th key={key} scope="col" className="ta-r" aria-sort={key === sortKey ? "descending" : undefined}>
                     <button type="button" className="cluster-workload-sort" onClick={() => setSortKey(key)}>
                       {t(label)}
-                      <span aria-hidden="true" className="cluster-workload-sort-icon">↓</span>
                     </button>
                   </th>
                 ))}
@@ -143,14 +154,24 @@ function WorkloadTable({ workloads, emails, t }: { workloads: ClusterNodeWorkloa
             </thead>
             <tbody>
               {rows.map((w) => (
-                <tr key={`${w.kind}:${w.id}`}>
-                  <th scope="row" className="mono cluster-workload-name">{w.name}</th>
+                <tr key={JSON.stringify([w.namespace, w.kind, w.id])}>
+                  <th scope="row" className="mono cluster-workload-name">
+                    {w.name}
+                    {w.kind !== "app" && w.kind !== "backing_service" && w.namespace && (
+                      <span className="cluster-workload-namespace faint">{w.namespace}</span>
+                    )}
+                  </th>
                   <td>{workloadLabel(w, t)}</td>
                   <td className="mono">{(w.tenant_id && Object.hasOwn(emails, w.tenant_id) ? emails[w.tenant_id] : null) || "—"}</td>
                   <td className="ta-r mono">{w.pod_count}</td>
                   {WORKLOAD_METRICS.map(({ key, format }) => (
                     <td key={key} className="ta-r mono">
-                      {w[key] == null ? <span className="faint" title={t("Unavailable")}>—</span> : format(w[key])}
+                      {w[key] == null ? <span className="faint" title={t("Unavailable")}>—</span> : (
+                        <span title={w.partial?.[key] ? t("Partial measurement") : undefined}>
+                          {w.partial?.[key] ? "≥ " : ""}
+                          {format(Math.round(w[key] * 100) / 100)}
+                        </span>
+                      )}
                     </td>
                   ))}
                 </tr>
@@ -163,8 +184,61 @@ function WorkloadTable({ workloads, emails, t }: { workloads: ClusterNodeWorkloa
   );
 }
 
+function useNodeResources(name: string) {
+  const [data, setData] = useState<NodeResourcesResponse>({ report: null, summary: null });
+  const [status, setStatus] = useState({ pending: true, reportFailed: false, summaryFailed: false });
+  const activeRequest = useRef<AbortController>(null);
+  const load = useCallback(async (refreshSummary: boolean) => {
+    if (activeRequest.current) return;
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    setStatus({ pending: true, reportFailed: false, summaryFailed: false });
+    const query = new URLSearchParams({ node: name });
+    if (refreshSummary) query.set("refresh_summary", "1");
+    let result: NodeResourcesResponse | undefined;
+    try {
+      const response = await fetch(`/api/admin/cluster/node-resources?${query}`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (response.ok) result = await response.json() as NodeResourcesResponse;
+    } catch {
+      // Keep any previous observations visible until a successful request.
+    }
+    if (activeRequest.current !== controller) return;
+    activeRequest.current = null;
+    if (result) {
+      const { report, summary } = result;
+      setData(previous => ({
+        report: report ?? previous.report,
+        summary: summary ?? previous.summary,
+      }));
+    }
+    setStatus({
+      pending: false,
+      reportFailed: !result?.report,
+      summaryFailed: refreshSummary && !result?.summary,
+    });
+  }, [name]);
+
+  useEffect(() => {
+    void load(false);
+    return () => {
+      activeRequest.current?.abort();
+      activeRequest.current = null;
+    };
+  }, [load]);
+
+  return { ...data, ...status, refresh: () => void load(true) };
+}
+
 /** Node addresses and the workloads scheduled on it. */
 function NodeDetail({ node, emails, t }: { node: ClusterNode; emails: WorkspaceEmails; t: TranslateFn }) {
+  const { locale } = useI18n();
+  const { report, summary, pending, reportFailed, summaryFailed, refresh } = useNodeResources(node.name);
+  const metrics = summary ?? node;
+  const rows = nodeWorkloadRows((summary ?? node).workloads ?? [], report);
+  const observed = report?.observed_at;
   const observation = node.edge_observation;
   const dnsIntent = observation?.dns_admission_intent;
   const intentStates: Record<string, string> = {
@@ -254,13 +328,34 @@ function NodeDetail({ node, emails, t }: { node: ClusterNode; emails: WorkspaceE
         )}
       </div>
 
-      <div className="cluster-detail-usage">
-        {nodeMetrics(node, t).map(({ label, ...metric }) => (
-          <UsageCell key={label} label={label} t={t} {...metric} />
-        ))}
+      <div className="cluster-detail-resource-header">
+        <div className="cluster-detail-usage">
+          {nodeMetrics(metrics, t).map(({ label, ...metric }) => (
+            <UsageCell key={label} label={label} t={t} {...metric} />
+          ))}
+        </div>
+        <button type="button" className="btn sm" aria-disabled={pending} onClick={refresh}>
+          {t(pending ? "Refreshing…" : "Refresh")}
+        </button>
       </div>
 
-      <WorkloadTable workloads={node.workloads ?? []} emails={emails} t={t} />
+      <div className="cluster-detail-resource-status faint" role="status">
+        {observed && (
+          <span>
+            {t("Workload report time")}:{" "}
+            <time dateTime={observed}>
+              {new Date(observed).toLocaleString(locale, { dateStyle: "short", timeStyle: "medium" })}
+            </time>
+          </span>
+        )}
+        {summaryFailed && <span>{t("Unable to refresh node totals. Showing the previous readings.")}</span>}
+        {reportFailed && (
+          <span>{t(report
+            ? "Unable to refresh workload usage. Showing the previous report."
+            : "Unable to load all node workloads. Refresh to retry.")}</span>
+        )}
+      </div>
+      <WorkloadTable workloads={rows} emails={emails} completeInventory={!!report} pending={pending} t={t} />
     </div>
   );
 }
@@ -315,7 +410,7 @@ export default function ClusterNodeTable({ nodes, emails }: { nodes: ClusterNode
     </div>
     {selected && (
       <DetailDialog title={selected.name} onDismiss={() => setSelectedName(undefined)} wide className="cluster-node-dialog">
-        <NodeDetail node={selected} emails={emails} t={t} />
+        <NodeDetail key={selected.name} node={selected} emails={emails} t={t} />
       </DetailDialog>
     )}
     </>
