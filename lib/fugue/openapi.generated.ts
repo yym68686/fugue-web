@@ -1433,7 +1433,10 @@ export interface paths {
     post: operations["syncAppImage"];
   };
   "/v1/apps/{id}/images/redeploy": {
-    /** Redeploy App Image */
+    /**
+     * Redeploy App Image
+     * @description Redeploys a registry-observed immutable digest while preserving the committed app configuration. Stopped applications and image stores without direct redeploy support are rejected.
+     */
     post: operations["redeployAppImage"];
   };
   "/v1/apps/{id}/images/delete": {
@@ -7546,6 +7549,12 @@ export interface components {
       consecutive_failures?: number;
       /** Format: date-time */
       last_checked_at?: string;
+      /** @description Repository HEAD observed by the latest source check, when known. */
+      last_checked_commit_sha?: string;
+      /** @description Exact build or deploy operation accepted by automatic source sync, independent of subsequent source checks. */
+      last_release_operation_id?: string;
+      /** @description Target commit of last_release_operation_id. */
+      last_release_commit_sha?: string;
       /** Format: date-time */
       last_success_at?: string;
       /** Format: date-time */
@@ -9717,6 +9726,7 @@ export interface components {
       image_ref: string;
       runtime_image_ref?: string;
       digest?: string;
+      /** @description Image inventory observation, not proof that a deployment target can run the image. */
       status: string;
       current: boolean;
       /** Format: int64 */
@@ -9732,6 +9742,10 @@ export interface components {
       reclaimable_size_bytes?: number;
       delete_supported: boolean;
       redeploy_supported: boolean;
+      /** @enum {string} */
+      redeploy_blocked_reason?: "distributed_store_unsupported" | "registry_digest_unavailable" | "app_stopped";
+      /** @description Whether distributed inventory has a fresh location matching the digest. Not a placement or readiness guarantee. */
+      fresh_replica_observed?: boolean;
       /** Format: date-time */
       last_deployed_at?: string;
       source?: components["schemas"]["AppSource"];
@@ -10163,6 +10177,8 @@ export interface components {
     AppImageInventoryResponse: {
       app_id: string;
       registry_configured: boolean;
+      /** @description Committed app configuration observed while planning this inventory; quote this value in the redeploy If-Match header. */
+      desired_spec_hash?: string;
       reclaim_requires_gc: boolean;
       reclaim_note?: string;
       /**
@@ -23031,7 +23047,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Redeploy App Image */
+  /**
+   * Redeploy App Image
+   * @description Redeploys a registry-observed immutable digest while preserving the committed app configuration. Stopped applications and image stores without direct redeploy support are rejected.
+   */
   redeployAppImage: {
     parameters: {
       header?: {
@@ -23056,6 +23075,7 @@ export interface operations {
           "application/json": components["schemas"]["AppImageRedeployResponse"];
         };
       };
+      409: components["responses"]["ErrorResponse"];
       412: components["responses"]["ErrorResponse"];
       default: components["responses"]["ErrorResponse"];
     };

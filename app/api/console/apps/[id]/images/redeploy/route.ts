@@ -15,6 +15,11 @@ export async function POST(
   const id = await readRouteParam(context, "id");
   const body = (await readJsonBody(request)) as Record<string, unknown> | null;
   const imageRef = body ? readOptionalString(body, "image_ref") : "";
+  const digest = body ? readOptionalString(body, "expected_digest") : "";
+  const specHash = body ? readOptionalString(body, "desired_spec_hash") : "";
   if (!imageRef) return jsonError(400, "image_ref is required.");
-  return withWorkspaceKey((key) => redeployImage(key, id, imageRef));
+  if (!/^sha256:[a-f0-9]{64}$/.test(digest) || !/^[a-f0-9]{64}$/.test(specHash)) {
+    return jsonError(400, "An image digest and current app configuration hash are required. Refresh the image inventory.");
+  }
+  return withWorkspaceKey((key) => redeployImage(key, id, { image_ref: imageRef, expected_digest: digest }, specHash));
 }

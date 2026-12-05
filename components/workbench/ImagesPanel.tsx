@@ -40,7 +40,7 @@ function isReclaimable(v: ImageVersion): boolean {
 /**
  * The backend reports `registry_configured: false` when the cluster runs the
  * distributed image store. In that mode it retains images itself and rejects
- * both /images/delete and /images/redeploy with 400 before doing any work, so
+ * manual delete and direct redeploy before doing any work, so
  * every version comes back with delete_supported=false. Hiding the buttons is
  * correct — but silently hiding them leaves the page looking broken, so say why.
  * Skipped when there are no versions at all: the empty state already explains
@@ -248,6 +248,7 @@ function ImagesTable({
   onDone: () => void;
   t: TranslateFn;
 }) {
+  const specHash = inv?.desired_spec_hash;
   return (
     <div className="table-scroll" tabIndex={0} role="region" aria-label={t("Images")}>
     <table className="tbl images-table">
@@ -287,13 +288,13 @@ function ImagesTable({
             </td>
             <td>{fmtDate(v.last_deployed_at)}</td>
             <td>
-              {!v.current && (v.redeploy_supported || v.delete_supported) && <RowActions inline>
-              {!v.current && v.redeploy_supported && (
+              {!v.current && ((v.redeploy_supported && v.digest && specHash) || v.delete_supported) && <RowActions inline>
+              {!v.current && v.redeploy_supported && v.digest && specHash && (
                 <ActionButton
                   className="btn ghost"
                   confirm={t("Redeploy this image?")}
                   onAction={() =>
-                    callConsole(`${base}/images/redeploy`, { body: { image_ref: v.image_ref } })
+                    callConsole(`${base}/images/redeploy`, { body: { image_ref: v.image_ref, expected_digest: v.digest, desired_spec_hash: specHash } })
                   }
                   onDone={onDone}
                 >

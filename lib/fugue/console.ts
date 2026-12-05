@@ -361,7 +361,7 @@ export async function fugueSend<T>(
   method: "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
-  options?: { signal?: AbortSignal },
+  options?: { signal?: AbortSignal; ifMatch?: string },
 ): Promise<T> {
   const url = `${readApiBaseUrl()}${path}`;
   const response = await fetch(url, {
@@ -370,6 +370,7 @@ export async function fugueSend<T>(
       Authorization: `Bearer ${adminKey}`,
       Accept: "application/json",
       ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(options?.ifMatch ? { "If-Match": options.ifMatch } : {}),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
     cache: "no-store",
@@ -1099,6 +1100,8 @@ export type ImageVersion = {
   last_deployed_at?: string;
   reclaimable_size_bytes?: number;
   redeploy_supported?: boolean;
+  redeploy_blocked_reason?: FugueAPIComponents["schemas"]["AppImageVersion"]["redeploy_blocked_reason"];
+  fresh_replica_observed?: FugueAPIComponents["schemas"]["AppImageVersion"]["fresh_replica_observed"];
   runtime_image_ref?: string;
   size_bytes?: number;
   size_measurement_status?: ImageMeasurementStatus;
@@ -1119,6 +1122,7 @@ export type ImageSummary = {
 
 export type ImageInventory = {
   app_id?: string;
+  desired_spec_hash?: FugueAPIComponents["schemas"]["AppImageInventoryResponse"]["desired_spec_hash"];
   registry_configured?: boolean;
   reclaim_requires_gc?: boolean;
   reclaim_note?: string;
@@ -1564,11 +1568,10 @@ export async function deleteAppDomain(
 export async function redeployImage(
   adminKey: string,
   appId: string,
-  imageRef: string,
+  plan: Required<FugueAPIComponents["schemas"]["AppImageRedeployRequest"]>,
+  specHash: string,
 ) {
-  return fugueSend<OperationResult>(adminKey, "POST", appPath(appId, "/images/redeploy"), {
-    image_ref: imageRef,
-  });
+  return fugueSend<OperationResult>(adminKey, "POST", appPath(appId, "/images/redeploy"), plan, { ifMatch: `"${specHash}"` });
 }
 
 /** Delete a saved image version from the registry. */
