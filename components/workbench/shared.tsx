@@ -15,12 +15,13 @@ export type ApiResult<T> = { ok: true; result: T } | { ok: false; error: string 
 /** Call a console mutation route. Returns parsed { ok, result } or throws. */
 export async function callConsole<T = unknown>(
   path: string,
-  init?: { method?: string; body?: unknown },
+  init?: { method?: string; body?: unknown; redirect?: RequestRedirect },
 ): Promise<T> {
   const res = await fetch(`/api/console${path}`, {
     method: init?.method ?? "POST",
     headers: init?.body !== undefined ? { "Content-Type": "application/json" } : undefined,
     body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
+    redirect: init?.redirect,
   });
   return readConsoleResult<T>(res);
 }

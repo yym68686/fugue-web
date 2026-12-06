@@ -39,7 +39,7 @@ export async function readFilesystem<T>(url: string, caller: AbortSignal): Promi
     } catch (error) {
       if (caller.aborted) throw caller.reason;
       const transient = error instanceof TypeError ||
-        (error instanceof ConsoleResponseError && TRANSIENT_STATUS.has(error.status));
+        (error instanceof ConsoleResponseError && !error.requestID && TRANSIENT_STATUS.has(error.status));
       if (!transient && !signal.aborted) throw error;
       if (attempt === 0 && !signal.aborted) {
         await waitForRetry(signal).catch(() => {});

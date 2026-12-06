@@ -2,6 +2,7 @@ import "server-only";
 
 import type { ImageMeasurementStatus } from "@/lib/format";
 import type { components as FugueAPIComponents } from "@/lib/fugue/openapi.generated";
+import { readBoundedResponseBody } from "@/lib/security/read-bounded-response-body";
 import { DATABASE_RESIZE_OPERATION, hasSuccessfulDatabaseResize } from "@/lib/fugue/observed-status";
 import { apiTimingName, measurePageDependency, recordPageBackendTiming } from "@/lib/server/page-timing";
 
@@ -293,10 +294,12 @@ export type ClusterNode = {
 
 export class FugueApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  readonly code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.name = "FugueApiError";
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -319,23 +322,27 @@ async function readFugueError(
   path: string,
 ): Promise<FugueApiError> {
   let message = `fugue ${method} ${path} failed with ${response.status}`;
+  let code: string | undefined;
   try {
-    const text = await response.text();
+    const text = await readBoundedResponseBody(response);
     if (text) {
-      const body = JSON.parse(text) as { error?: string };
-      if (body?.error) message = body.error;
+      const body = JSON.parse(text) as { error?: unknown; code?: unknown } | null;
+      if (typeof body?.error === "string") message = body.error;
+      if (typeof body?.code === "string") code = body.code;
     }
   } catch {
     // keep the generic message
   }
-  return new FugueApiError(response.status, message);
+  return new FugueApiError(response.status, message, code);
 }
 
-export async function fugueGet<T>(adminKey: string, path: string, options?: { signal?: AbortSignal }): Promise<T> {
+type FugueReadOptions = { signal?: AbortSignal; onResponse?: (response: Response) => void };
+
+export async function fugueGet<T>(adminKey: string, path: string, options?: FugueReadOptions): Promise<T> {
   return measurePageDependency("api", apiTimingName(path), () => fugueGetUnmeasured<T>(adminKey, path, options));
 }
 
-async function fugueGetUnmeasured<T>(adminKey: string, path: string, options?: { signal?: AbortSignal }): Promise<T> {
+async function fugueGetUnmeasured<T>(adminKey: string, path: string, options?: FugueReadOptions): Promise<T> {
   const url = `${readApiBaseUrl()}${path}`;
   const response = await fetch(url, {
     method: "GET",
@@ -347,6 +354,7 @@ async function fugueGetUnmeasured<T>(adminKey: string, path: string, options?: {
     signal: options?.signal,
   });
 
+  options?.onResponse?.(response);
   recordPageBackendTiming(response.headers.get("server-timing"));
 
   if (!response.ok) {
@@ -361,7 +369,7 @@ export async function fugueSend<T>(
   method: "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
-  options?: { signal?: AbortSignal; ifMatch?: string },
+  options?: FugueReadOptions & { ifMatch?: string; redirect?: RequestRedirect },
 ): Promise<T> {
   const url = `${readApiBaseUrl()}${path}`;
   const response = await fetch(url, {
@@ -375,8 +383,10 @@ export async function fugueSend<T>(
     body: body !== undefined ? JSON.stringify(body) : undefined,
     cache: "no-store",
     signal: options?.signal,
+    redirect: options?.redirect,
   });
 
+  options?.onResponse?.(response);
   if (!response.ok) {
     throw await readFugueError(response, method, path);
   }
@@ -1281,7 +1291,7 @@ export async function getAppBuildLogs(
 export async function getAppFilesystemTree(
   adminKey: string,
   appId: string,
-  opts: { depth?: number; path?: string; pod?: string } = {},
+  opts: { depth?: number; path?: string; pod?: string } & FugueReadOptions = {},
 ): Promise<FilesystemTree> {
   const params = new URLSearchParams();
   // The backend currently supports only depth=1; each directory level is
@@ -1292,6 +1302,7 @@ export async function getAppFilesystemTree(
   const data = await fugueGet<FilesystemTree>(
     adminKey,
     appPath(appId, `/filesystem/tree?${params.toString()}`),
+    opts,
   );
   return { ...data, entries: Array.isArray(data.entries) ? data.entries : [] };
 }
@@ -1300,7 +1311,7 @@ export async function getAppFilesystemFile(
   adminKey: string,
   appId: string,
   path: string,
-  opts: { pod?: string } = {},
+  opts: { pod?: string } & FugueReadOptions = {},
 ): Promise<FilesystemFile> {
   const params = new URLSearchParams();
   params.set("path", path);
@@ -1309,6 +1320,7 @@ export async function getAppFilesystemFile(
   return fugueGet<FilesystemFile>(
     adminKey,
     appPath(appId, `/filesystem/file?${params.toString()}`),
+    opts,
   );
 }
 
@@ -1605,7 +1617,7 @@ export async function putAppFilesystemFile(
   adminKey: string,
   appId: string,
   body: { path: string; content: string; encoding?: string; mkdir_parents?: boolean },
-  opts: { pod?: string } = {},
+  opts: { pod?: string } & FugueReadOptions = {},
 ) {
   const query = opts.pod ? `?pod=${encodeURIComponent(opts.pod)}` : "";
   return fugueSend<{ path?: string; size?: number }>(
@@ -1613,6 +1625,7 @@ export async function putAppFilesystemFile(
     "PUT",
     appPath(appId, `/filesystem/file${query}`),
     body,
+    { ...opts, redirect: "error" },
   );
 }
 

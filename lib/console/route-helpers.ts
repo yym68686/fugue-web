@@ -32,6 +32,7 @@ export async function withWorkspaceKey<T>(
 
   try {
     const result = await action(ws.workspace.adminKeySecret);
+    if (result instanceof NextResponse) return result;
     return NextResponse.json({ ok: true, result });
   } catch (error) {
     return jsonError(readErrorStatus(error), readErrorMessage(error));

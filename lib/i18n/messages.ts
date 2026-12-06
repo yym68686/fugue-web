@@ -239,6 +239,8 @@ export const zhCN = {
   "Retry": "重试",
   "Retry opening {name}": "重试打开 {name}",
   "File access is temporarily unavailable. Try again.": "暂时无法访问文件，请重试。",
+  "The file may have changed. Check its current contents and audit record before saving again.": "文件可能已发生更改。请先核对当前内容和审计记录，再决定是否保存。",
+  "Request ID: {id}": "请求 ID：{id}",
   "Connected servers": "关联服务器",
   "Copy join command": "复制接入命令",
   "Copy secret": "复制密钥",

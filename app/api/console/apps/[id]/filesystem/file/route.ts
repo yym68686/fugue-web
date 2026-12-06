@@ -1,17 +1,13 @@
 import { getAppFilesystemFile, putAppFilesystemFile } from "@/lib/fugue/console";
 import {
   jsonError,
-  readErrorMessage,
-  readErrorStatus,
   readJsonBody,
   readOptionalString,
   readRouteParam,
-  requireActiveSessionUser,
-  requireWorkspaceForSession,
   type RouteContextWithParams,
 } from "@/lib/fugue/product-route";
-import { NextResponse } from "next/server";
 import { withWorkspaceKey } from "@/lib/console/route-helpers";
+import { filesystemResponse } from "@/lib/console/filesystem-route";
 
 export async function GET(
   request: Request,
@@ -23,17 +19,8 @@ export async function GET(
   const pod = search.get("pod") ?? undefined;
   if (!path) return jsonError(400, "path is required.");
 
-  const auth = await requireActiveSessionUser();
-  if (auth.response) return auth.response;
-  const ws = await requireWorkspaceForSession(auth.session);
-  if (ws.response) return ws.response;
-
-  try {
-    const file = await getAppFilesystemFile(ws.workspace.adminKeySecret, id, path, { pod });
-    return NextResponse.json({ ok: true, result: file });
-  } catch (error) {
-    return jsonError(readErrorStatus(error), readErrorMessage(error));
-  }
+  return withWorkspaceKey((key) => filesystemResponse((onResponse) =>
+    getAppFilesystemFile(key, id, path, { pod, onResponse })));
 }
 
 export async function PUT(
@@ -46,12 +33,11 @@ export async function PUT(
   if (!path) return jsonError(400, "path is required.");
   const content = body && typeof body.content === "string" ? body.content : "";
   const pod = body ? readOptionalString(body, "pod") ?? undefined : undefined;
-  return withWorkspaceKey((key) =>
+  return withWorkspaceKey((key) => filesystemResponse((onResponse) =>
     putAppFilesystemFile(
       key,
       id,
       { path, content, encoding: "utf-8", mkdir_parents: true },
-      { pod },
-    ),
-  );
+      { pod, onResponse },
+    ), true));
 }

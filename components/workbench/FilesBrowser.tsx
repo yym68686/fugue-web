@@ -9,6 +9,8 @@ import type {
   FilesystemTree,
 } from "@/lib/fugue/console";
 import { readFilesystem } from "@/lib/console/filesystem-read";
+import { ConsoleResponseError } from "@/lib/console/response";
+import { FILESYSTEM_OUTCOME_MESSAGE, FILESYSTEM_OUTCOME_UNKNOWN } from "@/lib/console/filesystem-receipt";
 import { fmtBytes, fmtDate } from "@/lib/format";
 import { useT } from "@/lib/i18n/client";
 import CopyValue from "@/components/ui/CopyValue";
@@ -24,6 +26,13 @@ import {
 } from "./shared";
 
 const MAX_EDIT_BYTES = 262144; // matches the backend read cap (max_bytes)
+
+function fileErrorMessage(error: unknown, t: TranslateFn): string {
+  const message = t(error instanceof Error ? error.message : "Failed to load.");
+  return error instanceof ConsoleResponseError && error.requestID
+    ? `${message} ${t("Request ID: {id}", { id: error.requestID })}`
+    : message;
+}
 
 /** Shape of a successfully-loaded directory level. */
 type DirNode = {
@@ -97,11 +106,11 @@ export default function FilesBrowser({ app }: { app: ConsoleAppDetail }) {
       })
       .catch((err: unknown) => {
         if (ctrl.signal.aborted) return;
-        setRootError(err instanceof Error ? err.message : "Failed to load.");
+        setRootError(fileErrorMessage(err, t));
         setRootLoading(false);
       });
     return () => ctrl.abort();
-  }, [base, revision]);
+  }, [base, revision, t]);
 
   // Fetch (or refetch) one directory's children.
   const loadDir = useCallback(
@@ -128,14 +137,14 @@ export default function FilesBrowser({ app }: { app: ConsoleAppDetail }) {
           [path]: {
             entries: [],
             loading: false,
-            error: err instanceof Error ? err.message : "Failed to load.",
+            error: fileErrorMessage(err, t),
           },
         }));
       } finally {
         pending.delete(path);
       }
     },
-    [treeUrl],
+    [treeUrl, t],
   );
 
   const toggleDir = useCallback(
@@ -192,7 +201,7 @@ export default function FilesBrowser({ app }: { app: ConsoleAppDetail }) {
       {rootLoading && <WorkbenchSkeleton section="file-tree" />}
       {rootError && (
         <div style={{ padding: 14 }}>
-          <div role="alert"><TabError message={t(rootError)} /></div>
+          <div role="alert"><TabError message={rootError} /></div>
         </div>
       )}
 
@@ -222,7 +231,7 @@ export default function FilesBrowser({ app }: { app: ConsoleAppDetail }) {
                     )}
                     {expanded.has(r.entry.path) && dirs[r.entry.path]?.error && (
                       <div className="fs-read-error" style={{ marginInlineStart: Math.min(r.depth + 1, 7) * 14 }}>
-                        <div role="alert"><TabError message={t(dirs[r.entry.path].error!)} /></div>
+                        <div role="alert"><TabError message={dirs[r.entry.path].error!} /></div>
                         <button type="button" className="btn sm" aria-label={t("Retry opening {name}", { name: r.entry.name })}
                           onClick={(event) => {
                             const row = event.currentTarget.parentElement?.previousElementSibling;
@@ -364,6 +373,7 @@ function FileViewer({
   const [dirty, setDirty] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [discarding, setDiscarding] = useState(false);
+  const [unconfirmedSave, setUnconfirmedSave] = useState<string | null>(null);
 
   const fileUrl = useMemo(() => {
     const params = new URLSearchParams({ path });
@@ -385,11 +395,11 @@ function FileViewer({
       })
       .catch((err: unknown) => {
         if (ctrl.signal.aborted) return;
-        setError(err instanceof Error ? err.message : "Failed to load.");
+        setError(fileErrorMessage(err, t));
         setLoading(false);
       });
     return () => ctrl.abort();
-  }, [fileUrl, revision]);
+  }, [fileUrl, revision, t]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -406,13 +416,26 @@ function FileViewer({
   // Editing is only safe for whole, text files. A truncated buffer would drop
   // the file's tail on save; binary content cannot round-trip through the
   // utf-8 textarea. Both disable Save.
-  const canEdit = Boolean(file && pod && !loading && !error && !isBinary && !isTruncated);
+  const canEdit = Boolean(file && pod && !loading && !error && !isBinary && !isTruncated && !unconfirmedSave);
 
   async function save() {
-    await callConsole(`${base.replace("/api/console", "")}/filesystem/file`, {
-      method: "PUT",
-      body: { path, content: draft, ...(pod ? { pod } : {}) },
-    });
+    try {
+      await callConsole(`${base.replace("/api/console", "")}/filesystem/file`, {
+        method: "PUT",
+        redirect: "error",
+        body: { path, content: draft, ...(pod ? { pod } : {}) },
+      });
+    } catch (error) {
+      if (error instanceof ConsoleResponseError && (error.status === 503 && error.requestID ||
+        error.status >= 400 && error.status < 500 && error.status !== 408 && error.code !== FILESYSTEM_OUTCOME_UNKNOWN)) {
+        throw new Error(fileErrorMessage(error, t));
+      }
+      const id = error instanceof ConsoleResponseError ? error.requestID : undefined;
+      const warning = t(FILESYSTEM_OUTCOME_MESSAGE);
+      setUnconfirmedSave(id ? `${warning} ${t("Request ID: {id}", { id })}` : warning);
+      setConfirming(false);
+      return;
+    }
     setConfirming(false);
     setDirty(false);
     // Reflect the saved content as the new baseline.
@@ -449,10 +472,11 @@ function FileViewer({
       </div>
 
       <div className="fs-pane">
+        {unconfirmedSave && <div role="alert"><TabError message={unconfirmedSave} /></div>}
         {loading && <WorkbenchSkeleton section="file" />}
         {error && (
           <div className="fs-read-error">
-            <div role="alert"><TabError message={t(error)} /></div>
+            <div role="alert"><TabError message={error} /></div>
             <button type="button" className="btn sm" onClick={() => setRevision((previous) => previous + 1)}>{t("Retry")}</button>
           </div>
         )}
