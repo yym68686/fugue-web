@@ -1255,7 +1255,7 @@ export interface paths {
   "/v1/apps/import-image": {
     /**
      * Import Image App
-     * @description Explicit PostgreSQL resources or runtime_resources require a platform administrator credential. A child-manager workload credential may import only into its assigned project. The created app belongs to that manager for application-level authorization and does not inherit an identity grant.
+     * @description Explicit PostgreSQL resources or runtime_resources require a platform administrator credential. A child-manager workload credential may import only into its assigned project. It may provision new app-owned storage, but may not select an existing claim or shared project storage. The created app belongs to that manager for application-level authorization and does not inherit an identity grant.
      */
     post: operations["importImageApp"];
   };
@@ -16596,6 +16596,33 @@ export interface components {
     };
   };
   responses: {
+    /** @description The isolated filesystem capability or required audit persistence is unavailable. This response does not report a dispatched mutation. */
+    FilesystemUnavailable: {
+      headers: {
+        "X-Request-ID": components["headers"]["FilesystemRequestID"];
+      };
+      content: {
+        "application/json": components["schemas"]["ErrorResponse"];
+      };
+    };
+    /** @description File request conflicts with current state. Code filesystem_outcome_unknown means a dispatched mutation may already have happened. Do not replay; inspect the audit and target. */
+    FilesystemConflict: {
+      headers: {
+        "X-Request-ID": components["headers"]["FilesystemRequestID"];
+      };
+      content: {
+        "application/json": components["schemas"]["ErrorResponse"];
+      };
+    };
+    /** @description File request rejected. Authorized and policy-denied requests include a request ID; authentication failures may not. */
+    FilesystemError: {
+      headers: {
+        "X-Request-ID": components["headers"]["FilesystemRequestID"];
+      };
+      content: {
+        "application/json": components["schemas"]["ErrorResponse"];
+      };
+    };
     /** @description Another object storage management operation holds the lock. No mutation was performed by this request; retry after the indicated delay. Other state conflicts may also return 409 with retryable false. */
     ObjectStorageBusy: {
       headers: {
@@ -16691,7 +16718,10 @@ export interface components {
     DataTransferIdPathParam: string;
   };
   requestBodies: never;
-  headers: never;
+  headers: {
+    /** @description Server-generated audit correlation. Present for file requests that reached authenticated authorization, never a credential or idempotency key. */
+    FilesystemRequestID: string;
+  };
   pathItems: never;
 }
 
@@ -22246,7 +22276,7 @@ export interface operations {
   };
   /**
    * Import Image App
-   * @description Explicit PostgreSQL resources or runtime_resources require a platform administrator credential. A child-manager workload credential may import only into its assigned project. The created app belongs to that manager for application-level authorization and does not inherit an identity grant.
+   * @description Explicit PostgreSQL resources or runtime_resources require a platform administrator credential. A child-manager workload credential may import only into its assigned project. It may provision new app-owned storage, but may not select an existing claim or shared project storage. The created app belongs to that manager for application-level authorization and does not inherit an identity grant.
    */
   importImageApp: {
     requestBody?: {
@@ -22261,6 +22291,7 @@ export interface operations {
           "application/json": components["schemas"]["ImportImageResponse"];
         };
       };
+      403: components["responses"]["ErrorResponse"];
       default: components["responses"]["ErrorResponse"];
     };
   };
@@ -25211,11 +25242,15 @@ export interface operations {
     responses: {
       /** @description Successful response */
       200: {
+        headers: {
+          "X-Request-ID": components["headers"]["FilesystemRequestID"];
+        };
         content: {
           "application/json": components["schemas"]["AppFilesystemTreeResponse"];
         };
       };
-      default: components["responses"]["ErrorResponse"];
+      503: components["responses"]["FilesystemUnavailable"];
+      default: components["responses"]["FilesystemError"];
     };
   };
   /**
@@ -25237,11 +25272,15 @@ export interface operations {
     responses: {
       /** @description Successful response */
       200: {
+        headers: {
+          "X-Request-ID": components["headers"]["FilesystemRequestID"];
+        };
         content: {
           "application/json": components["schemas"]["AppFilesystemFileResponse"];
         };
       };
-      default: components["responses"]["ErrorResponse"];
+      503: components["responses"]["FilesystemUnavailable"];
+      default: components["responses"]["FilesystemError"];
     };
   };
   /**
@@ -25266,11 +25305,16 @@ export interface operations {
     responses: {
       /** @description Successful response */
       200: {
+        headers: {
+          "X-Request-ID": components["headers"]["FilesystemRequestID"];
+        };
         content: {
           "application/json": components["schemas"]["AppFilesystemMutationResponse"];
         };
       };
-      default: components["responses"]["ErrorResponse"];
+      409: components["responses"]["FilesystemConflict"];
+      503: components["responses"]["FilesystemUnavailable"];
+      default: components["responses"]["FilesystemError"];
     };
   };
   /**
@@ -25295,11 +25339,16 @@ export interface operations {
     responses: {
       /** @description Successful response */
       201: {
+        headers: {
+          "X-Request-ID": components["headers"]["FilesystemRequestID"];
+        };
         content: {
           "application/json": components["schemas"]["AppFilesystemMutationResponse"];
         };
       };
-      default: components["responses"]["ErrorResponse"];
+      409: components["responses"]["FilesystemConflict"];
+      503: components["responses"]["FilesystemUnavailable"];
+      default: components["responses"]["FilesystemError"];
     };
   };
   /**
@@ -25321,11 +25370,16 @@ export interface operations {
     responses: {
       /** @description Successful response */
       200: {
+        headers: {
+          "X-Request-ID": components["headers"]["FilesystemRequestID"];
+        };
         content: {
           "application/json": components["schemas"]["AppFilesystemMutationResponse"];
         };
       };
-      default: components["responses"]["ErrorResponse"];
+      409: components["responses"]["FilesystemConflict"];
+      503: components["responses"]["FilesystemUnavailable"];
+      default: components["responses"]["FilesystemError"];
     };
   };
   /** Rebuild App */
