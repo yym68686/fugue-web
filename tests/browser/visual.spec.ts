@@ -315,6 +315,7 @@ for (const width of widths) {
         await expect(page.getByRole("heading", { name: "Storage maintenance jobs" })).toBeVisible();
       }
       if (route === "/admin/cluster") {
+        await expect(page.locator(".phead .meta")).toHaveCount(0);
         const table = page.locator(".tbl-cluster");
         await expect(table.locator("tbody .node-nm").first()).toBeVisible();
         await expect(table.getByRole("columnheader", { name: useChinese ? "国家／地区" : "Country / region" })).toBeVisible();
@@ -1190,7 +1191,7 @@ test("admin service inventory compares resources, filters by email, and opens de
 });
 
 test("admin services loading mirrors the inventory without interactive controls", async ({ page }) => {
-  test.skip(!hasFixture || Number(process.env.FUGUE_TEST_SKELETON_DELAY_MS) < 1800, "Requires delayed inventory");
+  test.skip(!hasFixture || Number(process.env.FUGUE_TEST_SKELETON_DELAY_MS ?? 0) < 1800, "Requires delayed inventory");
   await signIn(page, true, "en", "light");
   await page.setViewportSize({ width: 320, height: 760 });
   await page.emulateMedia({ reducedMotion: "reduce" });

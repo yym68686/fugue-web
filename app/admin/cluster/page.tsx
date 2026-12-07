@@ -44,9 +44,6 @@ export default withPageTiming('/admin/cluster', async function AdminClusterPage(
     const s = n.status.toLowerCase();
     return s === 'ready' || s === 'active';
   }).length;
-  const regions = Array.from(
-    new Set(nodes.map((n) => n.region).filter((r): r is string => Boolean(r))),
-  );
   const avgCpu = avg(nodes.map((n) => n.cpu?.usage_percent));
   const avgMem = avg(nodes.map((n) => n.memory?.usage_percent));
   const avgDisk = avg(nodes.map((n) => n.ephemeral_storage?.usage_percent));
@@ -57,12 +54,6 @@ export default withPageTiming('/admin/cluster', async function AdminClusterPage(
         <div className="phead">
           <div>
             <h1>{t('Cluster')}</h1>
-            <div className="meta">
-              <span>
-                <span className={`dot ${!nodes.length ? 'idle' : ready === nodes.length ? 'ok' : 'warn'}`} aria-hidden="true" /> {t('{ready}/{total} ready', { ready, total: nodes.length })}
-              </span>
-              <span>{t('{count} regions', { count: regions.length })}</span>
-            </div>
           </div>
         </div>
 

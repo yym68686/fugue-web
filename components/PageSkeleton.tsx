@@ -12,7 +12,7 @@ const pages = {
   billing: { title: "Billing", action: 100 },
   keys: { title: "Access keys", meta: 84, action: 94 },
   servers: { title: "Server nodes", action: 122 },
-  cluster: { title: "Cluster", meta: 160 },
+  cluster: { title: "Cluster" },
   services: { title: "All services", meta: 205 },
   users: { title: "User management", meta: 245 },
   "admin-storage": { title: "Platform object storage", action: 126 },

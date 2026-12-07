@@ -1097,8 +1097,6 @@ export const zhCN = {
 
   // --- admin: cluster / services / users ---
   "Requested {pct}": "请求 {pct}",
-  "{ready}/{total} ready": "{ready}/{total} 就绪",
-  "{count} regions": "{count} 个区域",
   Nodes: "节点",
   Ready: "就绪",
   "Cluster CPU": "集群 CPU",
