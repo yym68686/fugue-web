@@ -1894,21 +1894,21 @@ export interface paths {
   "/v1/apps/{id}/workload-identity/token": {
     /**
      * Issue a revocable application workload credential
-     * @description Requires a tenant credential with apikey.write or platform administration. A credential is valid for the current application identity generation only. Self mode exposes only own safe status metadata. Child managers may additionally import and manage applications they created through image import; they do not inherit access to existing siblings or grant identity to children. No workload credential authorizes filesystem or environment access.
+     * @description Requires a tenant credential with apikey.write or platform administration. A credential is valid for the current application identity generation only. Self mode exposes safe application status metadata and read access to the application's own enrolled business storage. Child managers may additionally import and manage applications they created through image import. Workload credentials cannot access another app's files, read runtime environment variables, mutate files, or grant workload identities.
      */
     post: operations["issueAppWorkloadIdentity"];
   };
   "/v1/apps/{id}/filesystem/tree": {
     /**
      * Get App Filesystem Tree
-     * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Browsing requires an isolated business-volume executor. Without one the API returns 503 without executing a command in the application or its legacy workspace container. Runtime, credential and platform paths and symbolic links are not accessible.
+     * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Browsing requires app.read and an enrolled ReadWriteOncePod CSI business volume on a specific Pod. A workload identity can browse only its own app. If pod or path is omitted, the enrolled Pod or volume root is used. Unavailable enrollment or executor returns 503. Runtime, credential and platform paths and symbolic links are not accessible.
      */
     get: operations["getAppFilesystemTree"];
   };
   "/v1/apps/{id}/filesystem/file": {
     /**
      * Get App Filesystem File
-     * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Reads require an isolated business-volume executor; otherwise the API returns 503. Runtime, credential and platform paths and symbolic links are not accessible.
+     * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Reads require app.read and an enrolled ReadWriteOncePod CSI business volume on a specific Pod. A workload identity can read only its own app. If pod is omitted, the enrolled Pod is used. Unavailable enrollment or executor returns 503. Enrolled reads accept max_bytes up to 1048576. Runtime, credential and platform paths and symbolic links are not accessible.
      */
     get: operations["getAppFilesystemFile"];
     /**
@@ -13106,7 +13106,7 @@ export interface components {
       path: string;
       /** Format: int32 */
       depth: number;
-      /** @description Root path of the current filesystem scope. This is the selected persistent storage mount when browsing persisted storage, or / when browsing the live container filesystem. */
+      /** @description Container mount path of the enrolled business volume. */
       workspace_root: string;
       entries: components["schemas"]["AppFilesystemEntry"][];
     };
@@ -13114,7 +13114,7 @@ export interface components {
       component: string;
       pod: string;
       path: string;
-      /** @description Root path of the current filesystem scope. This is the selected persistent storage mount when browsing persisted storage, or / when browsing the live container filesystem. */
+      /** @description Container mount path of the enrolled business volume. */
       workspace_root: string;
       content: string;
       encoding: string;
@@ -25214,7 +25214,7 @@ export interface operations {
   };
   /**
    * Issue a revocable application workload credential
-   * @description Requires a tenant credential with apikey.write or platform administration. A credential is valid for the current application identity generation only. Self mode exposes only own safe status metadata. Child managers may additionally import and manage applications they created through image import; they do not inherit access to existing siblings or grant identity to children. No workload credential authorizes filesystem or environment access.
+   * @description Requires a tenant credential with apikey.write or platform administration. A credential is valid for the current application identity generation only. Self mode exposes safe application status metadata and read access to the application's own enrolled business storage. Child managers may additionally import and manage applications they created through image import. Workload credentials cannot access another app's files, read runtime environment variables, mutate files, or grant workload identities.
    */
   issueAppWorkloadIdentity: {
     parameters: {
@@ -25236,7 +25236,7 @@ export interface operations {
   };
   /**
    * Get App Filesystem Tree
-   * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Browsing requires an isolated business-volume executor. Without one the API returns 503 without executing a command in the application or its legacy workspace container. Runtime, credential and platform paths and symbolic links are not accessible.
+   * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Browsing requires app.read and an enrolled ReadWriteOncePod CSI business volume on a specific Pod. A workload identity can browse only its own app. If pod or path is omitted, the enrolled Pod or volume root is used. Unavailable enrollment or executor returns 503. Runtime, credential and platform paths and symbolic links are not accessible.
    */
   getAppFilesystemTree: {
     parameters: {
@@ -25266,7 +25266,7 @@ export interface operations {
   };
   /**
    * Get App Filesystem File
-   * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Reads require an isolated business-volume executor; otherwise the API returns 503. Runtime, credential and platform paths and symbolic links are not accessible.
+   * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Reads require app.read and an enrolled ReadWriteOncePod CSI business volume on a specific Pod. A workload identity can read only its own app. If pod is omitted, the enrolled Pod is used. Unavailable enrollment or executor returns 503. Enrolled reads accept max_bytes up to 1048576. Runtime, credential and platform paths and symbolic links are not accessible.
    */
   getAppFilesystemFile: {
     parameters: {
