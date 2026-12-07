@@ -7427,6 +7427,11 @@ export interface components {
       [key: string]: components["schemas"]["ServicePersistentStorageOverride"];
     };
     AppPersistentStorageSpec: {
+      /**
+       * @description Exclusive is for a managed workload with a dedicated volume whose Pods must never write concurrently during deployment. It allows at most one replica, uses stop-before-start deployment and rollback, and requires node-loss wait behavior and no explicit zero-downtime policy. Stop an existing app before changing this setting. Omission during a storage update preserves the current policy. A PATCH containing only writer_policy inside persistent_storage preserves the existing claim and mounts. Allow_overlap permits overlap where the storage class supports it, including for automatic right-sizing that needs a replacement Pod.
+       * @enum {string}
+       */
+      writer_policy?: "exclusive" | "allow_overlap";
       /** @enum {string} */
       mode?: "dedicated_pvc" | "movable_rwo";
       storage_path?: string;
@@ -22417,6 +22422,12 @@ export interface operations {
       };
       /** @description Invalid patch, including a persistent storage size smaller than the current allocation. No deploy operation is queued for a rejected shrink. */
       400: {
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The app must be stopped before changing its persistent storage writer policy. */
+      409: {
         content: {
           "application/json": components["schemas"]["ErrorResponse"];
         };
