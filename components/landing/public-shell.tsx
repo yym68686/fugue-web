@@ -17,7 +17,7 @@ export function PublicHeader({ locale, home = false }: { locale: Locale; home?: 
           <path d="M8 13 H24" stroke="#7DA8F5" strokeWidth="2" />
           <path d="M2 18 H18" stroke="#326CE5" strokeWidth="2" opacity=".55" />
         </svg>
-        <b>fugue</b><span className="lp-badge">CLOUD</span>
+        <b className="fugue-wordmark">Fugue</b>
       </a>
       <nav className="lp-nav" aria-label={text("Main navigation", "主导航")}>
         {home && <a href="#how">{text("How it works", "工作原理")}</a>}

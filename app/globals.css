@@ -232,26 +232,15 @@ button {
   display: block;
 }
 
-.brand .name {
+.fugue-wordmark {
+  font-family: var(--font-fugue-wordmark), var(--sans);
   font-weight: 700;
-  font-size: 16px;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.04em;
 }
 
-.brand .name b {
+.brand .fugue-wordmark {
   color: var(--accent-fg);
-  font-weight: 700;
-}
-
-.brand .badge {
-  font-family: var(--mono);
-  font-size: 9.5px;
-  letter-spacing: 0.1em;
-  color: var(--muted);
-  border: 1px solid var(--line-2);
-  border-radius: 3px;
-  padding: 1px 5px;
-  margin-left: 2px;
+  font-size: 16px;
 }
 
 .top-spacer {
@@ -1287,23 +1276,6 @@ button {
   font-size: 15px;
 }
 
-.auth-brand b {
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.auth-brand .badge {
-  font-family: var(--mono);
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  color: var(--accent-fg);
-  border: 1px solid var(--accent-line);
-  background: var(--accent-dim);
-  padding: 2px 7px;
-  border-radius: 999px;
-  text-transform: uppercase;
-}
-
 .auth-main {
   display: grid;
   justify-items: start;
@@ -1497,20 +1469,6 @@ button {
   color: var(--fg);
   text-decoration: none;
 }
-.lp-brand b {
-  font-family: var(--sans);
-  letter-spacing: 0.2px;
-}
-.lp-badge {
-  font-family: var(--mono);
-  font-size: 9.5px;
-  letter-spacing: 1.5px;
-  color: var(--accent-fg);
-  border: 1px solid var(--accent-line);
-  border-radius: 3px;
-  padding: 2px 5px;
-}
-
 .lp-nav {
   display: flex;
   align-items: center;

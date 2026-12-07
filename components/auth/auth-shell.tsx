@@ -10,10 +10,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
             <path d="M8 13 H24" stroke="#7DA8F5" strokeWidth="2" strokeLinecap="round" />
             <path d="M2 18 H18" stroke="#326CE5" strokeWidth="2" strokeLinecap="round" opacity=".55" />
           </svg>
-          <span>
-            <b>fugue</b>
-          </span>
-          <span className="badge">CLOUD</span>
+          <b className="fugue-wordmark">Fugue</b>
         </a>
 
         {children}
