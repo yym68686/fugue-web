@@ -1901,33 +1901,33 @@ export interface paths {
   "/v1/apps/{id}/filesystem/tree": {
     /**
      * Get App Filesystem Tree
-     * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Browsing runs through an isolated, digest-verified static helper inside the app workspace sidecar and is restricted to non-secret persistent business storage mounts. Workload credentials may read only their own app or directly created children (child_manager) and cannot access siblings. Runtime, credential, container rootfs, platform paths, hard links, and symbolic links are not accessible.
+     * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Workload credentials always run through an isolated, digest-verified static helper inside the app workspace sidecar, are restricted to non-secret persistent business storage mounts on their own app or directly created children (child_manager), and cannot access siblings or container rootfs. Tenant and platform admin credentials use the isolated workspace sidecar for non-secret persistent business storage mounts and may browse non-protected live container rootfs paths on stateless apps or outside persistent mounts. Protected runtime, credential, secret, platform state paths, and symbolic links are blocked.
      */
     get: operations["getAppFilesystemTree"];
   };
   "/v1/apps/{id}/filesystem/file": {
     /**
      * Get App Filesystem File
-     * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Reads run through an isolated, digest-verified static helper inside the app workspace sidecar and are restricted to non-secret persistent business storage mounts. Workload credentials may read only their own app or directly created children (child_manager) and cannot access siblings. Runtime, credential, container rootfs, platform paths, hard links, and symbolic links are not accessible.
+     * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Workload credentials always run through an isolated, digest-verified static helper inside the app workspace sidecar, are restricted to non-secret persistent business storage mounts on their own app or directly created children (child_manager), and cannot access siblings or container rootfs. Tenant and platform admin credentials use the isolated workspace sidecar for non-secret persistent business storage mounts and may read non-protected live container rootfs paths on stateless apps or outside persistent mounts. Protected runtime, credential, secret, platform state paths, and symbolic links are blocked.
      */
     get: operations["getAppFilesystemFile"];
     /**
      * Put App Filesystem File
-     * @description An authenticated request receives a server-generated X-Request-ID. No mutation is dispatched without an isolated business-volume executor or if audit start cannot be persisted (503). A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target and audit records before retrying.
+     * @description An authenticated request receives a server-generated X-Request-ID. No mutation is dispatched if the filesystem executor is unavailable or if audit start cannot be persisted (503). Workload credentials are restricted to non-secret persistent business storage via the isolated workspace sidecar on their own app or directly created children (child_manager). Tenant and platform admin credentials use the isolated workspace sidecar for persistent business storage and may mutate non-protected live container paths with app.write or app.deploy scope. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target and audit records before retrying.
      */
     put: operations["putAppFilesystemFile"];
   };
   "/v1/apps/{id}/filesystem/directory": {
     /**
      * Create App Filesystem Directory
-     * @description An authenticated request receives a server-generated X-Request-ID. No mutation is dispatched without an isolated business-volume executor or if audit start cannot be persisted (503). A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target and audit records before retrying.
+     * @description An authenticated request receives a server-generated X-Request-ID. No mutation is dispatched if the filesystem executor is unavailable or if audit start cannot be persisted (503). Workload credentials are restricted to non-secret persistent business storage via the isolated workspace sidecar on their own app or directly created children (child_manager). Tenant and platform admin credentials use the isolated workspace sidecar for persistent business storage and may mutate non-protected live container paths with app.write or app.deploy scope. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target and audit records before retrying.
      */
     post: operations["createAppFilesystemDirectory"];
   };
   "/v1/apps/{id}/filesystem": {
     /**
      * Delete App Filesystem Path
-     * @description An authenticated request receives a server-generated X-Request-ID. No mutation is dispatched without an isolated business-volume executor or if audit start cannot be persisted (503). A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target and audit records before retrying.
+     * @description An authenticated request receives a server-generated X-Request-ID. No mutation is dispatched if the filesystem executor is unavailable or if audit start cannot be persisted (503). Workload credentials are restricted to non-secret persistent business storage via the isolated workspace sidecar on their own app or directly created children (child_manager). Tenant and platform admin credentials use the isolated workspace sidecar for persistent business storage and may mutate non-protected live container paths with app.write or app.deploy scope. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target and audit records before retrying.
      */
     delete: operations["deleteAppFilesystemPath"];
   };
@@ -25236,7 +25236,7 @@ export interface operations {
   };
   /**
    * Get App Filesystem Tree
-   * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Browsing runs through an isolated, digest-verified static helper inside the app workspace sidecar and is restricted to non-secret persistent business storage mounts. Workload credentials may read only their own app or directly created children (child_manager) and cannot access siblings. Runtime, credential, container rootfs, platform paths, hard links, and symbolic links are not accessible.
+   * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Workload credentials always run through an isolated, digest-verified static helper inside the app workspace sidecar, are restricted to non-secret persistent business storage mounts on their own app or directly created children (child_manager), and cannot access siblings or container rootfs. Tenant and platform admin credentials use the isolated workspace sidecar for non-secret persistent business storage mounts and may browse non-protected live container rootfs paths on stateless apps or outside persistent mounts. Protected runtime, credential, secret, platform state paths, and symbolic links are blocked.
    */
   getAppFilesystemTree: {
     parameters: {
@@ -25266,7 +25266,7 @@ export interface operations {
   };
   /**
    * Get App Filesystem File
-   * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Reads run through an isolated, digest-verified static helper inside the app workspace sidecar and are restricted to non-secret persistent business storage mounts. Workload credentials may read only their own app or directly created children (child_manager) and cannot access siblings. Runtime, credential, container rootfs, platform paths, hard links, and symbolic links are not accessible.
+   * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Workload credentials always run through an isolated, digest-verified static helper inside the app workspace sidecar, are restricted to non-secret persistent business storage mounts on their own app or directly created children (child_manager), and cannot access siblings or container rootfs. Tenant and platform admin credentials use the isolated workspace sidecar for non-secret persistent business storage mounts and may read non-protected live container rootfs paths on stateless apps or outside persistent mounts. Protected runtime, credential, secret, platform state paths, and symbolic links are blocked.
    */
   getAppFilesystemFile: {
     parameters: {
@@ -25296,7 +25296,7 @@ export interface operations {
   };
   /**
    * Put App Filesystem File
-   * @description An authenticated request receives a server-generated X-Request-ID. No mutation is dispatched without an isolated business-volume executor or if audit start cannot be persisted (503). A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target and audit records before retrying.
+   * @description An authenticated request receives a server-generated X-Request-ID. No mutation is dispatched if the filesystem executor is unavailable or if audit start cannot be persisted (503). Workload credentials are restricted to non-secret persistent business storage via the isolated workspace sidecar on their own app or directly created children (child_manager). Tenant and platform admin credentials use the isolated workspace sidecar for persistent business storage and may mutate non-protected live container paths with app.write or app.deploy scope. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target and audit records before retrying.
    */
   putAppFilesystemFile: {
     parameters: {
@@ -25330,7 +25330,7 @@ export interface operations {
   };
   /**
    * Create App Filesystem Directory
-   * @description An authenticated request receives a server-generated X-Request-ID. No mutation is dispatched without an isolated business-volume executor or if audit start cannot be persisted (503). A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target and audit records before retrying.
+   * @description An authenticated request receives a server-generated X-Request-ID. No mutation is dispatched if the filesystem executor is unavailable or if audit start cannot be persisted (503). Workload credentials are restricted to non-secret persistent business storage via the isolated workspace sidecar on their own app or directly created children (child_manager). Tenant and platform admin credentials use the isolated workspace sidecar for persistent business storage and may mutate non-protected live container paths with app.write or app.deploy scope. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target and audit records before retrying.
    */
   createAppFilesystemDirectory: {
     parameters: {
@@ -25364,7 +25364,7 @@ export interface operations {
   };
   /**
    * Delete App Filesystem Path
-   * @description An authenticated request receives a server-generated X-Request-ID. No mutation is dispatched without an isolated business-volume executor or if audit start cannot be persisted (503). A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target and audit records before retrying.
+   * @description An authenticated request receives a server-generated X-Request-ID. No mutation is dispatched if the filesystem executor is unavailable or if audit start cannot be persisted (503). Workload credentials are restricted to non-secret persistent business storage via the isolated workspace sidecar on their own app or directly created children (child_manager). Tenant and platform admin credentials use the isolated workspace sidecar for persistent business storage and may mutate non-protected live container paths with app.write or app.deploy scope. A 409 with code filesystem_outcome_unknown means the change may already have happened; inspect the target and audit records before retrying.
    */
   deleteAppFilesystemPath: {
     parameters: {
