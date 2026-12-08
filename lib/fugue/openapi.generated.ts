@@ -1894,21 +1894,21 @@ export interface paths {
   "/v1/apps/{id}/workload-identity/token": {
     /**
      * Issue a revocable application workload credential
-     * @description Requires a tenant credential with apikey.write or platform administration. A credential is valid for the current application identity generation only. Self mode exposes only own safe status metadata. Child managers may additionally import and manage applications they created through image import; they do not inherit access to existing siblings or grant identity to children. No workload credential authorizes filesystem or environment access.
+     * @description Requires a tenant credential with apikey.write or platform administration. A credential is valid for the current application identity generation only. Self mode exposes own safe status metadata and read access to own isolated business storage. Child managers may additionally import and manage applications they created through image import, including isolated business storage operations on directly created children; they do not inherit access to existing siblings, environment variables, or identity issuance.
      */
     post: operations["issueAppWorkloadIdentity"];
   };
   "/v1/apps/{id}/filesystem/tree": {
     /**
      * Get App Filesystem Tree
-     * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Browsing requires an isolated business-volume executor. Without one the API returns 503 without executing a command in the application or its legacy workspace container. Runtime, credential and platform paths and symbolic links are not accessible.
+     * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Browsing runs through an isolated, digest-verified static helper inside the app workspace sidecar and is restricted to non-secret persistent business storage mounts. Workload credentials may read only their own app or directly created children (child_manager) and cannot access siblings. Runtime, credential, container rootfs, platform paths, hard links, and symbolic links are not accessible.
      */
     get: operations["getAppFilesystemTree"];
   };
   "/v1/apps/{id}/filesystem/file": {
     /**
      * Get App Filesystem File
-     * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Reads require an isolated business-volume executor; otherwise the API returns 503. Runtime, credential and platform paths and symbolic links are not accessible.
+     * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Reads run through an isolated, digest-verified static helper inside the app workspace sidecar and are restricted to non-secret persistent business storage mounts. Workload credentials may read only their own app or directly created children (child_manager) and cannot access siblings. Runtime, credential, container rootfs, platform paths, hard links, and symbolic links are not accessible.
      */
     get: operations["getAppFilesystemFile"];
     /**
@@ -25214,7 +25214,7 @@ export interface operations {
   };
   /**
    * Issue a revocable application workload credential
-   * @description Requires a tenant credential with apikey.write or platform administration. A credential is valid for the current application identity generation only. Self mode exposes only own safe status metadata. Child managers may additionally import and manage applications they created through image import; they do not inherit access to existing siblings or grant identity to children. No workload credential authorizes filesystem or environment access.
+   * @description Requires a tenant credential with apikey.write or platform administration. A credential is valid for the current application identity generation only. Self mode exposes own safe status metadata and read access to own isolated business storage. Child managers may additionally import and manage applications they created through image import, including isolated business storage operations on directly created children; they do not inherit access to existing siblings, environment variables, or identity issuance.
    */
   issueAppWorkloadIdentity: {
     parameters: {
@@ -25236,7 +25236,7 @@ export interface operations {
   };
   /**
    * Get App Filesystem Tree
-   * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Browsing requires an isolated business-volume executor. Without one the API returns 503 without executing a command in the application or its legacy workspace container. Runtime, credential and platform paths and symbolic links are not accessible.
+   * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Browsing runs through an isolated, digest-verified static helper inside the app workspace sidecar and is restricted to non-secret persistent business storage mounts. Workload credentials may read only their own app or directly created children (child_manager) and cannot access siblings. Runtime, credential, container rootfs, platform paths, hard links, and symbolic links are not accessible.
    */
   getAppFilesystemTree: {
     parameters: {
@@ -25266,7 +25266,7 @@ export interface operations {
   };
   /**
    * Get App Filesystem File
-   * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Reads require an isolated business-volume executor; otherwise the API returns 503. Runtime, credential and platform paths and symbolic links are not accessible.
+   * @description An authenticated request receives a server-generated X-Request-ID for audit lookup. Reads run through an isolated, digest-verified static helper inside the app workspace sidecar and are restricted to non-secret persistent business storage mounts. Workload credentials may read only their own app or directly created children (child_manager) and cannot access siblings. Runtime, credential, container rootfs, platform paths, hard links, and symbolic links are not accessible.
    */
   getAppFilesystemFile: {
     parameters: {
