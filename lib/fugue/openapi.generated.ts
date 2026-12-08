@@ -1932,7 +1932,10 @@ export interface paths {
     delete: operations["deleteAppFilesystemPath"];
   };
   "/v1/apps/{id}/rebuild": {
-    /** Rebuild App */
+    /**
+     * Rebuild App
+     * @description Rebuild from the app's configured origin. An image_ref override is accepted only for a docker-image origin. For other origins a non-null image_ref returns 400 before an operation is queued.
+     */
     post: operations["rebuildApp"];
   };
   "/v1/apps/{id}/deploy": {
@@ -3042,6 +3045,10 @@ export interface components {
       category?: string;
       retryable?: boolean;
       details?: {
+        /** @description Dot-separated request field paths that conflict with Fugue-managed resources or policy. */
+        conflicting_fields?: string[];
+        /** @description Dot-separated request field paths to omit to use the Fugue-managed allocation and policy. */
+        omit_fields?: string[];
         [key: string]: unknown;
       };
     };
@@ -13161,6 +13168,7 @@ export interface components {
     };
     RebuildAppRequest: {
       branch?: string;
+      /** @description Replacement image reference. Supported only for an app with a docker-image origin. */
       image_ref?: string;
       source_dir?: string;
       dockerfile_path?: string;
@@ -16646,6 +16654,12 @@ export interface components {
         /** @description Suggested delay in seconds when a trusted heartbeat admission lock is busy. */
         "Retry-After"?: number;
       };
+      content: {
+        "application/json": components["schemas"]["ErrorResponse"];
+      };
+    };
+    /** @description The caller lacks permission or the request conflicts with Fugue-managed resources. For resource conflicts, details.conflicting_fields identifies the mismatches and details.omit_fields identifies which fields to omit. Omitting the listed fields preserves the platform allocation and policy on existing apps. */
+    AppResourceForbidden: {
       content: {
         "application/json": components["schemas"]["ErrorResponse"];
       };
@@ -22172,6 +22186,7 @@ export interface operations {
           };
         };
       };
+      403: components["responses"]["AppResourceForbidden"];
       default: components["responses"]["ErrorResponse"];
     };
   };
@@ -22856,6 +22871,7 @@ export interface operations {
           "application/json": components["schemas"]["AppReleaseResponse"];
         };
       };
+      403: components["responses"]["AppResourceForbidden"];
       default: components["responses"]["ErrorResponse"];
     };
   };
@@ -25393,7 +25409,10 @@ export interface operations {
       default: components["responses"]["FilesystemError"];
     };
   };
-  /** Rebuild App */
+  /**
+   * Rebuild App
+   * @description Rebuild from the app's configured origin. An image_ref override is accepted only for a docker-image origin. For other origins a non-null image_ref returns 400 before an operation is queued.
+   */
   rebuildApp: {
     parameters: {
       path: {
@@ -25412,6 +25431,7 @@ export interface operations {
           "application/json": components["schemas"]["AppRebuildResponse"];
         };
       };
+      400: components["responses"]["ErrorResponse"];
       default: components["responses"]["ErrorResponse"];
     };
   };
@@ -25438,6 +25458,7 @@ export interface operations {
         };
       };
       400: components["responses"]["ErrorResponse"];
+      403: components["responses"]["AppResourceForbidden"];
       default: components["responses"]["ErrorResponse"];
     };
   };
