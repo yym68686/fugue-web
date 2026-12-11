@@ -384,7 +384,7 @@ export default function RuntimeAccessEditor({
           )}
           {capabilities.sharing && (
             <form
-              className="server-inline"
+              className="field"
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (busy) return;

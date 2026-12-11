@@ -42,6 +42,10 @@ function nodeView(node: NodeView): NodeView {
       service_type: w.service_type,
       namespace: w.namespace,
       pod_count: w.pod_count,
+      requested_cpu_millicores: w.requested_cpu_millicores,
+      used_cpu_millicores: w.used_cpu_millicores,
+      requested_memory_bytes: w.requested_memory_bytes,
+      used_memory_bytes: w.used_memory_bytes,
       pods: w.pods?.map((p) => ({ name: p.name, phase: p.phase })),
     })),
   };

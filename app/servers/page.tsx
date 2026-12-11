@@ -1,5 +1,4 @@
 import AppLayout from "@/components/AppLayout";
-import ConnectNodeButton from "@/components/servers/ConnectNodeButton";
 import ServersPanel from "@/components/servers/ServersPanel";
 import { requireActivePageSession } from "@/lib/auth/page-access";
 import { getRequestI18n } from "@/lib/i18n/server";
@@ -18,22 +17,13 @@ export default withPageTiming("/servers", async function ServersPage() {
   return (
     <AppLayout>
       <div className="page">
-        <div className="phead">
-          <div>
-            <h1>{t("Server nodes")}</h1>
-          </div>
-          {workspace && (
-            <div className="actions">
-              <ConnectNodeButton />
-            </div>
-          )}
-        </div>
         {snapshot ? (
           <ServersPanel snapshot={snapshot} />
         ) : (
-          <p className="wb-alert err">
-            {t("Your workspace is not ready yet.")}
-          </p>
+          <>
+            <div className="phead"><div><h1>{t("Server nodes")}</h1></div></div>
+            <p className="wb-alert err" role="alert">{t("Your workspace is not ready yet.")}</p>
+          </>
         )}
       </div>
     </AppLayout>

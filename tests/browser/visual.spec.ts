@@ -391,6 +391,42 @@ for (const width of widths) {
   });
 }
 
+test("server records expose workload measurements and keep filters and focus", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await signIn(page, false, "en", "light");
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto("/servers");
+  const inventory = page.getByRole("region", { name: "Server inventory" });
+  await expect(inventory.getByRole("columnheader", { name: "Country / region" })).toBeVisible();
+  await expect(inventory.getByRole("button", { name: /Details|Explanation/ })).toHaveCount(0);
+  await expect(inventory.getByText("Germany")).toBeVisible();
+  await noPageOverflow(page);
+  expect(await inventory.evaluate(el => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+  const filter = page.getByRole("button", { name: "Filters", exact: true });
+  await filter.click();
+  await page.getByLabel("Server ownership", { exact: true }).selectOption("owned");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(inventory.getByText("Fixture shared server")).toHaveCount(0);
+  const server = inventory.getByRole("button", { name: "Fixture owned server" });
+  await server.click();
+  const dialog = page.getByRole("dialog", { name: "Fixture owned server" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("tab", { name: "Overview" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("tab", { name: "Workloads" })).toBeFocused();
+  await dialog.getByRole("button", { name: "CPU requested" }).click();
+  await expect(dialog.getByRole("row").nth(1)).toContainText("fixture-cluster-workload");
+  await expect(dialog.getByRole("row", { name: /idle-app/ }).getByRole("cell", { name: "0", exact: true })).toHaveCount(2);
+  await expect(dialog.getByRole("row", { name: /pending-app/ }).getByRole("cell", { name: "—", exact: true })).toHaveCount(2);
+  await page.mouse.click(1, 1);
+  await expect(dialog).toHaveCount(0);
+  await expect(server).toBeFocused();
+  await page.getByRole("searchbox", { name: "Search servers" }).fill("nothing-matches");
+  await expect(page.getByText("No matching servers.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(inventory.getByText("Fixture shared server")).toBeVisible();
+});
+
 test("admin users open details directly and retain billing controls and disk breakdowns", async ({ page }) => {
   test.skip(!hasFixture, "Requires the local visual fixture");
   await signIn(page, true, "en", "dark");

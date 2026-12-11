@@ -11,7 +11,7 @@ const pages = {
   "new-project": { title: "New project", action: 112 },
   billing: { title: "Billing", action: 100 },
   keys: { title: "Access keys", meta: 84, action: 94 },
-  servers: { title: "Server nodes", action: 122 },
+  servers: { title: "Server nodes", meta: 80 },
   cluster: { title: "Cluster" },
   services: { title: "All services", meta: 205 },
   users: { title: "User management", meta: 245 },
@@ -102,24 +102,8 @@ function KeyRows({ nodeKeys = false }: { nodeKeys?: boolean }) {
 function ServerInventory() {
   return (
     <>
-      <div className="server-toolbar">
-        <Bone width={60} size="heading" />
-        <div className="meta sk-inline"><Bone width={82} /><Bone width={71} /></div>
-        <Bone width={74} size="button" />
-        <div className="server-filters"><Bone width={400} size="field" className="server-search" /><Bone width={207} size="field" /></div>
-      </div>
-      <div className="panel">
-        {[0, 1].map(i => (
-          <div className="server-card sk-stagger" key={i}>
-            <div className="server-card-header">
-              <div className="server-heading sk-stack"><Bone width={150} size="heading" /><Bone width={188} size="hint" /></div>
-              <Bone width={54} size="chip" /><Bone width={68} size="button" />
-              <div className="server-resource-summary">
-                {[44, 68, 51].map(width => <div className="sk-stack" key={width}><Bone width={width} size="hint" /><Bone size="bar" /></div>)}
-              </div>
-            </div>
-          </div>
-        ))}
+      <div className="panel servers-inventory">
+        <TableSkeleton columns={["text", "text", "text", "chip", "chip", "bar", "bar", "bar"]} className="tbl-cluster" />
       </div>
       <PanelSkeleton><KeyRows nodeKeys /></PanelSkeleton>
     </>
@@ -233,7 +217,7 @@ export async function PageLoadingContent({ page }: { page: Page }) {
           <Bone width={91} size="hint" />
         </div>
       )}
-      <div className={page === "users" ? "phead users-header" : "phead"}>
+      <div className={page === "users" ? "phead users-header" : page === "servers" ? "phead servers-header" : "phead"}>
         <div className="sk-stack sk-page-heading">
           <Bone width={page === "users" ? 205 : page === "project" ? 212 : 265} size="title" />
           {meta && <Bone width={meta} size="line" />}
@@ -242,6 +226,12 @@ export async function PageLoadingContent({ page }: { page: Page }) {
         {page === "users" && <div className="actions users-controls">
           <div className="services-search"><Bone size="field" /></div>
           <Bone width={62} size="button" />
+        </div>}
+        {page === "servers" && <div className="actions servers-controls">
+          <div className="services-search"><Bone size="field" /></div>
+          <Bone width={62} size="button" />
+          <Bone width={34} size="button" />
+          <Bone width={122} size="button" />
         </div>}
       </div>
       <PageBody page={page} />

@@ -71,7 +71,6 @@
 .sk-file-tree .fs-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; padding: 7px 12px; }
 .sk-file-size { justify-self: end; }
 .sk-tabs .tab .sk { display: block; }
-.server-filters .sk.server-search { flex: 1 1 144px; }
 
 @media (max-width: 860px) {
   .sk-files .sk-file-preview { display: none; }
@@ -81,6 +80,5 @@
   .sk-table:not(.admin-users-table) :is(th, td) { padding-inline: 8px; }
   .sk-table.domains-table td { height: auto; }
   .sk-region .kvedit-row > .sk-field:first-child { grid-column: 1 / -1; }
-  .sk-region .server-filters > .sk-field { flex-basis: 100%; }
   .sk-region .sk-page-heading { gap: 10px; }
 }

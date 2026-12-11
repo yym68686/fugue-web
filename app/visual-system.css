@@ -266,9 +266,37 @@ th[aria-sort="descending"] .cluster-workload-sort { text-decoration: underline; 
 .payment-disclosure { flex-basis: 100%; text-align: start; }
 .app-mail :is(code, .form-row > span) { overflow-wrap: anywhere; }
 .image-reference-button { max-width: 100%; overflow-wrap: anywhere; white-space: normal; text-align: start; }
-.server-toolbar > .meta { flex-wrap: wrap; margin-inline-end: auto; gap: var(--space-3); color: var(--muted); }
-.server-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); width: 100%; }
-.server-filters .input { flex: 1 1 144px; min-width: 0; max-width: none; }
+.phead.servers-header { gap: var(--space-4); }
+.phead .servers-controls { width: min(100%, 500px); gap: var(--space-2); justify-content: flex-end; align-items: center; }
+.servers-controls .services-search { max-inline-size: none; flex-basis: 150px; }
+.servers-controls :is(.btn, .input, .sk-button) { min-block-size: 38px; }
+.servers-controls :is(.btn, .sk-button) { flex-shrink: 0; white-space: nowrap; }
+.servers-inventory + .server-key-list { margin-block-start: var(--space-4); }
+.servers-inventory.empty { display: grid; justify-items: center; gap: var(--space-2); }
+.server-keys { list-style: none; padding: 0; margin: 0; }
+.server-key-meta { display: flex; gap: var(--space-1) var(--space-3); flex-wrap: wrap; }
+.server-detail-dialog .modal-h h3 { min-width: 0; overflow-wrap: anywhere; }
+.server-detail-dialog .modal-b, .server-detail-tabpanel { min-width: 0; }
+.server-detail-tabs { margin-block-end: var(--space-4); }
+.server-overview { display: grid; gap: var(--space-4); }
+.server-overview > .wb-alert { margin: 0; }
+.server-detail-table :is(th, td) { white-space: nowrap; vertical-align: middle; }
+.server-facts { margin: 0; }
+.server-facts > div { display: grid; gap: var(--space-1); padding-block: var(--space-2); border-bottom: 1px solid var(--line); }
+.server-facts dt { color: var(--muted); font-size: 12px; }
+.server-facts dd { margin: 0; overflow-wrap: anywhere; }
+.server-facts .cluster-role-chips { flex-wrap: wrap; }
+.server-detail-dialog .server-access { display: grid; gap: var(--space-3); margin: 0; border: 0; }
+.server-detail-dialog .server-form-grid { grid-template-columns: minmax(0, 1fr); }
+.server-detail-dialog .server-pricing { padding: 0; border: 0; margin: 0; }
+.server-detail-dialog .server-access form.field { justify-items: start; }
+.server-detail-dialog .server-access form.field .input { width: 100%; }
+@media (max-width: 768px) {
+  .phead .servers-controls { width: 100%; justify-content: flex-start; }
+}
+@media (max-width: 420px) {
+  .servers-controls .services-search { flex-basis: 100%; }
+}
 .server-key-row.row-item { grid-template-columns: minmax(0, 1fr) auto; }
 .server-key-row :is(.nm, .sub) { flex-wrap: wrap; overflow-wrap: anywhere; }
 .runtime-picker, .runtime-picker select { min-width: 0; max-width: 100%; }
@@ -342,8 +370,6 @@ th[aria-sort="descending"] .cluster-workload-sort { text-decoration: underline; 
   .billing-events :is(td, th) { padding-inline: var(--space-1); overflow-wrap: anywhere; }
   .billing-events .chip { max-width: 100%; white-space: normal; }
   .billing-mobile-detail { display: block; }
-  .server-card .server-resource-summary { grid-template-columns: minmax(0, 1fr); }
-  .server-card .server-heading { flex-basis: calc(100% - 124px); }
   .domains-table, .domains-table tbody { display: block; }
   .domains-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .domains-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto; align-items: start; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--line); }

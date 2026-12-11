@@ -284,7 +284,7 @@ createServer(async (req, res) => {
     case "/v1/apps/fixture-app/observability/metrics/summary": body = { source: { available: false, reason: "No synthetic metrics for this interval" }, metrics: [] }; break;
     case "/v1/apps/fixture-app/observability/requests": body = { source: { available: true }, requests: [{ method: "GET", route: "/long-audit-route/isolated-browser-fixture", status: 200, request_id: "fixture-request-01", trace_id: "fixture-trace-01", duration_ms: 72 }] }; break;
     case "/v1/cluster/nodes": body = { cluster_nodes: [
-      node,
+      { ...node, observed_at: new Date().toISOString(), conditions: { Ready: { status: "True" } } },
       { name: "node-inventory", region: "US", roles: [], status: "Ready", workloads: [
         { kind: "app", id: "fixture-inventory-app", name: "inventory-worker", tenant_id: "fixture-tenant-0", pod_count: 2 },
         { kind: "backing_service", id: "fixture-inventory-db", name: "inventory-db", tenant_id: "fixture-tenant-1", pod_count: 1 },
@@ -301,7 +301,12 @@ createServer(async (req, res) => {
     }
     case "/v1/projects/image-usage": body = platform ? platformDiskImages : imageUsage; break;
     case "/v1/projects": body = { projects: [project] }; break;
-    case "/v1/runtimes": body = { runtimes: [] }; break;
+    case "/v1/runtimes": body = { runtimes: [
+      { id: "fixture-owned-server", name: "Fixture owned server", tenant_id: `fixture-tenant-${tenant}`,
+        type: "managed-owned", status: "active", cluster_node_name: node.name, node_key_id: "fixture-node-key" },
+      { id: "fixture-shared-server", name: "Fixture shared server", tenant_id: "fixture-other-tenant",
+        type: "external-owned", status: "active", labels: { "fugue.io/location-country-code": "DE" } },
+    ] }; break;
     case "/v1/node-keys": body = { node_keys: [{
       id: "fixture-node-key", tenant_id: `fixture-tenant-${tenant}`, label: "Visual fixture node key", status: "active",
     }] }; break;
