@@ -1,7 +1,6 @@
 import "server-only";
 import { sign } from "node:crypto";
-import { requireGitHubAppConfiguration } from "./app-config";
-import { runtimeIntegrationSecret } from "@/lib/admin/external-services";
+import { githubAppIdentity } from "./app-config";
 import { githubId, githubObject, normalizeGitHubRepository } from "./app-events";
 import { getGitHubConnectionByEmail } from "./connection-store";
 
@@ -24,9 +23,9 @@ async function githubGet(path: string, token: string) {
 }
 
 export async function readRepositoryInstallation(repo: string, eventName?: string) {
-  const config = requireGitHubAppConfiguration();
-  const privateKey = await runtimeIntegrationSecret("GITHUB_APP_PRIVATE_KEY", config.privateKey);
-  const installation = await githubGet(`/repos/${normalizeGitHubRepository(repo)}/installation`, createGitHubAppJWT(config.id, privateKey));
+  const config = await githubAppIdentity();
+  if (!config) throw new Error("503 GitHub App identity is unavailable.");
+  const installation = await githubGet(`/repos/${normalizeGitHubRepository(repo)}/installation`, createGitHubAppJWT(config.id, config.privateKey));
   const id = githubId(installation.id);
   if (!id || githubId(installation.app_id) !== config.id || installation.suspended_at) {
     throw new Error("409 GitHub App installation is missing or suspended.");

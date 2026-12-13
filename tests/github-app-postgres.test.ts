@@ -5,7 +5,7 @@ import { Pool } from "pg";
 import { ensureGitHubAppSchema, saveGitHubImageLink, enqueueGitHubImageEvent, claimGitHubJob, currentGitHubJobLink,
   finishGitHubJob, disableGitHubImageLink, consumeGitHubInstallState, revokeGitHubInstallation, retryGitHubImageJobs, renewGitHubJobLease, pruneGitHubAppHistory } from "@/lib/github/app-store";
 import { bindGitHubImage } from "@/lib/github/app-service";
-import { dispatchGitHubJob } from "@/lib/github/app-worker";
+import { dispatchGitHubJob, wakeGitHubAppWorker } from "@/lib/github/app-worker";
 import { saveWorkspaceAccess } from "@/lib/workspace/store";
 import { saveGitHubConnection } from "@/lib/github/connection-store";
 import { POST as webhook } from "@/app/api/webhook/github/route";
@@ -192,6 +192,33 @@ test("GitHub App durable queue and dispatcher (isolated real PostgreSQL)", { ski
     assert.equal(calls.length, before);
   });
 
+  await t.test("signed releases wait durably for the App identity without spending attempts", async () => {
+    await saveGitHubImageLink(linkInput);
+    const body = Buffer.from(JSON.stringify({ action: "completed", installation: { id: 42 }, repository: { full_name: event.repo },
+      workflow_run: { status: "completed", conclusion: "success", event: "push", head_repository: { full_name: event.repo },
+        head_branch: event.branch, name: event.workflow, path: event.workflowPath } }));
+    const delivery = "release-waiting-for-identity";
+    const headers = { "x-github-event": "workflow_run", "x-github-delivery": delivery,
+      "x-hub-signature-256": `sha256=${createHmac("sha256", variables.GITHUB_APP_WEBHOOK_SECRET).update(body).digest("hex")}` };
+    const send = () => webhook(new Request("https://console.example.test/api/webhook/github", { method: "POST", body, headers }));
+    const jobs = async () => (await pool.query("SELECT status, attempts FROM app_github_webhook_jobs WHERE delivery_id = $1", [delivery])).rows;
+    delete process.env.GITHUB_APP_ID;
+    delete process.env.GITHUB_APP_PRIVATE_KEY;
+    try {
+      const first = await send();
+      assert.equal(first.status, 202);
+      assert.equal((await first.json()).queued, 1);
+      assert.equal((await (await send()).json()).duplicate, true);
+      await globalThis.__fugueGitHubWorker?.running;
+      assert.deepEqual(await jobs(), [{ status: "pending", attempts: 0 }]);
+    } finally {
+      Object.assign(process.env, variables);
+    }
+    wakeGitHubAppWorker();
+    await globalThis.__fugueGitHubWorker?.running;
+    assert.deepEqual(await jobs(), [{ status: "completed", attempts: 1 }]);
+  });
+
   await t.test("admin integration rotation is encrypted, audited and used by the webhook", async (t) => {
     const key = "GITHUB_APP_WEBHOOK_SECRET";
     const baseline = variables.GITHUB_APP_WEBHOOK_SECRET;
@@ -214,6 +241,12 @@ test("GitHub App durable queue and dispatcher (isolated real PostgreSQL)", { ski
     assert.deepEqual(audit, [{ actor_email: email, metadata: { integration: key, override: true } }]);
     assert.equal((await ping(baseline)).status, 401);
     assert.equal((await ping(replacement)).status, 200);
+    delete process.env.GITHUB_APP_WEBHOOK_SECRET;
+    try {
+      assert.equal((await ping(replacement)).status, 200);
+    } finally {
+      process.env.GITHUB_APP_WEBHOOK_SECRET = baseline;
+    }
     const previous = process.env.FUGUE_WEB_INTEGRATIONS_ENV_ONLY;
     t.after(() => {
       if (previous === undefined) delete process.env.FUGUE_WEB_INTEGRATIONS_ENV_ONLY;

@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   const auth = await requireActiveSessionUser();
   if (auth.response) return auth.response;
   try {
-    const config = requireGitHubAppConfiguration();
+    const config = await requireGitHubAppConfiguration();
     const url = new URL(request.url);
     const origin = readRequestOrigin(request);
     const returnTo = sanitizeReturnTo(url.searchParams.get("returnTo"), origin);

@@ -16,7 +16,7 @@ export async function githubImageSettings(email: string, key: string, appId: str
     fugueGet<components["schemas"]["AppImageTrackingResponse"]>(key, `${path}/image-tracking`, { signal: AbortSignal.timeout(30_000) }),
     getGitHubImageLink(email, appId), listGitHubImageJobs(email, appId), getGitHubConnectionSnapshotByEmail(email),
   ]);
-  return { configured: githubAppConfiguration().configured, githubConnected: Boolean(connection), link, jobs,
+  return { configured: (await githubAppConfiguration()).configured, githubConnected: Boolean(connection), link, jobs,
     imageRef: tracking.tracking?.image_ref ?? null, trackingEnabled: tracking.tracking?.enabled === true };
 }
 
@@ -35,7 +35,7 @@ export function readGitHubLinkInput(input: Record<string, unknown>) {
 }
 
 export async function bindGitHubImage(email: string, key: string, appId: string, input: Record<string, unknown>) {
-  requireGitHubAppConfiguration();
+  await requireGitHubAppConfiguration();
   const fields = readGitHubLinkInput(input);
   const path = `/v1/apps/${encodeURIComponent(appId)}`;
   const { app } = await fugueGet<{ app: ConsoleAppDetail }>(key, path, { signal: AbortSignal.timeout(30_000) });

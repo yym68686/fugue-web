@@ -3,12 +3,12 @@ import { fugueSend, fugueGet, type ConsoleAppDetail } from "@/lib/fugue/console"
 import type { components } from "@/lib/fugue/openapi.generated";
 import { getWorkspaceAccessByEmail } from "@/lib/workspace/store";
 import { readPublicErrorStatus } from "@/lib/security/public-error.mjs";
-import { githubAppConfiguration } from "./app-config";
+import { githubAppIdentity } from "./app-config";
 import { verifyRepositoryInstallation } from "./app-api";
-import { claimGitHubJob, currentGitHubJobLink, finishGitHubJob, renewGitHubJobLease, pruneGitHubAppHistory, type ClaimedGitHubJob } from "./app-store";
+import { claimGitHubJob, currentGitHubJobLink, finishGitHubJob, hasDueGitHubJob, renewGitHubJobLease, pruneGitHubAppHistory, type ClaimedGitHubJob } from "./app-store";
 
 declare global {
-  var __fugueGitHubWorker: { timer: ReturnType<typeof setInterval>; running: Promise<void> | null } | undefined;
+  var __fugueGitHubWorker: { timer: ReturnType<typeof setInterval>; running: Promise<void> | null; blocked?: string; pruneAt: number } | undefined;
 }
 
 export function githubSyncDisposition(result: components["schemas"]["AppImageSyncResponse"]) {
@@ -64,28 +64,38 @@ export async function dispatchGitHubJob(job: ClaimedGitHubJob) {
   }
 }
 
-async function drain() {
+async function drain(state: NonNullable<typeof globalThis.__fugueGitHubWorker>) {
+  const due = await hasDueGitHubJob();
+  if (Date.now() >= state.pruneAt) {
+    state.pruneAt = Date.now() + 60 * 60_000;
+    await pruneGitHubAppHistory();
+  }
+  if (!due) return;
+  // A missing deployment identity must not consume a delivery's retry budget.
+  if (!(await githubAppIdentity().catch(() => null))) return "identity_unavailable";
   // Bounded batches and DB leases allow multiple Web replicas and crash recovery.
   for (let n = 0; n < 4; n++) {
     const job = await claimGitHubJob();
     if (!job) break;
     await dispatchGitHubJob(job);
   }
-  await pruneGitHubAppHistory();
 }
 
 export function wakeGitHubAppWorker() {
   const state = globalThis.__fugueGitHubWorker;
-  if (!state || state.running || !githubAppConfiguration().configured) return;
-  state.running = drain().catch(() => {
-    console.error(JSON.stringify({ event: "github_app_worker", category: "queue_unavailable" }));
+  if (!state || state.running) return;
+  state.running = drain(state).catch(() => "queue_unavailable").then((category) => {
+    if (state.blocked !== category) {
+      state.blocked = category;
+      console.info(JSON.stringify({ event: "github_app_worker", category: category ?? "ready" }));
+    }
   }).finally(() => { state.running = null; });
 }
 
 export function startGitHubAppWorker() {
-  if (!githubAppConfiguration().configured || globalThis.__fugueGitHubWorker) return;
+  if (globalThis.__fugueGitHubWorker) return;
   const timer = setInterval(wakeGitHubAppWorker, 15_000);
   timer.unref();
-  globalThis.__fugueGitHubWorker = { timer, running: null };
+  globalThis.__fugueGitHubWorker = { timer, running: null, pruneAt: 0 };
   wakeGitHubAppWorker();
 }

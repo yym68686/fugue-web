@@ -158,12 +158,18 @@ export async function enqueueGitHubImageEvent(event: GitHubImageEvent, payloadHa
 }
 
 export type ClaimedGitHubJob = { id: string; link_id: string; binding_revision: string; delivery_id: string; event_name: string; attempts: number };
+const dueJob = `(status = 'pending' AND next_attempt_at <= NOW()) OR (status = 'processing' AND lease_until < NOW())`;
+
+export async function hasDueGitHubJob() {
+  await ensureGitHubAppSchema();
+  return (await queryDb(`SELECT 1 FROM app_github_webhook_jobs WHERE ${dueJob} LIMIT 1`)).rows.length > 0;
+}
+
 export async function claimGitHubJob() {
   await ensureGitHubAppSchema();
   const result = await queryDb<ClaimedGitHubJob>(`UPDATE app_github_webhook_jobs SET status = 'processing',
     attempts = attempts + 1, lease_until = NOW() + INTERVAL '90 seconds', updated_at = NOW()
-    WHERE id = (SELECT id FROM app_github_webhook_jobs WHERE
-      (status = 'pending' AND next_attempt_at <= NOW()) OR (status = 'processing' AND lease_until < NOW())
+    WHERE id = (SELECT id FROM app_github_webhook_jobs WHERE ${dueJob}
       ORDER BY next_attempt_at LIMIT 1 FOR UPDATE SKIP LOCKED)
     RETURNING id,link_id,binding_revision,delivery_id,event_name,attempts`);
   return result.rows[0] ?? null;

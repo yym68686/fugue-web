@@ -7,7 +7,7 @@ import { recordVerifiedGitHubInstallation } from "@/lib/github/app-store";
 export async function GET(request: Request) {
   const auth = await requireActiveSessionUser();
   if (auth.response) return auth.response;
-  if (!githubAppConfiguration().configured) return Response.json({ configured: false, installed: false });
+  if (!(await githubAppConfiguration()).configured) return Response.json({ configured: false, installed: false });
   try {
     const repo = normalizeGitHubRepository(new URL(request.url).searchParams.get("githubRepo") ?? "");
     const installation = await verifyRepositoryInstallation(auth.session.email, repo);
