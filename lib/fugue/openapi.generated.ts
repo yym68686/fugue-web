@@ -5234,9 +5234,60 @@ export interface components {
       /** @enum {string} */
       route_proof_status: "not_evaluated";
     };
+    /** @description Applies only to quota_exhausted. The latest exhaustion is passive_since. An estimated date, a heartbeat or a successful request cannot release a quota hold. A missing provider report keeps the hold in force. */
+    EdgeQuotaReset: OneOf<[{
+      /** @enum {string} */
+      mode: "manual";
+    }, {
+      /** @enum {string} */
+      mode: "scheduled_reset";
+      /**
+       * Format: date-time
+       * @description UTC whole second after the latest exhaustion.
+       */
+      reset_at: string;
+    }, {
+      /** @enum {string} */
+      mode: "scheduled_reset";
+      /** @description Local midnight clamped to the final day of a shorter month. */
+      monthly_day: number;
+      /** @description Explicit IANA time zone. Ambiguous or nonexistent boundaries fail closed. */
+      time_zone: string;
+    }, {
+      /** @enum {string} */
+      mode: "provider_reported";
+      /** @description Ed25519 public key pinned in signed intent before submitting the report. */
+      provider_public_key?: string;
+      /**
+       * Format: date-time
+       * @description Provider-confirmed UTC whole second after this exhaustion.
+       */
+      reset_at?: string;
+      /** @description Ed25519 signature binding the fugue.edge-quota-reset/v1 domain and the exact pending declaration digest to reset_at. */
+      provider_signature?: string;
+    }]>;
+    EdgeOfflineWorkerTarget: {
+      /** Format: uuid */
+      node_uid: string;
+      /** Format: uuid */
+      service_uid: string;
+      release_digest: string;
+      worker_source_sha: string;
+      worker_image_digest: string;
+    };
+    EdgeOfflineRecoveryPolicy: OneOf<[{
+      /** Format: date-time */
+      passive_since: string;
+      success_threshold: number;
+      /** @enum {integer} */
+      failure_threshold: 1;
+      quota_reset?: components["schemas"]["EdgeQuotaReset"];
+      worker_target?: components["schemas"]["EdgeOfflineWorkerTarget"];
+    }, components["schemas"]["EdgeLegacyRecoveryPolicy"]]>;
     /** @description Explicit authorization for low-volume recovery probes of a pinned static platform route. TLS identity, random nonce, exact Edge identity and fresh route proof are required. Recovery only restores candidate eligibility, never claims provider quota or traffic authorization. Legacy policies require distinct consecutive successes. Single-v3 requires exactly one complete verified capacity round, success_threshold 1 and failure_threshold 1; collector gaps do not revoke completed recovery. Current health, route/TLS and code-release constraints remain independent. No clock date enables admission. */
-    EdgeOfflineRecoveryPolicy: WithRequired<{
+    EdgeLegacyRecoveryPolicy: WithRequired<{
       capacity?: components["schemas"]["EdgeCapacityRecoveryPolicy"];
+      worker_target?: components["schemas"]["EdgeOfflineWorkerTarget"];
       hostname: string;
       path: string;
       probe_interval_seconds: number;
@@ -15243,7 +15294,7 @@ export interface components {
           hostname: string;
           routing: components["schemas"]["AppStaticEdgeRouting"];
         }[];
-      /** @description Pinned global producer input only. Suspends exact endpoint identities. An optional recovery policy authorizes bounded low-frequency probes and automatic reevaluation on consecutive success, independent of estimated dates. Current serving artifacts remain unchanged until normal signed rollout and fresh per-route proofs succeed. Runtime observations never mutate the signed input. Historical membership uses the parent's signed recovery evidence. Holds without recovery require explicit configuration removal. */
+      /** @description Pinned global producer input only. Suspends exact endpoint identities. Passive recovery uses runtime identity, authorized quota and cooldown at signed capture. Runtime observations never mutate the signed input. Historical membership uses the parent's signed recovery evidence. Holds without recovery require explicit configuration removal. */
       offline_edges?: ({
           edge_id: string;
           edge_group_id: string;
