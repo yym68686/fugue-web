@@ -60,7 +60,8 @@ export default function GitHubAppPanel({ appId }: { appId: string }) {
         <div className="form-row"><label htmlFor={`github-workflow-${appId}`}>{t("Release workflow")}</label><input id={`github-workflow-${appId}`} className="input mono" placeholder=".github/workflows/release.yml" value={workflow} onChange={(event) => setWorkflow(event.target.value)} /></div>
         <p className="sub">{t("Use the workflow name or file path that publishes the tracked image. Leave blank to accept successful workflows on this branch.")}</p>
         </>}
-        {data.link && <p>{t(data.link.enabled ? "Repository notifications enabled" : "Repository notifications disabled")}</p>}
+        {data.link?.needsVerification && <p role="status">{t("Notifications are paused. Check repository access and save the link to verify the GitHub App installation.")}</p>}
+        {data.link && !data.link.needsVerification && <p>{t(data.link.enabled ? "Repository notifications enabled" : "Repository notifications disabled")}</p>}
         {data.link?.lastWebhookReceivedAt && <p>{t("Last GitHub notification")}: <time>{data.link.lastWebhookReceivedAt}</time></p>}
         {data.link?.lastImageSyncAt && <p>{t("Last image sync request")}: <time>{data.link.lastImageSyncAt}</time></p>}
         {data.link?.lastImageSyncError && <p role="alert">{data.link.lastImageSyncError}</p>}
@@ -74,8 +75,8 @@ export default function GitHubAppPanel({ appId }: { appId: string }) {
         <button className="btn" disabled={!repo.trim()} onClick={install}>{t("Install GitHub App")}</button>
         <ActionButton className="btn primary" disabled={!data.trackingEnabled || !repo.trim() || !(mode === "package" ? packageName.trim() : branch.trim())} onAction={() => callConsole(path, { method: "PUT", body: { githubRepo: repo, githubWorkflow: mode === "workflow" ? workflow : "", githubBranch: mode === "workflow" ? branch : "", githubPackage: mode === "package" ? packageName : "" } })} onDone={() => { setNotice(""); refresh(); }}>{t("Save repository link")}</ActionButton>
       </>}
-      {data?.link?.enabled && <ActionButton onAction={() => callConsole(path, { method: "DELETE" })} onDone={refresh}>{t("Disable notifications")}</ActionButton>}
-      {data?.jobs.some((job) => job.status === "failed") && <ActionButton onAction={() => callConsole(path)} onDone={refresh}>{t("Retry failed notifications")}</ActionButton>}
+      {(data?.link?.enabled || data?.link?.needsVerification) && <ActionButton onAction={() => callConsole(path, { method: "DELETE" })} onDone={refresh}>{t("Disable notifications")}</ActionButton>}
+      {data?.link?.enabled && data.jobs.some((job) => job.status === "failed") && <ActionButton onAction={() => callConsole(path)} onDone={refresh}>{t("Retry failed notifications")}</ActionButton>}
     </div>
   </section>;
 }

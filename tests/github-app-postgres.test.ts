@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac, generateKeyPairSync, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { Pool } from "pg";
-import { ensureGitHubAppSchema, saveGitHubImageLink, enqueueGitHubImageEvent, claimGitHubJob, currentGitHubJobLink,
+import { ensureGitHubAppSchema, getGitHubImageLink, saveGitHubImageLink, enqueueGitHubImageEvent, claimGitHubJob, currentGitHubJobLink,
   finishGitHubJob, disableGitHubImageLink, consumeGitHubInstallState, revokeGitHubInstallation, retryGitHubImageJobs, renewGitHubJobLease, pruneGitHubAppHistory } from "@/lib/github/app-store";
 import { bindGitHubImage } from "@/lib/github/app-service";
 import { dispatchGitHubJob, wakeGitHubAppWorker } from "@/lib/github/app-worker";
@@ -75,9 +75,31 @@ test("GitHub App durable queue and dispatcher (isolated real PostgreSQL)", { ski
     return Response.json({ app: { id: "app", tenant_id: state.tenant, project_id: "project", spec: { replicas: state.paused ? 0 : 1 } } });
   });
 
+  await t.test("settings and dispatch agree on removed installations, mismatched IDs and explicit disable", async () => {
+    async function check(enabled: boolean, needsVerification: boolean) {
+      const link = await getGitHubImageLink(email, linkInput.appId);
+      assert.equal(link?.enabled, enabled);
+      assert.equal(link?.needsVerification, needsVerification);
+    }
+    await saveGitHubImageLink(linkInput);
+    await check(true, false);
+    await revokeGitHubInstallation(linkInput.installationId);
+    await check(false, true);
+    assert.equal((await enqueueGitHubImageEvent({ ...event, deliveryId: "revoked" }, "hash")).queued, 0);
+    await pool.query("UPDATE app_github_repo_installations SET verified=TRUE, github_installation_id='43' WHERE user_email=$1", [email]);
+    await check(false, true);
+    await disableGitHubImageLink(email, linkInput.appId);
+    await check(false, false);
+    await saveGitHubImageLink(linkInput);
+    await check(true, false);
+  });
+
   await t.test("legacy rows stay inert; a verified explicit save enables only matching events", async () => {
     const link = await saveGitHubImageLink(linkInput);
     await pool.query("UPDATE app_github_app_image_links SET github_binding_revision = '' WHERE id=$1", [link!.id]);
+    const legacy = await getGitHubImageLink(email, linkInput.appId);
+    assert.equal(legacy?.enabled, false);
+    assert.equal(legacy?.needsVerification, true);
     assert.equal((await enqueueGitHubImageEvent(event, "hash-1")).queued, 0);
     await saveGitHubImageLink(linkInput);
     for (const patch of [{ branch: "other" }, { workflow: "Test", workflowPath: "test.yml" }, { repo: "other/repo" }, { installationId: "43" }]) {

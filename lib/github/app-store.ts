@@ -56,19 +56,30 @@ type LinkRow = {
 };
 
 function timestamp(value: Date | string | null) { return value ? new Date(value).toISOString() : null; }
-function publicLink(row: LinkRow): GitHubImageLink {
+// Settings, enqueue, retry and dispatch use the same installation identity.
+const verifiedBinding = `(l.github_binding_revision <> '' AND EXISTS (
+  SELECT 1 FROM app_github_repo_installations i
+  WHERE i.user_email = l.user_email AND i.github_repo = l.github_repo
+    AND i.github_installation_id = l.github_installation_id AND i.verified = TRUE
+))`;
+
+function publicLink(row: LinkRow & { verified_binding: boolean }): GitHubImageLink {
   return {
     id: row.id, fugueAppId: row.fugue_app_id, githubRepo: row.github_repo,
     githubInstallationId: row.github_installation_id, githubWorkflow: row.github_workflow,
     githubBranch: row.github_branch, githubPackage: row.github_package, imageRef: row.image_ref,
-    enabled: row.enabled && Boolean(row.github_binding_revision), lastWebhookReceivedAt: timestamp(row.github_last_webhook_received_at),
+    enabled: row.enabled && row.verified_binding,
+    needsVerification: row.enabled && !row.verified_binding,
+    lastWebhookReceivedAt: timestamp(row.github_last_webhook_received_at),
     lastImageSyncAt: timestamp(row.github_last_image_sync_at), lastImageSyncError: row.github_last_image_sync_error,
   };
 }
 
 export async function getGitHubImageLink(email: string, appId: string) {
   await ensureGitHubAppSchema();
-  const rows = await queryDb<LinkRow>("SELECT * FROM app_github_app_image_links WHERE user_email = $1 AND fugue_app_id = $2", [normalizeEmail(email), appId]);
+  const rows = await queryDb<LinkRow & { verified_binding: boolean }>(`
+    SELECT l.*, ${verifiedBinding} AS verified_binding FROM app_github_app_image_links l
+    WHERE l.user_email = $1 AND l.fugue_app_id = $2`, [normalizeEmail(email), appId]);
   return rows.rows[0] ? publicLink(rows.rows[0]) : null;
 }
 
@@ -140,10 +151,8 @@ export async function enqueueGitHubImageEvent(event: GitHubImageEvent, payloadHa
     }
     const jobs = await client.query(`INSERT INTO app_github_webhook_jobs(id,delivery_id,link_id,binding_revision,event_name)
       SELECT $1 || ':' || l.id, $1, l.id, l.github_binding_revision, $2 FROM app_github_app_image_links l
-      JOIN app_github_repo_installations i ON i.user_email = l.user_email AND i.github_repo = l.github_repo
-        AND i.github_installation_id = l.github_installation_id AND i.verified = TRUE
       JOIN app_users u ON u.email = l.user_email AND u.status = 'active'
-      WHERE l.enabled = TRUE AND l.github_binding_revision <> '' AND l.github_repo = $3 AND l.github_installation_id = $4
+      WHERE l.enabled = TRUE AND ${verifiedBinding} AND l.github_repo = $3 AND l.github_installation_id = $4
         AND (l.github_workflow = '' OR l.github_workflow IN ($5,$6))
         AND (l.github_branch = '' OR l.github_branch = $7)
         AND (l.github_package = '' OR l.github_package = $8)
@@ -178,9 +187,7 @@ export async function claimGitHubJob() {
 export async function currentGitHubJobLink(job: ClaimedGitHubJob) {
   const result = await queryDb<LinkRow>(`SELECT l.* FROM app_github_app_image_links l
     JOIN app_users u ON u.email = l.user_email AND u.status = 'active'
-    JOIN app_github_repo_installations i ON i.user_email = l.user_email AND i.github_repo = l.github_repo
-      AND i.github_installation_id = l.github_installation_id AND i.verified = TRUE
-    WHERE l.id = $1 AND l.github_binding_revision = $2 AND l.github_binding_revision <> '' AND l.enabled = TRUE`, [job.link_id, job.binding_revision]);
+    WHERE l.id = $1 AND l.github_binding_revision = $2 AND l.enabled = TRUE AND ${verifiedBinding}`, [job.link_id, job.binding_revision]);
   return result.rows[0] ?? null;
 }
 
@@ -207,7 +214,7 @@ export async function retryGitHubImageJobs(email: string, appId: string) {
   await ensureGitHubAppSchema();
   await queryDb(`UPDATE app_github_webhook_jobs j SET status = 'pending', attempts = 0, next_attempt_at = NOW(), updated_at = NOW()
     FROM app_github_app_image_links l WHERE j.link_id = l.id AND l.user_email = $1 AND l.fugue_app_id = $2
-      AND l.enabled = TRUE AND j.binding_revision = l.github_binding_revision AND j.status = 'failed'`, [normalizeEmail(email), appId]);
+      AND l.enabled = TRUE AND ${verifiedBinding} AND j.binding_revision = l.github_binding_revision AND j.status = 'failed'`, [normalizeEmail(email), appId]);
 }
 
 export async function revokeGitHubInstallation(installationId: string, repos?: string[]) {

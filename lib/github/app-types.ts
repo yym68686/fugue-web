@@ -8,6 +8,7 @@ export type GitHubImageLink = {
   githubPackage: string;
   imageRef: string;
   enabled: boolean;
+  needsVerification: boolean;
   lastWebhookReceivedAt: string | null;
   lastImageSyncAt: string | null;
   lastImageSyncError: string;
