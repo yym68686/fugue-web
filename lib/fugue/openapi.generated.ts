@@ -8806,8 +8806,17 @@ export interface components {
       desired_source?: components["schemas"]["AppSource"];
       /** @description Durable source ownership that should persist after the operation completes. */
       desired_origin_source?: components["schemas"]["AppSource"];
-      /** @description Explicit deployment link recovered from durable import evidence; absent when no link has been recorded. Consumers of older APIs may use the legacy queued-deploy message but must never infer a link from timestamps. */
+      /** @description Deployment linked to a completed import by unambiguous evidence in the same tenant and app. Omitted if the link cannot be verified. Do not infer a link from messages or timestamps. */
       queued_deploy_operation_id?: string;
+      /** @description Controller stage during an observed wait. Omitted outside a known wait. */
+      stage?: string;
+      /** @description Machine-readable reason for the current wait. Clients must tolerate new values and must not parse result_message to determine readiness. */
+      wait_reason?: string;
+      /**
+       * Format: date-time
+       * @description Earliest time a pending operation may be reconsidered. Other prerequisites can still block it.
+       */
+      retry_at?: string;
       /** @description Latest progress or outcome message. When the controller finalizes an operation as failed, this contains the terminal failure reason rather than the previous progress message; error_message remains the authoritative failure detail. */
       result_message?: string;
       manifest_path?: string;
@@ -8840,6 +8849,17 @@ export interface components {
       target_runtime_id?: string;
       /** Format: int32 */
       desired_replicas?: number;
+      /** @description Deployment linked to a completed import by unambiguous evidence in the same tenant and app. Omitted if the link cannot be verified. Do not infer a link from messages or timestamps. */
+      queued_deploy_operation_id?: string;
+      /** @description Controller stage during an observed wait. Omitted outside a known wait. */
+      stage?: string;
+      /** @description Machine-readable reason for the current wait. Clients must tolerate new values and must not parse result_message to determine readiness. */
+      wait_reason?: string;
+      /**
+       * Format: date-time
+       * @description Earliest time a pending operation may be reconsidered. Other prerequisites can still block it.
+       */
+      retry_at?: string;
       result_message?: string;
       manifest_path?: string;
       assigned_runtime_id?: string;
@@ -9253,6 +9273,7 @@ export interface components {
       controller_timing_segments?: components["schemas"]["OperationControllerTimingSegment"][];
     };
     OperationControllerLane: {
+      /** @description Controller worker pool for this operation. Known lanes include foreground-import, foreground-activate, github-sync-import, github-sync-activate and cpu-request-restore. */
       lane: string;
       /** Format: int32 */
       queue_position?: number;
@@ -22182,11 +22203,14 @@ export interface operations {
     parameters: {
       query?: {
         tenant_id?: components["parameters"]["TenantIdQueryParam"];
-        /** @description The summary view omits app environment values, generated environment definitions, inline files, command and args. Status, resource usage, sources and service bindings are retained. Use the full view or app detail when editing configuration. */
+        /** @description The summary view omits app environment values, generated environment definitions, inline files, command, args and Compose runtime configuration. Status, resource usage, sources and service bindings are retained. Use the full view or app detail when editing configuration. */
         view?: "full" | "summary";
         project_id?: string;
+        /** @description Case-insensitive literal substring of searchable app metadata, including public source and verified domain fields when authorized. Percent and underscore are literal. Pagination and sort do not change the matches. */
         q?: string;
+        /** @description Case-insensitive literal substring of the route hostname, public URL, base domain or a verified custom domain. */
         domain?: string;
+        /** @description Case-insensitive literal substring of a public source reference field. Stored JSON keys and private configuration are excluded. */
         source_ref?: string;
         /** @description Case-insensitive exact app phase filter. */
         phase?: string;
