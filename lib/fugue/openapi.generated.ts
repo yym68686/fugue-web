@@ -9092,6 +9092,21 @@ export interface components {
       dependency_chain?: string[];
       blocked_by?: components["schemas"]["OperationDiagnosisBlocker"][];
       controller_lane?: components["schemas"]["OperationControllerLane"];
+      /**
+       * @description Read-only scheduling evaluation for pending work at observation time. A ready snapshot does not grant a claim or guarantee worker capacity.
+       * @enum {string}
+       */
+      queue_decision?: "ready" | "retry_wait" | "app_busy" | "dependency_wait" | "dependency_failure" | "superseded" | "unknown";
+      /**
+       * Format: date-time
+       * @description Stored earliest retry time, independent of queue position.
+       */
+      retry_at?: string;
+      /**
+       * @description Recovery path if this managed attempt is interrupted. Completion or failure still requires fresh evidence.
+       * @enum {string}
+       */
+      interruption_policy?: "requeue" | "resume" | "observe" | "blocked";
       confidence?: string;
       primary_evidence_id?: string;
       missing_evidence?: string[];
@@ -9333,7 +9348,10 @@ export interface components {
     OperationControllerLane: {
       /** @description Controller worker pool for this operation. Known lanes include foreground-import, foreground-activate, github-sync-import, github-sync-activate and cpu-request-restore. */
       lane: string;
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description Position among visible pending operations eligible in the lane snapshot. Omitted for blocked work.
+       */
       queue_position?: number;
       active?: components["schemas"]["OperationControllerLaneOccupant"][];
       /**
