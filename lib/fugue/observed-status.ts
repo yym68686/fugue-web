@@ -95,10 +95,10 @@ export function observedStatusTone(
   if (["failed", "error"].includes(phase) || (app.observed_status?.invariant_violations?.length ?? 0) > 0) {
     return "err";
   }
-  if (["deploying", "progressing", "building", "queued", "pending", "migrating"].includes(phase)) {
+  if (["pausing", "deploying", "progressing", "building", "queued", "pending", "migrating"].includes(phase)) {
     return "run";
   }
-  if (["disabled", "paused", "stopped", "unavailable", "unknown", "deleting"].includes(phase)) {
+  if (["paused_for_billing", "disabled", "paused", "stopped", "unavailable", "unknown", "deleting"].includes(phase)) {
     return "warn";
   }
   if (READY_PHASES.includes(phase)) return "warn";

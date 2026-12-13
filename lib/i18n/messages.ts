@@ -229,6 +229,8 @@ export const zhCN = {
   "Runtime status": "运行时状态",
   "Health unknown": "健康状态未知",
   "Not ready": "未就绪",
+  Pausing: "暂停中",
+  "Paused for billing": "因计费暂停",
   "Offline": "离线",
   "Measurements may be stale. Refresh before making placement decisions.": "测量数据可能已过期，请刷新后再决定部署位置。",
   "Search servers": "搜索服务器",

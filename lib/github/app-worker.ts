@@ -17,6 +17,11 @@ export function githubSyncDisposition(result: components["schemas"]["AppImageSyn
   return "pending" as const;
 }
 
+export function githubSyncBlocked(replicas: number | undefined, observed: ConsoleAppDetail["observed_status"]) {
+  return replicas === 0 || observed?.phase === "pausing" || observed?.phase === "paused_for_billing" ||
+    observed?.reason === "billing_pause_unknown";
+}
+
 export async function dispatchGitHubJob(job: ClaimedGitHubJob) {
   let stage = "binding";
   try {
@@ -32,8 +37,13 @@ export async function dispatchGitHubJob(job: ClaimedGitHubJob) {
     stage = "app_verification";
     const data = await fugueGet<{ app: ConsoleAppDetail }>(workspace.adminKeySecret, path, { signal: AbortSignal.timeout(30_000) });
     if (data.app.tenant_id !== workspace.tenantId) throw new Error("403 Workspace no longer owns this service.");
-    if (data.app.spec?.replicas === 0) {
-      throw new Error("409 Service is paused; image notification is waiting.");
+    if (githubSyncBlocked(data.app.spec?.replicas, data.app.observed_status)) {
+      const exhausted = job.attempts >= 12;
+      return await finishGitHubJob(job, {
+        status: exhausted ? "failed" : "pending",
+        error: exhausted ? "Service unavailable for image updates. Retry the notification after resuming the service." :
+          "Waiting for confirmation that the service can run before updating its image.",
+      });
     }
     if (!await currentGitHubJobLink(job)) return await finishGitHubJob(job, { status: "cancelled" });
     if (!await renewGitHubJobLease(job)) return;
@@ -54,8 +64,7 @@ export async function dispatchGitHubJob(job: ClaimedGitHubJob) {
     const status = job.attempts >= 12 ? "failed" : "pending";
     // Backend errors can include private URLs. Persist only a safe category.
     const code = String(readPublicErrorStatus(error));
-    const reason = error instanceof Error && error.message.startsWith("409 Service is paused") ? "Service is paused; image notification is waiting." :
-      stage === "github_verification" ? "GitHub repository access or App installation verification failed. Check the connection, permissions and release event subscription." :
+    const reason = stage === "github_verification" ? "GitHub repository access or App installation verification failed. Check the connection, permissions and release event subscription." :
       code === "403" || code === "401" ? "Fugue deployment permission verification failed." :
       code === "409" ? "Image tracking changed or an operation is in progress. Check the service settings." :
       "GitHub image notification could not be dispatched. Check installation and image tracking settings.";

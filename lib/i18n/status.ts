@@ -24,6 +24,8 @@ const statusLabels = new Map([
   ["offline", "Offline"],
   ["online", "Online"],
   ["paused", "Paused"],
+  ["pausing", "Pausing"],
+  ["paused_for_billing", "Paused for billing"],
   ["pending", "Pending"],
   ["progressing", "Progressing"],
   ["queued", "Queued"],
@@ -43,5 +45,5 @@ export function translateRuntimeStatus(t: TranslateFn, status: string): string {
   const label = statusLabels.get(status.trim().toLowerCase());
   if (!label) return status;
   const translated = t(label);
-  return translated === label ? status : translated;
+  return translated === label && !status.includes("_") ? status : translated;
 }

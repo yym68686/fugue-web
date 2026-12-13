@@ -5,7 +5,7 @@ import { createGitHubAppJWT } from "@/lib/github/app-api";
 import { normalizeGitHubRepository, githubId, parseGitHubImageEvent, readGitHubWebhookBody, verifyGitHubSignature } from "@/lib/github/app-events";
 import { createGitHubInstallationState, readGitHubInstallationState } from "@/lib/github/app-install-state";
 import { readGitHubLinkInput } from "@/lib/github/app-service";
-import { githubSyncDisposition } from "@/lib/github/app-worker";
+import { githubSyncBlocked, githubSyncDisposition } from "@/lib/github/app-worker";
 import { signToken } from "@/lib/auth/token";
 
 export function workflowPayload() {
@@ -88,4 +88,12 @@ test("busy-operation 202 is not confused with an accepted image sync", () => {
   assert.equal(githubSyncDisposition(base), "pending");
   assert.equal(githubSyncDisposition({ ...base, changed: true }), "completed");
   assert.equal(githubSyncDisposition({ ...base, already_current: true }), "completed");
+});
+
+test("GitHub image updates respect effective billing holds and the configured stop", () => {
+  assert.equal(githubSyncBlocked(1, { phase: "pausing" }), true);
+  assert.equal(githubSyncBlocked(1, { phase: "paused_for_billing" }), true);
+  assert.equal(githubSyncBlocked(1, { phase: "unknown", reason: "billing_pause_unknown" }), true);
+  assert.equal(githubSyncBlocked(0, { phase: "deployed" }), true);
+  assert.equal(githubSyncBlocked(1, { phase: "deployed" }), false);
 });

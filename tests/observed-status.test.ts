@@ -15,9 +15,17 @@ import {
 } from "@/lib/fugue/observed-status";
 import { unreadyReasonText } from "@/lib/fugue/unready-reason";
 import { createTranslator } from "@/lib/i18n/translate";
+import { translateRuntimeStatus } from "@/lib/i18n/status";
 import type { ConsoleObservedStatus } from "@/lib/fugue/console";
 
 const now = Date.parse("2026-07-30T00:00:00Z");
+
+test("billing status labels are readable in both locales", () => {
+  const zh = createTranslator("zh-CN");
+  assert.equal(translateRuntimeStatus(zh, "pausing"), "暂停中");
+  assert.equal(translateRuntimeStatus(zh, "paused_for_billing"), "因计费暂停");
+  assert.equal(translateRuntimeStatus(createTranslator("en"), "paused_for_billing"), "Paused for billing");
+});
 
 function healthy(overrides: Partial<ConsoleObservedStatus> = {}): ObservedAppShape {
   return {
@@ -56,6 +64,11 @@ test("only verified app readiness is labeled running", () => {
   assert.deepEqual(appRuntimeIndicator(app, now + 31_000), { tone: "warn", label: "unknown" });
   assert.deepEqual(appRuntimeIndicator(healthy({ endpoint_ready: false }), now), { tone: "warn", label: "unknown" });
   assert.deepEqual(appRuntimeIndicator(healthy({ phase: "deploying" }), now), { tone: "run", label: "deploying" });
+  for (const [phase, tone] of [["pausing", "run"], ["paused_for_billing", "warn"]] as const) {
+    const held = healthy({ phase, desired_replicas: 0 });
+    assert.equal(isObservedReady(held, now), false);
+    assert.deepEqual(appRuntimeIndicator(held, now), { tone, label: phase });
+  }
   assert.deepEqual(appRuntimeIndicator(healthy({ phase: "failed" }), now), { tone: "err", label: "failed" });
   assert.deepEqual(appRuntimeIndicator({ status: { phase: "deployed" } }, now), { tone: "warn", label: "unknown" });
 });
