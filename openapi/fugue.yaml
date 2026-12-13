@@ -1024,8 +1024,11 @@ paths:
         releases return 503 so Edge Control retains its current serving artifact.
         This serving endpoint never reads mutable business tables or standalone
         route LKGs to synthesize configuration. Shadow releases never select
-        serving content. Group projections retain traffic_release provenance;
-        signatures include cache policies. Cache references resolve
+        serving content. Group projections retain traffic_release provenance.
+        The ETag binds the route generation for existing clients. A matching
+        generation does not suppress the response because a new publication
+        may select the same route generation with different release provenance.
+        Signatures include cache policies. Cache references resolve
         case-insensitively to the declared policy ID; disabled cache policies
         are not materialized as active bindings.
       tags: [Edge]
@@ -11378,6 +11381,86 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AppSSHDiagnosisResponse"
+        default:
+          $ref: "#/components/responses/ErrorResponse"
+  /v1/admin/apps/{id}/database/backup-project:
+    post:
+      operationId: reconcileAdminDatabaseBackupProject
+      summary: Align one moved application's existing database backup policy with its current project as platform admin
+      tags: [Admin]
+      x-fugue-handler: handleAdminDatabaseBackupProject
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [policy_id, previous_project_id, current_project_id]
+              properties:
+                policy_id: {type: string, minLength: 1}
+                previous_project_id: {type: string, minLength: 1}
+                current_project_id: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Existing policy moved without changing schedule, retention or backend
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupPolicyResponse"
+        default:
+          $ref: "#/components/responses/ErrorResponse"
+  /v1/admin/apps/{id}/database/isolation:
+    get:
+      operationId: getAdminDatabaseIsolation
+      summary: Inspect the active managed PostgreSQL ingress and missing grants as platform admin
+      tags: [Admin]
+      x-fugue-handler: handleAdminDatabaseIsolation
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+      responses:
+        '200':
+          description: Live policy snapshot and eligible handoff confirmation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDatabaseIsolation"
+        default:
+          $ref: "#/components/responses/ErrorResponse"
+    post:
+      operationId: restoreAdminDatabaseIsolation
+      summary: Authorize replacement of one exact standalone ingress policy as platform admin
+      tags: [Admin]
+      x-fugue-handler: handleAdminDatabaseIsolation
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminDatabaseIsolationRestore"
+      responses:
+        '202':
+          description: Handoff authorized for ten minutes. Poll GET until managed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDatabaseIsolation"
+        '409':
+          description: Policy changed or the target is ineligible for handoff
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         default:
           $ref: "#/components/responses/ErrorResponse"
   /v1/apps/{id}/database/query:
@@ -21733,7 +21816,16 @@ components:
         recovery_state:
           type: string
           description: enrollment_retired means the probe passed but the signed global hold remains because a required worker route enrollment was permanently retired.
-          enum: [probing, ready, review_overdue, retention_expired, enrollment_retired, unavailable]
+          enum: [probing, ready, recovering, cooldown, quota_blocked, review_overdue, retention_expired, enrollment_retired, unavailable]
+        recovery_suspended_until:
+          type: string
+          format: date-time
+          description: End of the temporary forwarding penalty. Does not waive a quota, maintenance, identity, or route restriction.
+        recovery_failure_streak:
+          type: integer
+          minimum: 0
+          maximum: 5
+          description: Consecutive failed forwarding rounds, capped at the last backoff step.
         recovery_last_success_at: {type: string, format: date-time}
         recovery_retain_until: {type: string, format: date-time}
         recovery_last_probe_at: {type: string, format: date-time}
@@ -21741,11 +21833,13 @@ components:
           type: string
           description: >-
             Capacity below policy requires a complete authenticated subject transfer
-            and a passing reference transfer. Incomplete, rejected, or unverifiable
-            subject measurements report capacity_unavailable; a failed or slow
-            reference reports reference_unavailable. None of these results admits
+            and a passing reference transfer. A valid report recording an incomplete
+            or rejected subject transfer reports capacity_unavailable. A failed or
+            slow reference reports reference_unavailable. Missing or invalid round
+            evidence, including failed signature checks, reports evidence_unavailable.
+            None of these results admits
             the suspended member or proves a billing quota cause.
-          enum: [route_unavailable, reference_unavailable, capacity_unavailable, capacity_below_policy, code_not_current, code_observation_unavailable, code_identity_conflict, code_transition_in_progress, evidence_unavailable, capacity_verified]
+          enum: [route_unavailable, reference_unavailable, capacity_unavailable, capacity_below_policy, code_not_current, code_observation_unavailable, code_identity_conflict, code_transition_in_progress, evidence_unavailable, capacity_verified, route_code_verified, passive_forward_verified, passive_forward_failed]
         recovery_code_detail:
           type: string
           enum: [cluster_client, node_metadata, authority_metadata, transition_journal, service_inventory, pod_inventory, public_service, public_front, endpoints, front_health, worker_target, code_binding, authority_changed, observation_changed, recovery_history]
@@ -21757,7 +21851,7 @@ components:
         serving_evidence:
           type: string
           description: On a single-node read, excluded_from_verified_full means the signed, verified global full and its DNS plan exclude this suspended endpoint. excluded_across_full_transition means both the signed in-flight gray/full candidate and its pinned verified rollback exclude it. These publication facts are independent of heartbeat freshness; callers must check Node identity, endpoint isolation, and recovery state separately.
-          enum: [not_evaluated, excluded_from_verified_full, excluded_across_full_transition]
+          enum: [not_evaluated, excluded_from_verified_full, excluded_across_full_transition, included_in_verified_full]
         reason: {type: string, enum: [quota_exhausted, maintenance, network_unavailable]}
         expected_recovery_date: {type: string, format: date}
         producer_policy_id: {type: string}
@@ -35578,6 +35672,33 @@ components:
           type: array
           items:
             type: string
+    AdminDatabaseIsolationRestore:
+      type: object
+      additionalProperties: false
+      required: [policy, confirm]
+      properties:
+        policy: {type: string, minLength: 1}
+        confirm: {type: string, pattern: '^[a-f0-9]{64}$', description: Exact preview digest returned by GET}
+    AdminDatabaseIsolation:
+      type: object
+      required: [app_id, service_id, cluster, cluster_uid, state, managed_policy, external_policies, missing_grants, restore_scope]
+      properties:
+        app_id: {type: string}
+        service_id: {type: string}
+        cluster: {type: string}
+        cluster_uid: {type: string}
+        state: {type: string, enum: [managed, external, pending, conflict, missing, drifted]}
+        managed_policy: {type: string}
+        external_policies:
+          type: array
+          items: {type: string}
+        missing_grants:
+          description: Platform functions lacking a verifiable TCP 5432 grant in the observed cluster policies. This does not probe connections.
+          type: array
+          items: {type: string}
+        restore_scope: {type: string}
+        reason: {type: string}
+        confirmation: {type: string, pattern: '^[a-f0-9]{64}$'}
     AppDatabaseQueryRequest:
       type: object
       additionalProperties: false
@@ -38930,8 +39051,20 @@ components:
             consumer_set_id: {type: string}
             fencing_token: {type: integer, format: int64, minimum: 1}
             node_id: {type: string}
-            observed_at: {type: string, format: date-time}
-            expires_at: {type: string, format: date-time}
+            observed_at: {type: string, format: date-time, description: Latest signed checkpoint or forwarding transition. A forwarding update does not extend the quality evidence deadline.}
+            expires_at: {type: string, format: date-time, description: Quality evidence deadline. Expiry alone does not re-admit a withdrawn endpoint on the same assignment.}
+            exploration_holds:
+              type: array
+              maxItems: 64
+              uniqueItems: true
+              items: {$ref: '#/components/schemas/PassiveASNEndpoint'}
+            forwarding_failures:
+              type: array
+              description: Endpoints excluded before ranking in active mode. A subset of exploration_holds. Only a new signed admission decision can release an exclusion.
+              maxItems: 64
+              uniqueItems: true
+              items: {$ref: '#/components/schemas/PassiveASNEndpoint'}
+            cohort_exploration: {type: boolean}
             bindings:
               type: array
               maxItems: 4096

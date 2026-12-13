@@ -48,7 +48,7 @@ export interface paths {
   "/v1/edge/route-intents": {
     /**
      * Edge Route Intents
-     * @description Returns Core's inventory-independent desired-route projection. Only the edge-control component identity with edge_route_intent capability is accepted; tenant and platform-admin API keys are not accepted. A canonical cell-* query additionally requires a signed authority_id equal to that cell. A scoped Control identity cannot read another cell or a legacy group. Legacy unscoped identities retain only legacy group access. Neutral identities are exchanged from a live, operator-authorized Pod token; Core signing keys are never returned to Control processes. A neutral Control may use its explicit authority-cell:<authority_id> publication scope; a global credential stays confined to the legacy global publication scope. Selection and the final authority recheck use only the signed credential's scope, with no fallback between scopes. Returns only the newest applicable published gray/full TrafficReleaseSet projection for the required edge_group_id. Gray applies only to its signed cohort; a newer full supersedes an older gray lane. The selected release must have immutable expected topology for the group and verified parent/child integrity and lineage. Its complete signed compiler-input dependency closure must, under enforced PostgreSQL history admission, be locally available with current durable full-readback pins in PostgreSQL. The selected publication and expected topology are rechecked before returning; this read never restores cold inputs or falls back to unrelated shadow or historical publications. Missing, invalid, cold or unprepared releases return 503 so Edge Control retains its current serving artifact. This serving endpoint never reads mutable business tables or standalone route LKGs to synthesize configuration. Shadow releases never select serving content. Group projections retain traffic_release provenance; signatures include cache policies. Cache references resolve case-insensitively to the declared policy ID; disabled cache policies are not materialized as active bindings.
+     * @description Returns Core's inventory-independent desired-route projection. Only the edge-control component identity with edge_route_intent capability is accepted; tenant and platform-admin API keys are not accepted. A canonical cell-* query additionally requires a signed authority_id equal to that cell. A scoped Control identity cannot read another cell or a legacy group. Legacy unscoped identities retain only legacy group access. Neutral identities are exchanged from a live, operator-authorized Pod token; Core signing keys are never returned to Control processes. A neutral Control may use its explicit authority-cell:<authority_id> publication scope; a global credential stays confined to the legacy global publication scope. Selection and the final authority recheck use only the signed credential's scope, with no fallback between scopes. Returns only the newest applicable published gray/full TrafficReleaseSet projection for the required edge_group_id. Gray applies only to its signed cohort; a newer full supersedes an older gray lane. The selected release must have immutable expected topology for the group and verified parent/child integrity and lineage. Its complete signed compiler-input dependency closure must, under enforced PostgreSQL history admission, be locally available with current durable full-readback pins in PostgreSQL. The selected publication and expected topology are rechecked before returning; this read never restores cold inputs or falls back to unrelated shadow or historical publications. Missing, invalid, cold or unprepared releases return 503 so Edge Control retains its current serving artifact. This serving endpoint never reads mutable business tables or standalone route LKGs to synthesize configuration. Shadow releases never select serving content. Group projections retain traffic_release provenance. The ETag binds the route generation for existing clients. A matching generation does not suppress the response because a new publication may select the same route generation with different release provenance. Signatures include cache policies. Cache references resolve case-insensitively to the declared policy ID; disabled cache policies are not materialized as active bindings.
      */
     get: operations["edgeRouteIntents"];
   };
@@ -1820,6 +1820,16 @@ export interface paths {
   "/v1/apps/{id}/ssh/diagnose": {
     /** Diagnose App SSH */
     get: operations["diagnoseAppSSH"];
+  };
+  "/v1/admin/apps/{id}/database/backup-project": {
+    /** Align one moved application's existing database backup policy with its current project as platform admin */
+    post: operations["reconcileAdminDatabaseBackupProject"];
+  };
+  "/v1/admin/apps/{id}/database/isolation": {
+    /** Inspect the active managed PostgreSQL ingress and missing grants as platform admin */
+    get: operations["getAdminDatabaseIsolation"];
+    /** Authorize replacement of one exact standalone ingress policy as platform admin */
+    post: operations["restoreAdminDatabaseIsolation"];
   };
   "/v1/apps/{id}/database/query": {
     /** Query the managed database authorized by the application's recorded binding */
@@ -5308,7 +5318,14 @@ export interface components {
        * @description enrollment_retired means the probe passed but the signed global hold remains because a required worker route enrollment was permanently retired.
        * @enum {string}
        */
-      recovery_state?: "probing" | "ready" | "review_overdue" | "retention_expired" | "enrollment_retired" | "unavailable";
+      recovery_state?: "probing" | "ready" | "recovering" | "cooldown" | "quota_blocked" | "review_overdue" | "retention_expired" | "enrollment_retired" | "unavailable";
+      /**
+       * Format: date-time
+       * @description End of the temporary forwarding penalty. Does not waive a quota, maintenance, identity, or route restriction.
+       */
+      recovery_suspended_until?: string;
+      /** @description Consecutive failed forwarding rounds, capped at the last backoff step. */
+      recovery_failure_streak?: number;
       /** Format: date-time */
       recovery_last_success_at?: string;
       /** Format: date-time */
@@ -5316,10 +5333,10 @@ export interface components {
       /** Format: date-time */
       recovery_last_probe_at?: string;
       /**
-       * @description Capacity below policy requires a complete authenticated subject transfer and a passing reference transfer. Incomplete, rejected, or unverifiable subject measurements report capacity_unavailable; a failed or slow reference reports reference_unavailable. None of these results admits the suspended member or proves a billing quota cause.
+       * @description Capacity below policy requires a complete authenticated subject transfer and a passing reference transfer. A valid report recording an incomplete or rejected subject transfer reports capacity_unavailable. A failed or slow reference reports reference_unavailable. Missing or invalid round evidence, including failed signature checks, reports evidence_unavailable. None of these results admits the suspended member or proves a billing quota cause.
        * @enum {string}
        */
-      recovery_last_result?: "route_unavailable" | "reference_unavailable" | "capacity_unavailable" | "capacity_below_policy" | "code_not_current" | "code_observation_unavailable" | "code_identity_conflict" | "code_transition_in_progress" | "evidence_unavailable" | "capacity_verified";
+      recovery_last_result?: "route_unavailable" | "reference_unavailable" | "capacity_unavailable" | "capacity_below_policy" | "code_not_current" | "code_observation_unavailable" | "code_identity_conflict" | "code_transition_in_progress" | "evidence_unavailable" | "capacity_verified" | "route_code_verified" | "passive_forward_verified" | "passive_forward_failed";
       /** @enum {string} */
       recovery_code_detail?: "cluster_client" | "node_metadata" | "authority_metadata" | "transition_journal" | "service_inventory" | "pod_inventory" | "public_service" | "public_front" | "endpoints" | "front_health" | "worker_target" | "code_binding" | "authority_changed" | "observation_changed" | "recovery_history";
       recovery_code_plan?: components["schemas"]["EdgeCodeRecoveryPlan"];
@@ -5330,7 +5347,7 @@ export interface components {
        * @description On a single-node read, excluded_from_verified_full means the signed, verified global full and its DNS plan exclude this suspended endpoint. excluded_across_full_transition means both the signed in-flight gray/full candidate and its pinned verified rollback exclude it. These publication facts are independent of heartbeat freshness; callers must check Node identity, endpoint isolation, and recovery state separately.
        * @enum {string}
        */
-      serving_evidence: "not_evaluated" | "excluded_from_verified_full" | "excluded_across_full_transition";
+      serving_evidence: "not_evaluated" | "excluded_from_verified_full" | "excluded_across_full_transition" | "included_in_verified_full";
       /** @enum {string} */
       reason?: "quota_exhausted" | "maintenance" | "network_unavailable";
       /** Format: date */
@@ -12949,6 +12966,26 @@ export interface components {
       set?: components["schemas"]["StringMap"];
       delete?: string[];
     };
+    AdminDatabaseIsolationRestore: {
+      policy: string;
+      /** @description Exact preview digest returned by GET */
+      confirm: string;
+    };
+    AdminDatabaseIsolation: {
+      app_id: string;
+      service_id: string;
+      cluster: string;
+      cluster_uid: string;
+      /** @enum {string} */
+      state: "managed" | "external" | "pending" | "conflict" | "missing" | "drifted";
+      managed_policy: string;
+      external_policies: string[];
+      /** @description Platform functions lacking a verifiable TCP 5432 grant in the observed cluster policies. This does not probe connections. */
+      missing_grants: string[];
+      restore_scope: string;
+      reason?: string;
+      confirmation?: string;
+    };
     AppDatabaseQueryRequest: {
       sql: string;
       /** Format: int32 */
@@ -14516,10 +14553,20 @@ export interface components {
         /** Format: int64 */
         fencing_token: number;
         node_id: string;
-        /** Format: date-time */
+        /**
+         * Format: date-time
+         * @description Latest signed checkpoint or forwarding transition. A forwarding update does not extend the quality evidence deadline.
+         */
         observed_at: string;
-        /** Format: date-time */
+        /**
+         * Format: date-time
+         * @description Quality evidence deadline. Expiry alone does not re-admit a withdrawn endpoint on the same assignment.
+         */
         expires_at: string;
+        exploration_holds?: components["schemas"]["PassiveASNEndpoint"][];
+        /** @description Endpoints excluded before ranking in active mode. A subset of exploration_holds. Only a new signed admission decision can release an exclusion. */
+        forwarding_failures?: components["schemas"]["PassiveASNEndpoint"][];
+        cohort_exploration?: boolean;
         bindings: {
             prefix: string;
             /** Format: int64 */
@@ -16899,7 +16946,7 @@ export interface operations {
   };
   /**
    * Edge Route Intents
-   * @description Returns Core's inventory-independent desired-route projection. Only the edge-control component identity with edge_route_intent capability is accepted; tenant and platform-admin API keys are not accepted. A canonical cell-* query additionally requires a signed authority_id equal to that cell. A scoped Control identity cannot read another cell or a legacy group. Legacy unscoped identities retain only legacy group access. Neutral identities are exchanged from a live, operator-authorized Pod token; Core signing keys are never returned to Control processes. A neutral Control may use its explicit authority-cell:<authority_id> publication scope; a global credential stays confined to the legacy global publication scope. Selection and the final authority recheck use only the signed credential's scope, with no fallback between scopes. Returns only the newest applicable published gray/full TrafficReleaseSet projection for the required edge_group_id. Gray applies only to its signed cohort; a newer full supersedes an older gray lane. The selected release must have immutable expected topology for the group and verified parent/child integrity and lineage. Its complete signed compiler-input dependency closure must, under enforced PostgreSQL history admission, be locally available with current durable full-readback pins in PostgreSQL. The selected publication and expected topology are rechecked before returning; this read never restores cold inputs or falls back to unrelated shadow or historical publications. Missing, invalid, cold or unprepared releases return 503 so Edge Control retains its current serving artifact. This serving endpoint never reads mutable business tables or standalone route LKGs to synthesize configuration. Shadow releases never select serving content. Group projections retain traffic_release provenance; signatures include cache policies. Cache references resolve case-insensitively to the declared policy ID; disabled cache policies are not materialized as active bindings.
+   * @description Returns Core's inventory-independent desired-route projection. Only the edge-control component identity with edge_route_intent capability is accepted; tenant and platform-admin API keys are not accepted. A canonical cell-* query additionally requires a signed authority_id equal to that cell. A scoped Control identity cannot read another cell or a legacy group. Legacy unscoped identities retain only legacy group access. Neutral identities are exchanged from a live, operator-authorized Pod token; Core signing keys are never returned to Control processes. A neutral Control may use its explicit authority-cell:<authority_id> publication scope; a global credential stays confined to the legacy global publication scope. Selection and the final authority recheck use only the signed credential's scope, with no fallback between scopes. Returns only the newest applicable published gray/full TrafficReleaseSet projection for the required edge_group_id. Gray applies only to its signed cohort; a newer full supersedes an older gray lane. The selected release must have immutable expected topology for the group and verified parent/child integrity and lineage. Its complete signed compiler-input dependency closure must, under enforced PostgreSQL history admission, be locally available with current durable full-readback pins in PostgreSQL. The selected publication and expected topology are rechecked before returning; this read never restores cold inputs or falls back to unrelated shadow or historical publications. Missing, invalid, cold or unprepared releases return 503 so Edge Control retains its current serving artifact. This serving endpoint never reads mutable business tables or standalone route LKGs to synthesize configuration. Shadow releases never select serving content. Group projections retain traffic_release provenance. The ETag binds the route generation for existing clients. A matching generation does not suppress the response because a new publication may select the same route generation with different release provenance. Signatures include cache policies. Cache references resolve case-insensitively to the declared policy ID; disabled cache policies are not materialized as active bindings.
    */
   edgeRouteIntents: {
     parameters: {
@@ -24847,6 +24894,77 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["AppSSHDiagnosisResponse"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Align one moved application's existing database backup policy with its current project as platform admin */
+  reconcileAdminDatabaseBackupProject: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          policy_id: string;
+          previous_project_id: string;
+          current_project_id: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Existing policy moved without changing schedule, retention or backend */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BackupPolicyResponse"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Inspect the active managed PostgreSQL ingress and missing grants as platform admin */
+  getAdminDatabaseIsolation: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    responses: {
+      /** @description Live policy snapshot and eligible handoff confirmation */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AdminDatabaseIsolation"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Authorize replacement of one exact standalone ingress policy as platform admin */
+  restoreAdminDatabaseIsolation: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminDatabaseIsolationRestore"];
+      };
+    };
+    responses: {
+      /** @description Handoff authorized for ten minutes. Poll GET until managed. */
+      202: {
+        content: {
+          "application/json": components["schemas"]["AdminDatabaseIsolation"];
+        };
+      };
+      /** @description Policy changed or the target is ineligible for handoff */
+      409: {
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
         };
       };
       default: components["responses"]["ErrorResponse"];
