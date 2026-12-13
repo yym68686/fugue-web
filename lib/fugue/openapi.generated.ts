@@ -7734,14 +7734,20 @@ export interface components {
     AppObservedStatus: {
       /** @description Fresh Deployment ready/available replicas across the serving and target revisions. This is availability evidence, not proof that the desired release has converged. During a same-runtime rollout Edge may retain a previously serving route only with positive endpoint, namespace, service and image evidence; desired deployment readiness remains independent. */
       serving_replicas?: number;
-      /** @enum {string} */
-      phase: "deployed" | "deploying" | "disabled" | "deleting" | "failed" | "unavailable" | "unknown";
+      /**
+       * @description A billing hold is pausing until the controller confirms the stop. A confirmed stop remains paused_for_billing until explicit resume. Neither state grants authority to start a workload.
+       * @enum {string}
+       */
+      phase: "deployed" | "deploying" | "disabled" | "pausing" | "paused_for_billing" | "deleting" | "failed" | "unavailable" | "unknown";
       runtime_id?: string;
       /** @description Release identity from the serving traffic policy, emitted only when a fresh current-cohort runtime observation proves healthy serving. Omitted for unknown, stale or unhealthy observations. */
       serving_release_id?: string;
       /** @description During a pending handoff, the rollout destination recently verified against its bound workload, health gate and matching Edge delivery. This is not canonical Service alignment or proof of individual requests. */
       verified_handoff_destination_release_id?: string;
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description Effective workload target. A billing hold sets this to zero while spec.replicas retains the user's configuration.
+       */
       desired_replicas: number;
       /** Format: int32 */
       ready_replicas?: number;
