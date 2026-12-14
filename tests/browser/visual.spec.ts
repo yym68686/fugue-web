@@ -1016,6 +1016,7 @@ test("cluster network observations, protocol evidence, filters and recovery", as
   await expect(dialog.getByText("1%", {exact:true}).first()).toBeVisible();
   await page.screenshot({ path: info.outputPath("network-detail.png") });
   await dialog.getByRole("button", { name: "Protocol status" }).click();
+  await expect(dialog.getByRole("row").filter({hasText:"Probe host"}).getByText("service.example.test")).toHaveCount(2);
   await expect(dialog.getByRole("row").filter({hasText:"Public address handshake"})).toContainText("YesNo");
   await expect(dialog.getByRole("row").filter({hasText:"Responses since listener start"})).toContainText("126");
   await expect(dialog.getByRole("row").filter({hasText:"Ready listener pod"})).toContainText("YesYes");

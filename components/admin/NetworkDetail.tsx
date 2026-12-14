@@ -93,6 +93,7 @@ function ProtocolTable({ node }: { node: NetworkNode }) {
     <div className="table-scroll" tabIndex={0} role="region" aria-label={t("Protocol status")}>
       <table className="tbl tbl-sub"><thead><tr><th scope="col">{t("Observation")}</th><th scope="col">HTTP/2</th><th scope="col">HTTP/3</th></tr></thead>
         <tbody>
+          <tr><th scope="row">{t("Probe host")}</th>{protocols.map((p,i) => <td key={i}>{p?.probe_host ?? "—"}</td>)}</tr>
           {statuses.map(([key,label]) => <tr key={key}><th scope="row">{t(label)}</th>{protocols.map((p,i) => <td key={i}>
             {p?.[key] == null ? "—" : <span className={`chip ${p[key] ? "ok" : key === "reachable" ? "err" : "idle"}`}>{t(p[key] ? "Yes" : "No")}</span>}
           </td>)}</tr>)}

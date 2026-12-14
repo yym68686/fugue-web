@@ -304,8 +304,8 @@ createServer(async (req, res) => {
             [key, metric(m.value*(1+0.28*Math.sin(i+j)+0.15*Math.cos(i*2))) ])),
         })),
         sizes: [{ key: "3", metrics, stalls: [45,32,2,1] }],
-        protocols: [{ protocol: "h2", configured: true, ready: true, listening: true, alt_svc: true, reachable: true, observed_at, requests: 80, metrics },
-          { protocol: "h3", configured: true, ready: true, reachable: false, observed_at, metrics: {listener_responses:metric(126)} }],
+        protocols: [{ protocol: "h2", probe_host: "service.example.test", configured: true, ready: true, listening: true, alt_svc: true, reachable: true, observed_at, requests: 80, metrics },
+          { protocol: "h3", probe_host: "service.example.test", configured: true, ready: true, reachable: false, observed_at, metrics: {listener_responses:metric(126)} }],
         slow: [{ cause: "read_gap", count: 3, examples: [{id: "DAD26E239DE6B012",duration_ms: 80000,gap_ms: 72159}] },
           { cause: "disk", count: 1, examples: [{id: "ADC34568D112CA01",duration_ms: 8000,file_ms: 7600}] }],
       };

@@ -11498,6 +11498,8 @@ export interface components {
     ClusterNetworkProtocol: {
       /** @enum {string} */
       protocol: "h2" | "h3";
+      /** @description Public TLS server name used for this protocol probe. Both protocols use the selected QUIC listener name when available. */
+      probe_host?: string;
       metrics: components["schemas"]["ClusterNetworkMetrics"];
       configured?: boolean;
       /** @description Readiness of the pod selected by the public service */

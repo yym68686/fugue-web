@@ -1242,6 +1242,7 @@ export const zhCN = {
   "Probe handshake success": "探测握手成功率",
   "Probe failures": "探测失败率",
   "Probe RTT": "探测 RTT",
+  "Probe host": "探测域名",
   "Active connections": "活跃连接数",
   "Active ingress requests": "入口活跃请求数",
   "Responses since listener start": "入口启动后累计响应",

@@ -81,6 +81,13 @@ export function NetworkControls({ state, period, changePeriod, threshold, change
 }) {
   const { t, locale } = useI18n();
   const { data, failed, pending, refresh } = state;
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [data]);
+  const minutes = data ? Math.floor((now - Date.parse(data.generated_at)) / 60_000) : 0;
   const unavailable = data?.unavailable ?? [];
   const sources: Record<string,string> = { mesh: "Edge to cluster service RTT P50", tcp: "Public TCP", peers: "Peer networks", requests: "Requests", interfaces: "Interfaces", bandwidth_history: "Bandwidth history" };
   const missing = unavailable.filter(key => !key.endsWith("_limited"));
@@ -98,7 +105,10 @@ export function NetworkControls({ state, period, changePeriod, threshold, change
     </div>
     <div className={styles.meta} aria-live="polite">
       {pending ? t("Loading network…") : failed ? t(data ? "Refresh failed. Previous network readings shown." : "Network observations unavailable.") :
-        data && <time dateTime={data.generated_at}>{t("Updated at {time}", { time: new Date(data.generated_at).toLocaleTimeString(locale) })}</time>}
+        data && <time dateTime={data.generated_at} title={new Date(data.generated_at).toLocaleString(locale)}>
+          {t("Updated at {time}", { time: new Date(data.generated_at).toLocaleTimeString(locale) })}
+          {minutes >= 1 && ` · ${t("{count}m ago", { count: minutes })}`}
+        </time>}
       {missing.length > 0 && <span>{t("Unavailable · {sources}", { sources: missing.map(key => t(sources[key] ?? key)).join(", ") })}</span>}
       {unavailable.includes("requests_limited") && <span>{t("Window exceeds default request retention")}</span>}
       {unavailable.includes("tcp_limited") && <span>{t("TCP history limited to recent samples")}</span>}

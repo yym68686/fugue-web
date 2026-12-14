@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { MetricKey, NetworkNode } from "@/lib/admin/cluster-network";
 import { formatMetric } from "@/lib/admin/cluster-network";
 import { useI18n } from "@/lib/i18n/client";
+import { ReadingValue } from "./ClusterNetwork";
 import styles from "./ClusterNetwork.module.css";
 
 type Series = [MetricKey, string][];
@@ -30,7 +31,7 @@ function Trend({ series, title, lines }: { series: NonNullable<NetworkNode["seri
   return <figure className={styles.trend}>
     <figcaption><b>{t(title)}</b><span>{label(index)}</span></figcaption>
     <div className={styles.legend}>
-      {lines.map(([key, name], i) => <span key={key}><i style={{ background: colors[i] }} />{t(name)} <strong>{formatMetric(key, active?.metrics[key])}</strong></span>)}
+      {lines.map(([key, name], i) => <span key={key}><i style={{ background: colors[i] }} />{t(name)} <strong><ReadingValue name={key} reading={active?.metrics[key]} /></strong></span>)}
     </div>
     {last < 0 ? <div className={styles.blank}>{t("No valid samples")}</div> :
       <div className={styles.plot} onPointerLeave={() => setCursor(undefined)}>
