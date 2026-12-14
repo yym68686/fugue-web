@@ -173,7 +173,8 @@ function PageBody({ page }: { page: Page }) {
     case "cluster": return (
       <>
         <MetricsSkeleton />
-        <PanelSkeleton><TableSkeleton columns={["text", "text", "text", "chip", "chip", "bar", "bar", "bar"]} className="tbl-cluster" /></PanelSkeleton>
+        <MetricsSkeleton />
+        <PanelSkeleton><TableSkeleton columns={["text", "text", "chip", "text", "text", "text", "text", "text", "text", "text"]} className="tbl-cluster" /></PanelSkeleton>
       </>
     );
     case "services": return (

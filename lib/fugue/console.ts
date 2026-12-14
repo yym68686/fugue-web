@@ -926,6 +926,21 @@ export async function listClusterNodes(): Promise<ClusterNode[]> {
   return data.cluster_nodes;
 }
 
+export async function getClusterNetwork(query: URLSearchParams, signal: AbortSignal) {
+  const report = await fugueGet<FugueAPIComponents["schemas"]["ClusterNetworkQuality"]>(
+    readBootstrapKey(),
+    `/v1/admin/cluster/network?${query}`,
+    { signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) },
+  );
+  const node = query.get("node");
+  if (!report?.summary || !Array.isArray(report.nodes) || !Array.isArray(report.unavailable) ||
+      !Number.isFinite(Date.parse(report.generated_at)) ||
+      (node && (report.nodes.length !== 1 || report.nodes[0]?.name !== node))) {
+    throw new Error("Invalid network report");
+  }
+  return report;
+}
+
 export async function getClusterNodeResourceReport(node: string) {
   const query = new URLSearchParams({ node, window_hours: "1" });
   const report = await fugueGet<FugueAPIComponents["schemas"]["ClusterResourceReport"]>(

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClusterNode } from "@/lib/fugue/console";
-import { fmtBytes, fmtMillicores } from "@/lib/format";
+import { fmtBytes, fmtMillicores, fmtPercent } from "@/lib/format";
 import UsageCell from "@/components/ResourceUsage";
 import NodeRegion from "@/components/admin/NodeRegion";
 import { DetailDialog } from "@/components/ui/DetailDialog";
@@ -11,6 +11,10 @@ import { compareMetricDescending, WORKLOAD_METRICS, type WorkloadMetric } from "
 import { useI18n, useT } from "@/lib/i18n/client";
 import { translateRuntimeStatus } from "@/lib/i18n/status";
 import type { TranslateFn } from "@/lib/i18n/translate";
+import { NetworkCells, NetworkControls, NetworkSummary, useNetworkReport } from "./ClusterNetwork";
+import { NetworkDetail, PeerComparison } from "./NetworkDetail";
+import type { WindowKey } from "@/lib/admin/cluster-network";
+import styles from "./ClusterNetwork.module.css";
 
 const STATUS_CHIP: Record<string, string> = {
   ready: "ok",
@@ -233,7 +237,11 @@ function useNodeResources(name: string) {
 }
 
 /** Node addresses and the workloads scheduled on it. */
-function NodeDetail({ node, emails, t }: { node: ClusterNode; emails: WorkspaceEmails; t: TranslateFn }) {
+const sections = ["Overview", "Network quality", "Protocol status", "Origin quality", "Workloads"] as const;
+function NodeDetail({ node, emails, t, period, threshold }: { node: ClusterNode; emails: WorkspaceEmails; t: TranslateFn; period: WindowKey; threshold: string }) {
+  const [section, setSection] = useState<typeof sections[number]>("Overview");
+  const overview = section === "Overview";
+  const resources = overview || section === "Workloads";
   const { locale } = useI18n();
   const { report, summary, pending, reportFailed, summaryFailed, refresh } = useNodeResources(node.name);
   const metrics = summary ?? node;
@@ -266,6 +274,11 @@ function NodeDetail({ node, emails, t }: { node: ClusterNode; emails: WorkspaceE
   };
   return (
     <div className="node-detail">
+      <div className={styles.tabs} role="group" aria-label={t("Node details")}>
+        {sections.map(item => <button key={item} type="button" aria-pressed={section === item} onClick={() => setSection(item)}>{t(item)}</button>)}
+      </div>
+      {!resources && <NetworkDetail node={node.name} initialPeriod={period} initialThreshold={threshold} section={section} />}
+      {overview && <>
       <NodeRoles node={node} t={t} />
       <div className="node-detail-grid">
         <div className="node-detail-item">
@@ -328,6 +341,8 @@ function NodeDetail({ node, emails, t }: { node: ClusterNode; emails: WorkspaceE
         )}
       </div>
 
+      </>}
+      {resources && <>
       <div className="cluster-detail-resource-header">
         <div className="cluster-detail-usage">
           {nodeMetrics(metrics, t).map(({ label, ...metric }) => (
@@ -356,6 +371,7 @@ function NodeDetail({ node, emails, t }: { node: ClusterNode; emails: WorkspaceE
         )}
       </div>
       <WorkloadTable workloads={rows} emails={emails} completeInventory={!!report} pending={pending} t={t} />
+      </>}
     </div>
   );
 }
@@ -363,22 +379,53 @@ function NodeDetail({ node, emails, t }: { node: ClusterNode; emails: WorkspaceE
 export default function ClusterNodeTable({ nodes, emails }: { nodes: ClusterNode[]; emails: WorkspaceEmails }) {
   const t = useT();
   const [selectedName, setSelectedName] = useState<string>();
+  const [period, setPeriod] = useState<WindowKey>("15m");
+  const [threshold, setThreshold] = useState("5000");
+  const [view, setView] = useState<"Overview" | "Network view" | "All columns">("Overview");
+  const all = view === "All columns";
+  const [compare, setCompare] = useState(false);
+  const state = useNetworkReport(period, threshold);
+  const readings = new Map(state.data?.nodes.map(n => [n.name, n.metrics]));
   const selected = nodes.find((node) => node.name === selectedName);
 
   return (
     <>
+    <div className={styles.header}>
+      <h2>{t("Network quality")}</h2>
+      <NetworkControls state={state} period={period} changePeriod={setPeriod} threshold={threshold} changeThreshold={setThreshold} />
+    </div>
+    <NetworkSummary report={state.data} />
+    <div className="panel">
+    <div className="panel-h">
+      <h3>{t("Cluster nodes")}</h3>
+      <div className={styles.controls}>
+        <div className={styles.segment}>
+          {(["Overview", "Network view", "All columns"] as const).map(mode =>
+            <button type="button" key={mode} aria-pressed={view === mode} onClick={() => setView(mode)}>{t(mode)}</button>)}
+        </div>
+        <button type="button" className="btn sm" onClick={() => setCompare(true)} aria-haspopup="dialog">{t("Compare peer networks")}</button>
+      </div>
+    </div>
     <div className="table-scroll" tabIndex={0} role="region" aria-label={t("Cluster nodes")}>
-      <table className="tbl tbl-cluster">
+      <table className={`tbl tbl-cluster ${all ? "" : styles.compact}`}>
         <thead>
           <tr>
             <th scope="col">{t("Node")}</th>
             <th scope="col">{t("Country / region")}</th>
-            <th scope="col" className="ta-r">{t("Service count")}</th>
-            <th scope="col">{t("Role")}</th>
+            {all && <>
+              <th scope="col" className="ta-r">{t("Service count")}</th>
+              <th scope="col">{t("Role")}</th>
+            </>}
             <th scope="col">{t("Status")}</th>
-            <th scope="col">CPU</th>
-            <th scope="col">{t("Memory")}</th>
-            <th scope="col">{t("Disk")}</th>
+            {view !== "Network view" && <>
+              <th scope="col">CPU</th>
+              <th scope="col">{t("Memory")}</th>
+              <th scope="col">{t("Disk")}</th>
+            </>}
+            <th scope="col" className="ta-r">{t("In / out")}</th>
+            <th scope="col" className="ta-r">RTT P50</th>
+            <th scope="col" className="ta-r">{t("TCP retransmissions")}</th>
+            <th scope="col" className="ta-r">{t("Upload stalls")}</th>
           </tr>
         </thead>
         <tbody>
@@ -393,24 +440,31 @@ export default function ClusterNodeTable({ nodes, emails }: { nodes: ClusterNode
                 </button>
               </td>
               <td className="cluster-region"><NodeRegion region={node.region} t={t} /></td>
-              <td className="ta-r">{node.workloads?.length ?? 0}</td>
-              <td><NodeRoles node={node} t={t} /></td>
+              {all && <>
+                <td className="ta-r">{node.workloads?.length ?? 0}</td>
+                <td><NodeRoles node={node} t={t} /></td>
+              </>}
               <td>
                 <span className={`chip ${statusChipClass(node.status)}`}>{translateRuntimeStatus(t, node.status)}</span>
               </td>
-              {nodeMetrics(node, t).map(({ label, usagePct, requestPct }) => (
+              {view !== "Network view" && nodeMetrics(node, t).map(({ label, usagePct, requestPct }) => (
                 <td key={label}>
-                  <UsageCell t={t} usagePct={usagePct} requestPct={requestPct} detail="" />
+                  {all ? <UsageCell t={t} usagePct={usagePct} requestPct={requestPct} detail="" /> : fmtPercent(usagePct)}
                 </td>
               ))}
+              <NetworkCells metrics={readings.get(node.name)} />
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+    </div>
+    {compare && <DetailDialog title={t("Compare peer networks")} onDismiss={() => setCompare(false)} wide>
+      <PeerComparison report={state.data} />
+    </DetailDialog>}
     {selected && (
       <DetailDialog title={selected.name} onDismiss={() => setSelectedName(undefined)} wide className="cluster-node-dialog">
-        <NodeDetail key={selected.name} node={selected} emails={emails} t={t} />
+        <NodeDetail key={selected.name} node={selected} emails={emails} t={t} period={period} threshold={threshold} />
       </DetailDialog>
     )}
     </>

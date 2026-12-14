@@ -1,0 +1,93 @@
+.header, .controls, .segment, .tabs, .threshold, .legend, .causes, .meta, .axis, .trend figcaption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.header { justify-content: space-between; margin: 20px 0 12px; }
+.header h2, .detail h3 { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: 0; }
+.tools { display: grid; gap: 5px; justify-items: end; min-width: 0; }
+.segment { flex-wrap: nowrap; gap: 0; background: var(--surface); border: 1px solid var(--line-2); border-radius: 5px; padding: 2px; }
+.segment button, .threshold select, .causes button, .tabs button {
+  cursor: pointer;
+  color: var(--muted);
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: 3px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.segment button, .threshold select { font-family: var(--mono); }
+.threshold, .meta, .caption, .axis, .legend, .trend figcaption span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.threshold select { border: 1px solid var(--line-2); background: var(--surface); color: var(--fg); min-height: 32px; }
+.segment button:hover, .tabs button:hover, .causes button:hover { color: var(--fg); background: var(--surface-2); }
+.segment button[aria-pressed="true"], .causes button[aria-pressed="true"] { background: var(--accent-dim); color: var(--accent-fg); }
+.tools .meta { min-height: 18px; font-variant-numeric: tabular-nums; }
+.summary :global(.v) { letter-spacing: 0; overflow-wrap: anywhere; }
+.summary :global(.kpi) { min-width: 0; }
+.summary .caption, .caption { display: block; font-size: 11px; font-weight: 400; margin-top: 5px; }
+.value { font-variant-numeric: tabular-nums; }
+.tabs { border-bottom: 1px solid var(--line); gap: 4px; }
+.tabs button { border-bottom: 2px solid transparent; border-radius: 0; font-size: 13px; padding: 8px 12px; }
+.tabs button[aria-pressed="true"] { color: var(--accent-fg); border-color: currentColor; }
+.detail { display: grid; grid-template-columns: minmax(0,1fr); align-content: start; gap: 14px; min-width: 0; }
+.detail :is(th,td) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.detail h3 { margin-top: 6px; }
+.detail p { margin: 0; }
+.facts { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); border-top: 1px solid var(--line); }
+.facts > div { padding: 11px 10px 11px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.facts dt { color: var(--muted); margin-bottom: 4px; font-size: 12px; }
+.facts dd { margin: 0; color: var(--fg); font: 500 15px var(--mono); }
+.charts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 28px; border-top: 1px solid var(--line); }
+.trend { margin: 0; min-width: 0; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.trend figcaption, .axis { justify-content: space-between; }
+.trend figcaption { color: var(--fg); min-height: 20px; font-size: 13px; }
+.trend figcaption b { font-weight: 600; }
+.legend { margin: 6px 0; min-height: 20px; column-gap: 15px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend i { width: 9px; height: 3px; border-radius: 1px; }
+.legend strong { color: var(--fg); font: 500 12px var(--mono); }
+.plot, .blank { position: relative; height: 96px; width: 100%; }
+.blank { background: var(--bg-2); display: grid; place-items: center; color: var(--muted); font-size: 12px; }
+.plot svg, .plot input { width: 100%; height: 100%; inset: 0; position: absolute; }
+.plot input { cursor: crosshair; opacity: 0; }
+.plot:focus-within { outline: 2px solid var(--accent); }
+.axis { margin-top: 4px; font-size: 11px; }
+.causes button { border: 1px solid var(--line-2); padding: 7px 10px; }
+.causes button span { margin-inline-start: 6px; color: var(--fg); font-family: var(--mono); }
+@media (max-width: 780px) {
+  .charts { grid-template-columns: minmax(0,1fr); }
+  .facts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .tools { justify-items: start; }
+  .tabs button { padding: 7px 6px; }
+  .segment button { padding: 6px 8px; }
+  .summary :global(.v) { font-size: 17px; }
+  .threshold select { padding-inline: 6px; }
+}
+@media (max-width: 390px) {
+  .facts { grid-template-columns: minmax(0,1fr); }
+  .facts > div { display: flex; justify-content: space-between; gap: 8px; padding-inline-end: 0; align-items: start; }
+  .facts dd { text-align: end; }
+}
+
+.compact:global(.tbl-cluster) { min-width: 0; }
+.compact:global(.tbl-cluster) > :is(thead, tbody) > tr > :is(th, td):not(:first-child, :last-child) { padding-inline: 7px; }
+.compact :global(.cluster-node-trigger) { max-inline-size: 148px; }
+@media (max-width: 780px) {
+  .header + .summary + :global(.panel) > :global(.panel-h) { flex-wrap: wrap; gap: 10px; height: auto; }
+  .compact tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+  .compact :global(.cluster-node-trigger) { max-inline-size: 100px; }
+}
+@media (max-width: 780px) {
+  .header { margin: 10px 0; gap: 6px; }
+  .summary:global(.kpi-row), :global(.kpi-row-four):has(~ .header) { gap: 8px; margin-bottom: 12px; }
+  .summary :global(.kpi), :global(.kpi-row-four):has(~ .header) :global(.kpi) { padding: 8px 10px; }
+  .summary :global(.v), :global(.kpi-row-four):has(~ .header) :global(.v) { margin-top: 3px; }
+  .summary .caption { margin-top: 2px; }
+  .header + .summary + :global(.panel) > :global(.panel-h) { padding-block: 10px; }
+}

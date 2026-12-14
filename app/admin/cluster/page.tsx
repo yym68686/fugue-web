@@ -80,11 +80,6 @@ export default withPageTiming('/admin/cluster', async function AdminClusterPage(
           </div>
         </div>
 
-        <div className="panel">
-          <div className="panel-h">
-            <h3>{t('Cluster nodes')}</h3>
-            <div className="tail eyebrow">{t('{count} nodes', { count: nodes.length })}</div>
-          </div>
           {emails === null && <p className="wb-alert err" role="alert">{t('Unable to load user emails.')}</p>}
           {nodes.length > 0 && <ClusterNodeTable nodes={nodes} emails={emails ?? {}} />}
           {nodes.length === 0 && !loadError && (
@@ -93,7 +88,6 @@ export default withPageTiming('/admin/cluster', async function AdminClusterPage(
           {loadError && (
             <div className="empty">{t('Unable to load cluster data. Please try again later.')}</div>
           )}
-        </div>
       </div>
     </AppLayout>
   );

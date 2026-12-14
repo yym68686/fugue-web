@@ -283,6 +283,38 @@ createServer(async (req, res) => {
     case "/v1/apps/fixture-app/images": body = { app_id: app.id, registry_configured: true, measurement_status: "unavailable", measurement_reasons: ["no_storage_evidence"], versions: [{ image_ref: "registry.example.invalid/long-owner/long-repository@sha256:" + "abc123".repeat(10), current: true, size_measurement_status: "unavailable", size_measurement_reasons: ["no_storage_evidence"] }] }; break;
     case "/v1/apps/fixture-app/observability/metrics/summary": body = { source: { available: false, reason: "No synthetic metrics for this interval" }, metrics: [] }; break;
     case "/v1/apps/fixture-app/observability/requests": body = { source: { available: true }, requests: [{ method: "GET", route: "/long-audit-route/isolated-browser-fixture", status: 200, request_id: "fixture-request-01", trace_id: "fixture-trace-01", duration_ms: 72 }] }; break;
+    case "/v1/admin/cluster/network": {
+      if (!platform) return res.writeHead(403).end();
+      const observed_at = new Date().toISOString();
+      const metric = (value: number) => ({ value, samples: 80, observed_at });
+      const metrics = {
+        rtt_ms: metric(148), jitter_ms: metric(8), retransmission_ratio: metric(.019),
+        stall_ratio: metric(searchParams.get("stall_ms") === "10000" ? .01 : .035),
+        inbound_bps: metric(14500000), outbound_bps: metric(21400000),
+        upload_bytes_sec: metric(2300000), delivery_bytes_sec: metric(3200000),
+        read_p50_ms: metric(810), read_p95_ms: metric(5000), read_p99_ms: metric(17200),
+        gap_p95_ms: metric(7200), origin_wait_p95_ms: metric(8500), dispatch_p95_ms: metric(0),
+      };
+      const peer = { network: "AS64500", region: "Europe", connections: 8, total: 16, metrics };
+      const detail = {
+        name: node.name, metrics, peers: [peer],
+        series: Array.from({ length: 16 }, (_,i) => ({
+          key: new Date(Date.now()-(15-i)*60_000).toISOString(),
+          metrics: i===6 ? {} : Object.fromEntries(Object.entries(metrics).map(([key, m],j) =>
+            [key, metric(m.value*(1+0.28*Math.sin(i+j)+0.15*Math.cos(i*2))) ])),
+        })),
+        sizes: [{ key: "3", metrics, stalls: [45,32,2,1] }],
+        protocols: [{ protocol: "h2", configured: true, ready: true, listening: true, alt_svc: true, reachable: true, observed_at, requests: 80, metrics },
+          { protocol: "h3", configured: true, ready: true, reachable: false, observed_at, metrics: {listener_responses:metric(126)} }],
+        slow: [{ cause: "read_gap", count: 3, examples: [{id: "DAD26E239DE6B012",duration_ms: 80000,gap_ms: 72159}] },
+          { cause: "disk", count: 1, examples: [{id: "ADC34568D112CA01",duration_ms: 8000,file_ms: 7600}] }],
+      };
+      const selected = searchParams.get("node");
+      const nodes = [detail, { name: "node-inventory", metrics: { outbound_bps: metric(0) }, peers: [peer] }];
+      body = { generated_at: observed_at, since: observed_at, summary: { ...metrics, outbound_bps: { ...metrics.outbound_bps, samples: 2 } }, step_seconds: 60, stall_ms: Number(searchParams.get("stall_ms") ?? 5000), unavailable: [],
+        nodes: selected ? [nodes.find(item => item.name === selected) ?? { name: selected, metrics: {} }] : nodes };
+      break;
+    }
     case "/v1/cluster/nodes": body = { cluster_nodes: [
       { ...node, observed_at: new Date().toISOString(), conditions: { Ready: { status: "True" } } },
       { name: "node-inventory", region: "US", roles: [], status: "Ready", workloads: [

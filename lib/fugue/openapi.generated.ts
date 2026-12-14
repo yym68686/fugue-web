@@ -1011,6 +1011,13 @@ export interface paths {
     /** Revoke Node Key */
     post: operations["revokeNodeKey"];
   };
+  "/v1/admin/cluster/network": {
+    /**
+     * Read cluster network observations
+     * @description Platform administrators only. Returns a bounded read-only snapshot for all nodes or a single node with diagnostic series. Does not change DNS, routes, policies or admission. Missing measurements are unknown. Times are UTC, rates are fractions, throughputs are bytes per second and interface bandwidth is bits per second.
+     */
+    get: operations["getClusterNetworkQuality"];
+  };
   "/v1/cluster/nodes": {
     /** List Cluster Nodes */
     get: operations["listClusterNodes"];
@@ -11400,6 +11407,138 @@ export interface components {
       message?: string;
       error_message?: string;
     };
+    ClusterNetworkQuality: {
+      /** Format: date-time */
+      generated_at: string;
+      /** Format: date-time */
+      since: string;
+      step_seconds: number;
+      stall_ms: number;
+      unavailable: string[];
+      summary: components["schemas"]["ClusterNetworkMetrics"];
+      nodes: components["schemas"]["ClusterNetworkNode"][];
+    };
+    ClusterNetworkNode: {
+      name: string;
+      metrics: components["schemas"]["ClusterNetworkMetrics"];
+      series?: components["schemas"]["ClusterNetworkBucket"][];
+      sizes?: components["schemas"]["ClusterNetworkBucket"][];
+      protocols?: components["schemas"]["ClusterNetworkProtocol"][];
+      peers?: components["schemas"]["ClusterNetworkPeer"][];
+      slow?: components["schemas"]["ClusterNetworkCause"][];
+      interface?: string;
+      /**
+       * Format: date-time
+       * @description First observed external request in this window
+       */
+      requests_since?: string;
+    };
+    ClusterNetworkMetric: {
+      value: number;
+      samples: number;
+      /** Format: date-time */
+      observed_at: string;
+    };
+    /** @description Sample count is metric-specific. Delivery uses qualified public TCP windows. Retransmission is segment-weighted over measured deltas. Upload timing uses individual request observations. Origin wait includes service processing. No metric authorizes a routing change. */
+    ClusterNetworkMetrics: {
+      rtt_ms?: components["schemas"]["ClusterNetworkMetric"];
+      jitter_ms?: components["schemas"]["ClusterNetworkMetric"];
+      retransmission_ratio?: components["schemas"]["ClusterNetworkMetric"];
+      delivery_bytes_sec?: components["schemas"]["ClusterNetworkMetric"];
+      upload_bytes_sec?: components["schemas"]["ClusterNetworkMetric"];
+      read_p50_ms?: components["schemas"]["ClusterNetworkMetric"];
+      read_p95_ms?: components["schemas"]["ClusterNetworkMetric"];
+      read_p99_ms?: components["schemas"]["ClusterNetworkMetric"];
+      gap_p95_ms?: components["schemas"]["ClusterNetworkMetric"];
+      stall_ratio?: components["schemas"]["ClusterNetworkMetric"];
+      inbound_bps?: components["schemas"]["ClusterNetworkMetric"];
+      outbound_bps?: components["schemas"]["ClusterNetworkMetric"];
+      incomplete_ratio?: components["schemas"]["ClusterNetworkMetric"];
+      cancel_ratio?: components["schemas"]["ClusterNetworkMetric"];
+      write_p95_ms?: components["schemas"]["ClusterNetworkMetric"];
+      dispatch_p95_ms?: components["schemas"]["ClusterNetworkMetric"];
+      file_p95_ms?: components["schemas"]["ClusterNetworkMetric"];
+      connect_p95_ms?: components["schemas"]["ClusterNetworkMetric"];
+      origin_write_p95_ms?: components["schemas"]["ClusterNetworkMetric"];
+      origin_wait_p95_ms?: components["schemas"]["ClusterNetworkMetric"];
+      connect_failure_ratio?: components["schemas"]["ClusterNetworkMetric"];
+      rejected_ratio?: components["schemas"]["ClusterNetworkMetric"];
+      dns_p95_ms?: components["schemas"]["ClusterNetworkMetric"];
+      origin_ttfb_p95_ms?: components["schemas"]["ClusterNetworkMetric"];
+      failure_ratio?: components["schemas"]["ClusterNetworkMetric"];
+      share?: components["schemas"]["ClusterNetworkMetric"];
+      active_connections?: components["schemas"]["ClusterNetworkMetric"];
+      listener_responses?: components["schemas"]["ClusterNetworkMetric"];
+      listener_forward_errors?: components["schemas"]["ClusterNetworkMetric"];
+      listener_active_requests?: components["schemas"]["ClusterNetworkMetric"];
+      handshake_ratio?: components["schemas"]["ClusterNetworkMetric"];
+      connection_failure_ratio?: components["schemas"]["ClusterNetworkMetric"];
+      public_queue_bytes?: components["schemas"]["ClusterNetworkMetric"];
+      internal_queue_bytes?: components["schemas"]["ClusterNetworkMetric"];
+      internal_rtt_ms?: components["schemas"]["ClusterNetworkMetric"];
+      rto_count?: components["schemas"]["ClusterNetworkMetric"];
+      slow_uploads?: components["schemas"]["ClusterNetworkMetric"];
+      slow_downloads?: components["schemas"]["ClusterNetworkMetric"];
+      today_rx_bytes?: components["schemas"]["ClusterNetworkMetric"];
+      today_tx_bytes?: components["schemas"]["ClusterNetworkMetric"];
+      month_bytes?: components["schemas"]["ClusterNetworkMetric"];
+      utilization_ratio?: components["schemas"]["ClusterNetworkMetric"];
+      errors?: components["schemas"]["ClusterNetworkMetric"];
+      drops?: components["schemas"]["ClusterNetworkMetric"];
+      tcp_connections?: components["schemas"]["ClusterNetworkMetric"];
+      mesh_rtt_ms?: components["schemas"]["ClusterNetworkMetric"];
+    };
+    ClusterNetworkBucket: {
+      /** @description UTC bucket start or request size band */
+      key: string;
+      metrics: components["schemas"]["ClusterNetworkMetrics"];
+      /** @description Counts below 1s, through stall_ms, above stall_ms but below 30s, and at least 30s */
+      stalls?: number[];
+    };
+    ClusterNetworkProtocol: {
+      /** @enum {string} */
+      protocol: "h2" | "h3";
+      metrics: components["schemas"]["ClusterNetworkMetrics"];
+      configured?: boolean;
+      /** @description Readiness of the pod selected by the public service */
+      ready?: boolean;
+      /** @description Positive evidence from successful protocol negotiation at the public service address */
+      listening?: boolean;
+      reachable?: boolean;
+      /** @description Whether the verified HTTP/2 route proof advertises HTTP/3 */
+      alt_svc?: boolean;
+      /** Format: date-time */
+      observed_at?: string;
+      /** @description External requests with this protocol at the Worker during the selected window */
+      requests?: number;
+    };
+    /** @description Public peer network only. The peer may be a proxy. */
+    ClusterNetworkPeer: {
+      network: string;
+      region?: string;
+      connections: number;
+      total: number;
+      metrics: components["schemas"]["ClusterNetworkMetrics"];
+    };
+    ClusterNetworkCause: {
+      /** @enum {string} */
+      cause: "dispatch" | "disk" | "origin_wait" | "origin_connect" | "origin_write" | "response_write" | "read_gap" | "internal" | "shared_flow" | "unknown";
+      count: number;
+      examples: components["schemas"]["ClusterNetworkExample"][];
+    };
+    ClusterNetworkExample: {
+      /** @description Irreversibly hashed request identifier */
+      id: string;
+      duration_ms: number;
+      read_ms?: number;
+      gap_ms?: number;
+      write_ms?: number;
+      dispatch_ms?: number;
+      file_ms?: number;
+      connect_ms?: number;
+      origin_write_ms?: number;
+      origin_wait_ms?: number;
+    };
     ClusterNodeListResponse: {
       cluster_nodes: components["schemas"]["ClusterNode"][];
     };
@@ -21338,6 +21477,29 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["RevokeNodeKeyResponse"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Read cluster network observations
+   * @description Platform administrators only. Returns a bounded read-only snapshot for all nodes or a single node with diagnostic series. Does not change DNS, routes, policies or admission. Missing measurements are unknown. Times are UTC, rates are fractions, throughputs are bytes per second and interface bandwidth is bits per second.
+   */
+  getClusterNetworkQuality: {
+    parameters: {
+      query?: {
+        window?: "15m" | "1h" | "6h" | "24h" | "7d";
+        node?: string;
+        /** @description A measured maximum read gap strictly above this value counts as stalled. */
+        stall_ms?: number;
+      };
+    };
+    responses: {
+      /** @description Observations with independent source availability */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ClusterNetworkQuality"];
         };
       };
       default: components["responses"]["ErrorResponse"];
