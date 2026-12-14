@@ -74,6 +74,38 @@ server-to-server API requests. It takes precedence for those requests only;
 it does not replace the public URL in installation commands. Keep
 `FUGUE_API_URL` configured even when using the internal override.
 
+### Admin cluster network diagnostics
+
+Open `/admin/cluster` as a platform administrator. The overview loads independently
+of the resource inventory. Select a node for trends, protocol probes, origin
+timings and slow requests. **Compare peer networks** groups observed public
+connections by ASN and known region, which may describe a proxy exit.
+
+- Network reports are snapshots. Refresh to repeat a measurement. Each reading
+  carries its own observation time and sample count. Dashes and breaks in trend
+  lines indicate missing evidence. A longer window cannot restore expired data.
+- Public RTT and retransmissions use sampled Front TCP connections. The
+  retransmission denominator is the sum of eligible sent data segment deltas.
+  Delivery speed requires a sufficiently busy transfer. Short transfers can
+  provide RTT without providing a usable delivery speed.
+- The default stall threshold counts uploads whose longest measured read gap
+  exceeds five seconds. Compare similar body sizes. Origin wait can include
+  application processing. Slow-request groups identify the largest measured
+  stage when it lasts at least one second and accounts for half the total time.
+  A read pause alone cannot establish a flow-control or congestion diagnosis.
+- Protocol probes come from the control plane and use the displayed TLS host.
+  A successful handshake covers that address and name at that time. An
+  independent HTTP/3 listener may forward over a different HTTP version.
+  Its lifetime response count and the Worker's windowed protocol counts have
+  different scopes. The Alt-Svc observation applies to the verified HTTP/2 response.
+- Interface bandwidth is measured in bits per second. Daily and monthly totals
+  use UTC and require counters at the start of the period. Only measured nodes
+  contribute to the cluster bandwidth total.
+
+The browser calls `GET /api/admin/cluster/network`, which reads
+`GET /v1/admin/cluster/network` through the server. Neither endpoint changes
+serving configuration, health admission or DNS selection.
+
 ### Public pricing and customer policies
 
 Public routes `/pricing`, `/privacy`, `/terms` (including `#refunds`), and
