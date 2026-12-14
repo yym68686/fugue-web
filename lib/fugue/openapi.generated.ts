@@ -18649,8 +18649,16 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Successful response */
+      /** @description Complete private status. The server may gzip an explicitly accepted response. Both encodings contain identical checks and evidence. */
       200: {
+        headers: {
+          /** @description Optional transport coding negotiated with the client. */
+          "Content-Encoding"?: "gzip";
+          /** @description Response varies on Accept-Encoding. */
+          Vary?: string;
+          /** @description Status and evidence must not be cached. */
+          "Cache-Control"?: "private, no-store";
+        };
         content: {
           "application/json": components["schemas"]["RobustnessStatusResponse"];
         };
@@ -18669,8 +18677,16 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Successful response */
+      /** @description Complete private status. The server may gzip an explicitly accepted response. Both encodings contain identical checks and evidence. */
       200: {
+        headers: {
+          /** @description Optional transport coding negotiated with the client. */
+          "Content-Encoding"?: "gzip";
+          /** @description Response varies on Accept-Encoding. */
+          Vary?: string;
+          /** @description Status and evidence must not be cached. */
+          "Cache-Control"?: "private, no-store";
+        };
         content: {
           "application/json": components["schemas"]["RobustnessStatusResponse"];
         };
