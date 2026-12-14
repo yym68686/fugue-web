@@ -60,7 +60,7 @@ function ServiceDetail({ row, state, now, t }: {
     ? observedFailureSummary({ status: row.storedStatus, observed_status: row.observedStatus })
     : row.runtimeMessage;
   const ready = row.kind === "app" ? row.observedStatus?.ready_replicas : row.ready;
-  const desired = row.kind === "app" ? (row.spec?.replicas ?? row.observedStatus?.desired_replicas) : row.desired;
+  const desired = row.kind === "app" ? (row.observedStatus?.desired_replicas ?? row.spec?.replicas) : row.desired;
 
   return (
     <div className="service-detail">
@@ -75,6 +75,8 @@ function ServiceDetail({ row, state, now, t }: {
       <dl className="service-detail-fields">
         <Field label={t("User")}><span className="mono">{row.ownerEmail || "—"}</span></Field>
         <Field label={t("Replicas")}><span className="mono">{ready ?? "—"} / {desired ?? "—"}</span></Field>
+        {row.kind === "app" && row.spec?.replicas != null && row.spec.replicas !== desired &&
+          <Field label={t("Configured replicas")}><span className="mono">{row.spec.replicas}</span></Field>}
         <Field label={t("Nodes")}>
           {row.placements.length ? <ul className="service-detail-nodes">
             {row.placements.map((node) => (

@@ -92,6 +92,9 @@ test("busy-operation 202 is not confused with an accepted image sync", () => {
 
 test("GitHub image updates respect effective billing holds and the configured stop", () => {
   assert.equal(githubSyncBlocked(1, { phase: "pausing" }), true);
+  assert.equal(githubSyncBlocked(1, { phase: "stopping" }), true);
+  assert.equal(githubSyncBlocked(1, { phase: "stop_blocked" }), true);
+  assert.equal(githubSyncBlocked(1, { phase: "disabled" }), true);
   assert.equal(githubSyncBlocked(1, { phase: "paused_for_billing" }), true);
   assert.equal(githubSyncBlocked(1, { phase: "unknown", reason: "billing_pause_unknown" }), true);
   assert.equal(githubSyncBlocked(0, { phase: "deployed" }), true);

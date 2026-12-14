@@ -7735,10 +7735,10 @@ export interface components {
       /** @description Fresh Deployment ready/available replicas across the serving and target revisions. This is availability evidence, not proof that the desired release has converged. During a same-runtime rollout Edge may retain a previously serving route only with positive endpoint, namespace, service and image evidence; desired deployment readiness remains independent. */
       serving_replicas?: number;
       /**
-       * @description A billing hold is pausing until the controller confirms the stop. A confirmed stop remains paused_for_billing until explicit resume. Neither state grants authority to start a workload.
+       * @description A user stop with remaining Deployment replicas, a positive Deployment target or a ready endpoint is stopping. A current ManagedApp error with the same evidence reports stop_blocked. Both keep routes disabled and preserve observed replica counts. A billing hold is pausing until the controller confirms the stop and no live evidence contradicts it. A confirmed hold remains paused_for_billing until explicit resume. None of these states grants authority to start a workload.
        * @enum {string}
        */
-      phase: "deployed" | "deploying" | "disabled" | "pausing" | "paused_for_billing" | "deleting" | "failed" | "unavailable" | "unknown";
+      phase: "deployed" | "deploying" | "disabled" | "stopping" | "stop_blocked" | "pausing" | "paused_for_billing" | "deleting" | "failed" | "unavailable" | "unknown";
       runtime_id?: string;
       /** @description Release identity from the serving traffic policy, emitted only when a fresh current-cohort runtime observation proves healthy serving. Omitted for unknown, stale or unhealthy observations. */
       serving_release_id?: string;

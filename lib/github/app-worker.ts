@@ -18,7 +18,7 @@ export function githubSyncDisposition(result: components["schemas"]["AppImageSyn
 }
 
 export function githubSyncBlocked(replicas: number | undefined, observed: ConsoleAppDetail["observed_status"]) {
-  return replicas === 0 || observed?.phase === "pausing" || observed?.phase === "paused_for_billing" ||
+  return replicas === 0 || ["disabled", "stopping", "stop_blocked", "pausing", "paused_for_billing"].includes(observed?.phase ?? "") ||
     observed?.reason === "billing_pause_unknown";
 }
 

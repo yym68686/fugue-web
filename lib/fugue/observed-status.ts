@@ -92,10 +92,10 @@ export function observedStatusTone(
 ): ObservedStatusTone {
   if (isObservedReady(app, now)) return "ok";
   const phase = String(app.observed_status?.phase ?? app.status?.phase ?? "").toLowerCase();
-  if (["failed", "error"].includes(phase) || (app.observed_status?.invariant_violations?.length ?? 0) > 0) {
+  if (["failed", "error", "stop_blocked"].includes(phase) || (app.observed_status?.invariant_violations?.length ?? 0) > 0) {
     return "err";
   }
-  if (["pausing", "deploying", "progressing", "building", "queued", "pending", "migrating"].includes(phase)) {
+  if (["stopping", "pausing", "deploying", "progressing", "building", "queued", "pending", "migrating"].includes(phase)) {
     return "run";
   }
   if (["paused_for_billing", "disabled", "paused", "stopped", "unavailable", "unknown", "deleting"].includes(phase)) {
@@ -261,7 +261,6 @@ export function observedUnreadyReason(
   if (!observed) return { kind: "no_evidence" };
 
   const specReplicas = app.spec?.replicas;
-  if (finite(specReplicas) && specReplicas <= 0) return { kind: "scaled_to_zero" };
 
   const violations = observed.invariant_violations ?? [];
   if (violations.length > 0) return { kind: "violations", violations: [...violations] };
@@ -276,6 +275,11 @@ export function observedUnreadyReason(
     return { kind: "stale", ageMs: Math.max(0, now - observedAt) };
   }
 
+  const phase = String(observed.phase ?? "").toLowerCase();
+  if (["pausing", "paused_for_billing", "stopping", "stop_blocked"].includes(phase)) {
+    return { kind: "phase", phase };
+  }
+  if (specReplicas === 0 && phase === "disabled") return { kind: "scaled_to_zero" };
   const desired = finite(specReplicas) ? specReplicas : observed.desired_replicas;
   if (
     !finite(desired) ||
@@ -289,7 +293,6 @@ export function observedUnreadyReason(
     return { kind: "converging" };
   }
 
-  const phase = String(observed.phase ?? "").toLowerCase();
   if (phase !== "deployed") return { kind: "phase", phase: observed.phase || "unknown" };
 
   if (

@@ -34,6 +34,8 @@ const statusLabels = new Map([
   ["resuming", "Resuming"],
   ["running", "Running"],
   ["stopped", "Stopped"],
+  ["stopping", "Stopping"],
+  ["stop_blocked", "Stop blocked"],
   ["suspended", "Suspended"],
   ["suspending", "Suspending"],
   ["unavailable", "Unavailable"],

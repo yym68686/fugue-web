@@ -53,6 +53,19 @@ function healthy(overrides: Partial<ConsoleObservedStatus> = {}): ObservedAppSha
   };
 }
 
+test("a retained replica never masks a pending or blocked stop", () => {
+  for (const [phase, tone, label] of [
+    ["stopping", "run", "正在停止"],
+    ["stop_blocked", "err", "停止受阻"],
+  ] as const) {
+    const app = { ...healthy({ phase, desired_replicas: 0 }), spec: { replicas: 0 } };
+    assert.deepEqual(appRuntimeIndicator(app, now), { tone, label: phase });
+    assert.deepEqual(observedUnreadyReason(app, now), { kind: "phase", phase });
+    assert.equal(observedUnreadyReason(app, now + 31_000)?.kind, "stale");
+    assert.equal(translateRuntimeStatus(createTranslator("zh-CN"), phase), label);
+  }
+});
+
 test("only complete fresh runtime evidence is green", () => {
   assert.equal(isObservedReady(healthy(), now), true);
   assert.equal(observedStatusTone(healthy(), now), "ok");
@@ -68,6 +81,7 @@ test("only verified app readiness is labeled running", () => {
     const held = healthy({ phase, desired_replicas: 0 });
     assert.equal(isObservedReady(held, now), false);
     assert.deepEqual(appRuntimeIndicator(held, now), { tone, label: phase });
+    assert.deepEqual(observedUnreadyReason(held, now), { kind: "phase", phase });
   }
   assert.deepEqual(appRuntimeIndicator(healthy({ phase: "failed" }), now), { tone: "err", label: "failed" });
   assert.deepEqual(appRuntimeIndicator({ status: { phase: "deployed" } }, now), { tone: "warn", label: "unknown" });
@@ -181,7 +195,8 @@ test("an aged-out observation reports staleness, never the last success message"
 test("each unready reason names the check that actually failed", () => {
   const cases: Array<[ObservedAppShape, string]> = [
     [{ spec: { replicas: 1 } }, "no_evidence"],
-    [{ ...healthy(), spec: { replicas: 0 } }, "scaled_to_zero"],
+    [{ ...healthy(), spec: { replicas: 0 } }, "converging"],
+    [{ ...healthy({ phase: "disabled", desired_replicas: 0, ready_replicas: 0, physical_replicas: 0, endpoint_ready: false }), spec: { replicas: 0 } }, "scaled_to_zero"],
     [healthy({ invariant_violations: ["endpoint_unready"] }), "violations"],
     [healthy({ fresh: false }), "stale"],
     [healthy({ observed_generation: 3 }), "converging"],
