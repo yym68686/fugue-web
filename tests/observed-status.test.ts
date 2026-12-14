@@ -27,6 +27,14 @@ test("billing status labels are readable in both locales", () => {
   assert.equal(translateRuntimeStatus(createTranslator("en"), "paused_for_billing"), "Paused for billing");
 });
 
+test("tenant access hold status is translated and reflects stop progress", () => {
+  const zh = createTranslator("zh-CN");
+  assert.equal(translateRuntimeStatus(zh, "pausing_for_access"), "租户访问已冻结，正在停止");
+  assert.equal(translateRuntimeStatus(zh, "paused_for_access"), "租户访问已冻结，已停止");
+  assert.equal(observedStatusTone(healthy({ phase: "pausing_for_access" }), now), "run");
+  assert.equal(observedStatusTone(healthy({ phase: "paused_for_access" }), now), "warn");
+});
+
 function healthy(overrides: Partial<ConsoleObservedStatus> = {}): ObservedAppShape {
   return {
     spec: { replicas: 1 },
@@ -77,11 +85,12 @@ test("only verified app readiness is labeled running", () => {
   assert.deepEqual(appRuntimeIndicator(app, now + 31_000), { tone: "warn", label: "unknown" });
   assert.deepEqual(appRuntimeIndicator(healthy({ endpoint_ready: false }), now), { tone: "warn", label: "unknown" });
   assert.deepEqual(appRuntimeIndicator(healthy({ phase: "deploying" }), now), { tone: "run", label: "deploying" });
-  for (const [phase, tone] of [["pausing", "run"], ["paused_for_billing", "warn"]] as const) {
+  for (const [phase, tone] of [["pausing", "run"], ["paused_for_billing", "warn"], ["pausing_for_access", "run"], ["paused_for_access", "warn"]] as const) {
     const held = healthy({ phase, desired_replicas: 0 });
     assert.equal(isObservedReady(held, now), false);
     assert.deepEqual(appRuntimeIndicator(held, now), { tone, label: phase });
     assert.deepEqual(observedUnreadyReason(held, now), { kind: "phase", phase });
+    assert.equal(observedUnreadyReason(held, now + 31_000)?.kind, "stale");
   }
   assert.deepEqual(appRuntimeIndicator(healthy({ phase: "failed" }), now), { tone: "err", label: "failed" });
   assert.deepEqual(appRuntimeIndicator({ status: { phase: "deployed" } }, now), { tone: "warn", label: "unknown" });

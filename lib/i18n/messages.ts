@@ -235,6 +235,8 @@ export const zhCN = {
   Stopping: "正在停止",
   "Stop blocked": "停止受阻",
   "Paused for billing": "因计费暂停",
+  "Pausing for tenant access": "租户访问已冻结，正在停止",
+  "Paused for tenant access": "租户访问已冻结，已停止",
   "Offline": "离线",
   "Measurements may be stale. Refresh before making placement decisions.": "测量数据可能已过期，请刷新后再决定部署位置。",
   "Search servers": "搜索服务器",

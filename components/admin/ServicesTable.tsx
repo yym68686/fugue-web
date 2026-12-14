@@ -24,7 +24,7 @@ const SOURCE_LABELS = new Map([
 const DB_STATUS_TONES: Readonly<Record<string, string>> = {
   active: "ok", error: "err", failed: "err", suspending: "run", resuming: "run", suspended: "idle",
 };
-const INACTIVE = new Set(["disabled", "stopped", "paused", "pausing", "paused_for_billing", "suspended", "suspending", "deleting"]);
+const INACTIVE = new Set(["disabled", "stopped", "paused", "pausing", "paused_for_billing", "pausing_for_access", "paused_for_access", "suspended", "suspending", "deleting"]);
 const KIND_LABELS = { app: "App", backing_service: "Database" } as const;
 const EMPTY = { status: "", user: "", node: "", kind: "", stack: "" };
 type Filters = typeof EMPTY;

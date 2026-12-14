@@ -95,10 +95,10 @@ export function observedStatusTone(
   if (["failed", "error", "stop_blocked"].includes(phase) || (app.observed_status?.invariant_violations?.length ?? 0) > 0) {
     return "err";
   }
-  if (["stopping", "pausing", "deploying", "progressing", "building", "queued", "pending", "migrating"].includes(phase)) {
+  if (["stopping", "pausing", "pausing_for_access", "deploying", "progressing", "building", "queued", "pending", "migrating"].includes(phase)) {
     return "run";
   }
-  if (["paused_for_billing", "disabled", "paused", "stopped", "unavailable", "unknown", "deleting"].includes(phase)) {
+  if (["paused_for_billing", "paused_for_access", "disabled", "paused", "stopped", "unavailable", "unknown", "deleting"].includes(phase)) {
     return "warn";
   }
   if (READY_PHASES.includes(phase)) return "warn";
@@ -276,7 +276,7 @@ export function observedUnreadyReason(
   }
 
   const phase = String(observed.phase ?? "").toLowerCase();
-  if (["pausing", "paused_for_billing", "stopping", "stop_blocked"].includes(phase)) {
+  if (["pausing", "paused_for_billing", "pausing_for_access", "paused_for_access", "stopping", "stop_blocked"].includes(phase)) {
     return { kind: "phase", phase };
   }
   if (specReplicas === 0 && phase === "disabled") return { kind: "scaled_to_zero" };

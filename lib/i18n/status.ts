@@ -26,6 +26,8 @@ const statusLabels = new Map([
   ["paused", "Paused"],
   ["pausing", "Pausing"],
   ["paused_for_billing", "Paused for billing"],
+  ["pausing_for_access", "Pausing for tenant access"],
+  ["paused_for_access", "Paused for tenant access"],
   ["pending", "Pending"],
   ["progressing", "Progressing"],
   ["queued", "Queued"],

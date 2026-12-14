@@ -18,8 +18,8 @@ export function githubSyncDisposition(result: components["schemas"]["AppImageSyn
 }
 
 export function githubSyncBlocked(replicas: number | undefined, observed: ConsoleAppDetail["observed_status"]) {
-  return replicas === 0 || ["disabled", "stopping", "stop_blocked", "pausing", "paused_for_billing"].includes(observed?.phase ?? "") ||
-    observed?.reason === "billing_pause_unknown";
+  return replicas === 0 || ["disabled", "stopping", "stop_blocked", "pausing", "paused_for_billing", "pausing_for_access", "paused_for_access"].includes(observed?.phase ?? "") ||
+    observed?.reason === "billing_pause_unknown" || observed?.reason === "runtime_control_unknown";
 }
 
 export async function dispatchGitHubJob(job: ClaimedGitHubJob) {

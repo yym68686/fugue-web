@@ -1407,7 +1407,10 @@ export interface paths {
     get: operations["getAppReleaseAttemptDebugBundle"];
   };
   "/v1/apps/{id}/traffic": {
-    /** Get App Traffic Policy */
+    /**
+     * Read app traffic intent
+     * @description Read-only. An uninitialized app returns state uninitialized and no traffic object. No release, policy or routing revision is created. A configured policy describes intent only.
+     */
     get: operations["getAppTrafficPolicy"];
     /**
      * Patch App Traffic Policy
@@ -7735,10 +7738,10 @@ export interface components {
       /** @description Fresh Deployment ready/available replicas across the serving and target revisions. This is availability evidence, not proof that the desired release has converged. During a same-runtime rollout Edge may retain a previously serving route only with positive endpoint, namespace, service and image evidence; desired deployment readiness remains independent. */
       serving_replicas?: number;
       /**
-       * @description A user stop with remaining Deployment replicas, a positive Deployment target or a ready endpoint is stopping. A current ManagedApp error with the same evidence reports stop_blocked. Both keep routes disabled and preserve observed replica counts. A billing hold is pausing until the controller confirms the stop and no live evidence contradicts it. A confirmed hold remains paused_for_billing until explicit resume. None of these states grants authority to start a workload.
+       * @description A user stop with remaining Deployment replicas, a positive Deployment target or a ready endpoint is stopping. A current ManagedApp error with the same evidence reports stop_blocked. A billing hold is pausing until confirmed, then paused_for_billing until explicit resume. A tenant access hold takes precedence while active and reports pausing_for_access until the controller observes a stop and fresh runtime evidence agrees, then paused_for_access. Both holds disable routing and preserve the original configuration. Clearing one hold cannot clear the other. An unverifiable control state reports unknown and cannot authorize routing or a start.
        * @enum {string}
        */
-      phase: "deployed" | "deploying" | "disabled" | "stopping" | "stop_blocked" | "pausing" | "paused_for_billing" | "deleting" | "failed" | "unavailable" | "unknown";
+      phase: "deployed" | "deploying" | "disabled" | "stopping" | "stop_blocked" | "pausing" | "paused_for_billing" | "pausing_for_access" | "paused_for_access" | "deleting" | "failed" | "unavailable" | "unknown";
       runtime_id?: string;
       /** @description Release identity from the serving traffic policy, emitted only when a fresh current-cohort runtime observation proves healthy serving. Omitted for unknown, stale or unhealthy observations. */
       serving_release_id?: string;
@@ -7746,7 +7749,7 @@ export interface components {
       verified_handoff_destination_release_id?: string;
       /**
        * Format: int32
-       * @description Effective workload target. A billing hold sets this to zero while spec.replicas retains the user's configuration.
+       * @description Effective workload target. A billing or tenant access hold sets this to zero while spec.replicas retains the user's configuration.
        */
       desired_replicas: number;
       /** Format: int32 */
@@ -8452,7 +8455,36 @@ export interface components {
       /** Format: int32 */
       min_samples?: number;
     };
+    /** @description Read-only app detail and debug projection. Execution times belong to the last operation and describe the selected release only when revision_operation_id matches operation_id. Runtime observation and persisted traffic policy have separate timestamps. Edge verification refers to the recorded release and policy revision at that time. No historical receipt establishes current request delivery. */
+    AppReleaseExplanation: {
+      first_unmet: string;
+      category: string;
+      next: string;
+      operation_id?: string;
+      operation_type?: string;
+      operation_status?: string;
+      /** Format: date-time */
+      operation_started_at?: string;
+      /** Format: date-time */
+      operation_completed_at?: string;
+      /** Format: date-time */
+      operation_updated_at?: string;
+      runtime_phase?: string;
+      runtime_source?: string;
+      /** Format: date-time */
+      runtime_observed_at?: string;
+      runtime_release_id?: string;
+      traffic_mode?: string;
+      /** Format: date-time */
+      policy_updated_at?: string;
+      stable_release_id?: string;
+      revision_operation_id?: string;
+      /** Format: date-time */
+      edge_verified_at?: string;
+      request_evidence: string;
+    };
     App: {
+      release_explanation?: components["schemas"]["AppReleaseExplanation"];
       id: string;
       tenant_id: string;
       project_id: string;
@@ -10110,6 +10142,16 @@ export interface components {
       candidate_weight?: number;
       sticky_header?: string;
       sticky_cookie?: string;
+    };
+    AppTrafficView: {
+      app_id: string;
+      /**
+       * @description Only configured views have a persisted traffic object.
+       * @enum {string}
+       */
+      state: "uninitialized" | "configured";
+      traffic?: components["schemas"]["AppTrafficPolicy"];
+      releases?: components["schemas"]["AppRelease"][];
     };
     AppTrafficResponse: {
       app_id: string;
@@ -13213,7 +13255,12 @@ export interface components {
      * HEAD at the declared route path without following redirects. Evidence records
      * the public status and correlation headers. Public transport failures, 5xx or
      * inconclusive 404 responses cannot leave an otherwise healthy runtime classified
-     * as available. This read does not publish or repair serving configuration.
+     * as available. For managed apps with a positive configured replica count, an active
+     * tenant access hold or billing hold reports access-held or billing-held respectively
+     * without an HTTP probe. These categories identify the effective target of zero.
+     * Consult observed_status for physical stop confirmation. A missing control record
+     * or failed control read does not authorize a probe.
+     * This read does not publish or repair serving configuration.
      */
     AppDiagnosis: {
       category: string;
@@ -23140,7 +23187,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Get App Traffic Policy */
+  /**
+   * Read app traffic intent
+   * @description Read-only. An uninitialized app returns state uninitialized and no traffic object. No release, policy or routing revision is created. A configured policy describes intent only.
+   */
   getAppTrafficPolicy: {
     parameters: {
       path: {
@@ -23151,7 +23201,7 @@ export interface operations {
       /** @description Successful response */
       200: {
         content: {
-          "application/json": components["schemas"]["AppTrafficResponse"];
+          "application/json": components["schemas"]["AppTrafficView"];
         };
       };
       default: components["responses"]["ErrorResponse"];

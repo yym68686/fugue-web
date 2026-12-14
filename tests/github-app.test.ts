@@ -97,6 +97,9 @@ test("GitHub image updates respect effective billing holds and the configured st
   assert.equal(githubSyncBlocked(1, { phase: "disabled" }), true);
   assert.equal(githubSyncBlocked(1, { phase: "paused_for_billing" }), true);
   assert.equal(githubSyncBlocked(1, { phase: "unknown", reason: "billing_pause_unknown" }), true);
+  assert.equal(githubSyncBlocked(1, { phase: "pausing_for_access" }), true);
+  assert.equal(githubSyncBlocked(1, { phase: "paused_for_access" }), true);
+  assert.equal(githubSyncBlocked(1, { phase: "unknown", reason: "runtime_control_unknown" }), true);
   assert.equal(githubSyncBlocked(0, { phase: "deployed" }), true);
   assert.equal(githubSyncBlocked(1, { phase: "deployed" }), false);
 });
