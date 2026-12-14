@@ -9,6 +9,7 @@ import {
   type ObservedFailureNotice,
 } from "@/lib/fugue/observed-status";
 import AppFailureNotice from "./AppFailureNotice";
+import AppReleaseOverview from "./AppReleaseOverview";
 import { useObservedStatusNow } from "@/lib/fugue/use-observed-status-now";
 import { useProjectLiveStatus } from "@/lib/fugue/use-project-live-status";
 import { fmtBytes, fmtDate, fmtMillicores } from "@/lib/format";
@@ -371,7 +372,12 @@ function ServiceCard({
 function renderAppTab(tab: string, app: ConsoleAppDetail, onDeleted: () => void, observedNow: number, runtime?: ObservedAppShape) {
   switch (tab) {
     case "Route":
-      return <RouteTab app={app} runtime={runtime} observedNow={observedNow} />;
+      return (
+        <>
+          <AppReleaseOverview evidence={app.release_explanation} />
+          <RouteTab app={app} runtime={runtime} observedNow={observedNow} />
+        </>
+      );
     case "Environment variables":
       return <EnvTab app={app} />;
     case "Logs":

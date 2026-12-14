@@ -1014,6 +1014,7 @@ export type BackingService = {
 };
 
 export type ConsoleAppDetail = {
+  release_explanation?: FugueAPIComponents["schemas"]["AppReleaseExplanation"];
   id: string;
   tenant_id?: string;
   project_id?: string;
