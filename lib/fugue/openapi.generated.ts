@@ -5949,13 +5949,13 @@ export interface components {
     /** @description Signed service-specific comparison inputs. A fresh AppService dial adds an origin RTT. Unknown or mixed transports count one. Bound again to the frozen service at publication. */
     PhysicalPairedLatency: {
       /** @enum {string} */
-      version: "paired-latency-v1";
+      version: "paired-latency-v1" | "paired-latency-v2";
       /** @enum {integer} */
       origin_round_trips: 1 | 2;
     };
     PhysicalPairedWindow: {
       /** @enum {string} */
-      state: "missing" | "insufficient_gain" | "reliability" | "delivery" | "passed";
+      state: "missing" | "insufficient_gain" | "opposed" | "reliability" | "delivery" | "passed";
       pairs: number;
       success_pairs: number;
       incumbent_failures: number;
@@ -6085,13 +6085,13 @@ export interface components {
     };
     /** @description Comparison within one actually observed common TCP peer network. Bands combine observed variation and a configured uncertainty budget, not a statistical confidence interval or a worst-case bound for unobserved terminals. */
     PhysicalEdgeQualityComparison: {
-      /** @description Only for paired-latency-v1. Three most recent UTC windows, newest first. Count a signed round once, after both attempts complete. At least two windows must pass. A single measured network may change a global answer only if two winning windows independently clear the absolute margin on the origin leg. All sufficiently measured networks must agree. Bands are diagnostic. Missing samples are not successes. Gains are paired estimates, not browser timings. */
+      /** @description For paired latency comparisons. Three most recent completed UTC windows, newest first. Count a signed round once, after both attempts complete. At least two windows must pass. In v2 a window that clears the same margins in the opposite direction is marked opposed and blocks a switch. Missing or inconclusive data casts no vote. A single measured network may change a global answer only if two winning windows independently clear the absolute margin on the origin leg. All sufficiently measured networks must agree. Bands are diagnostic. Missing samples are not successes. Gains are paired estimates, not browser timings. */
       paired_windows?: components["schemas"]["PhysicalPairedWindow"][];
       /**
        * @description Whole comparison guard independent of the window votes.
        * @enum {string}
        */
-      paired_guard?: "reliability" | "delivery" | "insufficient_evidence";
+      paired_guard?: "reliability" | "delivery" | "insufficient_evidence" | "conflicting_windows";
       /** @description Paired windows that passed and independently saved at least the configured absolute margin in origin RTT. */
       origin_winning_buckets?: number;
       /** @description V7 metrics for the incumbent in this exact paired client cohort. Unknown values and original observation times remain explicit. */
@@ -15390,10 +15390,10 @@ export interface components {
     /** @description Applies quality evaluation to every eligible owned dynamic query, including future domains. Static records and explicit pinned placement are preserved. Signed current order remains the safe learning baseline until independently bound evidence authorizes a change; learning failures are isolated per query. Refresh is bounded and rotates fairly, independently of user query volume. */
     PlatformDynamicQualityPolicy: {
       /**
-       * @description Source-only dynamic service comparison. Requires last-valid-v8 and evaluates the three most recent UTC windows, with two winning windows required. Compares signed rounds in each peer network using median paired request cost improvement and both configured margins. A single eligible peer network additionally requires the absolute margin on origin latency in two winning windows. Protects failure rates and delivery separately. Does not replace admission, cooldown, historical replay, owner consensus or the existing signed DNS wire order. Omit to keep the original interval and streak evaluator.
+       * @description Source-only dynamic service comparison. Requires last-valid-v8 and evaluates the three most recent UTC windows, with two winning windows required. Compares signed rounds in each peer network using median paired request cost improvement and both configured margins. A single eligible peer network additionally requires the absolute margin on origin latency in two winning windows. Protects failure rates and delivery separately. Version 2 also requires that no complete window favors the current path by both margins. Does not replace admission, cooldown, historical replay, owner consensus or the existing signed DNS wire order. Omit to keep the original interval and streak evaluator.
        * @enum {string}
        */
-      comparison?: "paired-latency-v1";
+      comparison?: "paired-latency-v1" | "paired-latency-v2";
       /** @enum {string} */
       mode: "all_dynamic";
       /**
