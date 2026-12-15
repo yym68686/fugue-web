@@ -17245,6 +17245,8 @@ export interface operations {
         headers: {
           ETag?: string;
           "X-Fugue-Route-Intent-Generation"?: string;
+          /** @description Dispatch order for this authenticated response and requested group. A global gray projection uses direct, or wait followed by one Edge ID and the still-active verified full release ID separated by spaces. Wait only defers delivery to a reader already holding that exact unexpired signed publication while the required public DNS readers verify this gray release. It cannot issue or extend an old bundle, change cohort membership, acknowledge a consumer, or promote traffic. The server re-evaluates delivery on each read, including identical route generations. Only a fresh response for the same binding can end the wait before a superseding publication. */
+          "X-Fugue-Route-Dispatch"?: string;
           /** @description Serving source for the route projection; always traffic-release. */
           "X-Fugue-Route-Intent-Source"?: string;
         };
