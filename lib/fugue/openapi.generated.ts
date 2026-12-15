@@ -14013,6 +14013,18 @@ export interface components {
     TrafficSafetyExplainResponse: {
       state: components["schemas"]["ServiceTrafficSafetyState"];
     };
+    /** @enum {string} */
+    RequestTimingStage: "dispatch_wait" | "body_read_block" | "file_write" | "origin_dns" | "origin_connect" | "origin_request_write" | "origin_response_wait" | "response_write";
+    /** @description Compares only directly measured waits on one request. Durations may overlap. Totals, milestones and nested maxima are context only. A shorter wait cannot explain the largest measured interval by itself. Missing measurements do not exclude other delays. External causes require independent evidence. */
+    RequestTimingAnalysis: {
+      /** @description All stages tied for the longest positive observed duration. Empty when no positive duration is recorded. */
+      longest_observed: components["schemas"]["RequestTimingStage"][];
+      /** @description Measured stages strictly shorter than the longest observed duration, including measured zeros. */
+      shorter_observed: components["schemas"]["RequestTimingStage"][];
+      /** @description Measurements missing or invalid on this record, including stages that may not have run. */
+      missing: components["schemas"]["RequestTimingStage"][];
+      next_evidence: ("request_stage_observations" | "client_and_proxy_transfer" | "edge_admission" | "edge_storage" | "origin_trace" | "response_delivery")[];
+    };
     RequestExplainResponse: {
       request_id: string;
       found: boolean;
@@ -14028,6 +14040,23 @@ export interface components {
       route_generation?: string;
       /** Format: int32 */
       status_code?: number;
+      timing_analysis?: components["schemas"]["RequestTimingAnalysis"];
+      /** Format: int64 */
+      dispatch_wait_ms?: number;
+      /** Format: int64 */
+      file_write_ms?: number;
+      /** Format: int64 */
+      before_origin_ms?: number;
+      /** Format: int64 */
+      origin_acquire_ms?: number;
+      /** Format: int64 */
+      first_body_byte_ms?: number;
+      /** Format: int64 */
+      last_body_byte_ms?: number;
+      /** Format: int64 */
+      response_write_ms?: number;
+      /** Format: int64 */
+      max_response_write_ms?: number;
       /** Format: int64 */
       body_read_block_ms?: number;
       /** Format: int64 */
@@ -16107,6 +16136,11 @@ export interface components {
       observed_at: string;
       /** @enum {string} */
       status: "active" | "disabled" | "unavailable";
+      /**
+       * @description Classification of a negative origin observation. No authorization to continue serving is implied.
+       * @enum {string}
+       */
+      status_code?: "current_image_mismatch" | "origin_unavailable";
       status_reason?: string;
       runtime_id?: string;
       runtime_type?: string;
@@ -16173,6 +16207,11 @@ export interface components {
       observed_at: string;
       /** @enum {string} */
       status: "active" | "unavailable" | "disabled";
+      /**
+       * @description Managed release observation category, independent of status_reason. Older snapshots may omit it.
+       * @enum {string}
+       */
+      status_code?: "deployment_pending" | "endpoints_pending" | "previous_cohort" | "release_unavailable";
       status_reason?: string;
       upstream_url: string;
       runtime_id?: string;
@@ -17296,6 +17335,8 @@ export interface operations {
         headers: {
           ETag?: string;
           "X-Fugue-Route-Intent-Generation"?: string;
+          /** @description Diagnostic reason for the current delivery order. Consumers must still validate the dispatch directive, publication identity, scope, freshness and reader binding. Absence on earlier servers conveys no evidence about DNS convergence. */
+          "X-Fugue-Route-Dispatch-Reason"?: "outside_staged_rollout" | "no_distinct_predecessor" | "bounded_publication" | "unchanged_routes" | "authority_or_policy_changed" | "dns_plan_ineligible" | "dns_pool_changed" | "no_common_reader" | "predecessor_quorum_unavailable" | "successor_quorum_unavailable" | "dns_adoption_pending" | "dns_adoption_verified";
           /** @description Dispatch order for this authenticated response and requested group. A global gray projection uses direct, or wait followed by one Edge ID and the still-active verified full release ID separated by spaces. Wait only defers delivery to a reader already holding that exact unexpired signed publication while the required public DNS readers verify this gray release. It cannot issue or extend an old bundle, change cohort membership, acknowledge a consumer, or promote traffic. The server re-evaluates delivery on each read, including identical route generations. Only a fresh response for the same binding can end the wait before a superseding publication. */
           "X-Fugue-Route-Dispatch"?: string;
           /** @description Serving source for the route projection; always traffic-release. */
