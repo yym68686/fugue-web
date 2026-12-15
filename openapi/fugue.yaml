@@ -22773,11 +22773,33 @@ components:
         edge_group_id: {type: string, maxLength: 128}
         address: {type: string, maxLength: 45}
         capacity: {$ref: '#/components/schemas/EdgeNetworkNodeCapacity'}
+    PhysicalPairedLatency:
+      type: object
+      additionalProperties: false
+      required: [version, origin_round_trips]
+      description: Signed service-specific comparison inputs. A fresh AppService dial adds an origin RTT. Unknown or mixed transports count one. Bound again to the frozen service at publication.
+      properties:
+        version: {type: string, enum: [paired-latency-v1]}
+        origin_round_trips: {type: integer, enum: [1, 2]}
+    PhysicalPairedWindow:
+      type: object
+      additionalProperties: false
+      required: [state, pairs, success_pairs, incumbent_failures, challenger_failures, median_gain_ms, median_baseline_ms, median_origin_gain_ms]
+      properties:
+        state: {type: string, enum: [missing, insufficient_gain, reliability, delivery, passed]}
+        pairs: {type: integer}
+        success_pairs: {type: integer}
+        incumbent_failures: {type: integer}
+        challenger_failures: {type: integer}
+        median_gain_ms: {type: number}
+        median_baseline_ms: {type: number}
+        median_origin_gain_ms: {type: number, description: "Origin RTT savings only, excluding client latency and capacity cost. Zero on missing evidence."}
     PhysicalEdgeQualitySnapshot:
       type: object
       additionalProperties: false
       required: [schema, captured_at, hostname, traffic_class, scope, policy, current_edge_id, last_switch_at, candidates, observations, blockers]
       properties:
+        latency_comparison: {$ref: '#/components/schemas/PhysicalPairedLatency'}
         historical_order:
           $ref: '#/components/schemas/PhysicalEdgeQualityPublishedOrder'
         historical_evidence:
@@ -22941,6 +22963,19 @@ components:
       required: [edge_id, incumbent_edge_id, cohort, incumbent_lower, challenger_upper, sustained_buckets, ready, advantageous]
       description: Comparison within one actually observed common TCP peer network. Bands combine observed variation and a configured uncertainty budget, not a statistical confidence interval or a worst-case bound for unobserved terminals.
       properties:
+        paired_windows:
+          type: array
+          minItems: 3
+          maxItems: 3
+          description: Only for paired-latency-v1. Three most recent UTC windows, newest first. Count a signed round once, after both attempts complete. At least two windows must pass. A single measured network may change a global answer only if two winning windows independently clear the absolute margin on the origin leg. All sufficiently measured networks must agree. Bands are diagnostic. Missing samples are not successes. Gains are paired estimates, not browser timings.
+          items: {$ref: '#/components/schemas/PhysicalPairedWindow'}
+        paired_guard:
+          type: string
+          enum: [reliability, delivery, insufficient_evidence]
+          description: Whole comparison guard independent of the window votes.
+        origin_winning_buckets:
+          type: integer
+          description: Paired windows that passed and independently saved at least the configured absolute margin in origin RTT.
         incumbent_metrics:
           type: object
           additionalProperties: {$ref: '#/components/schemas/PhysicalEdgeQualityMetric'}
@@ -32566,6 +32601,23 @@ components:
         instances_per_container, base_instances, headroom_percent, min_watches,
         max_watches, watches_per_container, and warning_percent. Values are
         bounded and unknown fields rejected. No service restart is required.
+        reconcile-k3s-agent-memory requires platform-admin, a task claimed
+        within 15 minutes, and an updater advertising this capability. Supply
+        only node_updater_id as selector and payload.policy_json with schema
+        fugue.k3s-agent-memory/v1 and the exact node. A read-only observation
+        supplies observe=true, memory_mib, and gogc, then returns the live
+        boot_id, invocation_id (also returned as before), previous and target
+        digests, runtime_matches, process_rss_mib and available_mib in the result
+        message. runtime_matches confirms that the running process has loaded the
+        managed budget. An authorized change binds those facts using boot_id (UUID),
+        invocation_id (32 lowercase hex), and previous (absent or
+        sha256 digest of the managed drop-in), and either memory_mib (integer
+        128 to 16384) and gogc (integer 25 to 100), or restore=true to
+        remove the managed settings. The agent verifies the live predecessor.
+        Set payload.dry_run and payload.allow_restart to the strings true and
+        false for inspection or false and true for an authorized change.
+        A change restarts only the agent unit with process-only termination.
+        A failed activation restores the previous settings and reports failure.
       additionalProperties: false
       required: [type]
       properties:
@@ -40342,6 +40394,10 @@ components:
       required: [mode, policy, refresh_queries_per_cycle, refresh_concurrency]
       description: 'Applies quality evaluation to every eligible owned dynamic query, including future domains. Static records and explicit pinned placement are preserved. Signed current order remains the safe learning baseline until independently bound evidence authorizes a change; learning failures are isolated per query. Refresh is bounded and rotates fairly, independently of user query volume.'
       properties:
+        comparison:
+          type: string
+          enum: [paired-latency-v1]
+          description: Source-only dynamic service comparison. Requires last-valid-v8 and evaluates the three most recent UTC windows, with two winning windows required. Compares signed rounds in each peer network using median paired request cost improvement and both configured margins. A single eligible peer network additionally requires the absolute margin on origin latency in two winning windows. Protects failure rates and delivery separately. Does not replace admission, cooldown, historical replay, owner consensus or the existing signed DNS wire order. Omit to keep the original interval and streak evaluator.
         mode: {type: string, enum: [all_dynamic]}
         fleet_default: {type: string, enum: [shadow, active], description: "Platform fleet ranking for the default answer when exact service evidence cannot rank the eligible nodes. Omission is shadow. Active mode may change only an automatic single-address order, not membership, readiness, or an explicit pin."}
         fleet_default_hosts:
@@ -40357,7 +40413,7 @@ components:
             - type: object
               required: [maximum_node_utilization]
               properties:
-                version: {type: string, enum: [physical-network-delivery-v4, physical-network-failure-aware-v5, physical-network-comparable-delivery-v6, physical-network-paired-continuity-v7]}
+                version: {type: string, enum: [physical-network-delivery-v4, physical-network-failure-aware-v5, physical-network-comparable-delivery-v6, physical-network-paired-continuity-v7, physical-network-last-valid-v8]}
         refresh_queries_per_cycle: {type: integer, minimum: 1, maximum: 128}
         refresh_concurrency: {type: integer, minimum: 1, maximum: 8}
     PlatformPhysicalQualityRoute:
@@ -40375,7 +40431,7 @@ components:
             - type: object
               required: [maximum_node_utilization]
               properties:
-                version: {type: string, enum: [physical-network-cohort-v2, physical-network-bounded-v3, physical-network-delivery-v4, physical-network-failure-aware-v5, physical-network-comparable-delivery-v6, physical-network-paired-continuity-v7]}
+                version: {type: string, enum: [physical-network-cohort-v2, physical-network-bounded-v3, physical-network-delivery-v4, physical-network-failure-aware-v5, physical-network-comparable-delivery-v6, physical-network-paired-continuity-v7, physical-network-last-valid-v8]}
     PlatformDNSAuthorityPolicy:
       type: object
       additionalProperties: false

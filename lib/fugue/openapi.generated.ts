@@ -5946,7 +5946,27 @@ export interface components {
       address: string;
       capacity: components["schemas"]["EdgeNetworkNodeCapacity"];
     };
+    /** @description Signed service-specific comparison inputs. A fresh AppService dial adds an origin RTT. Unknown or mixed transports count one. Bound again to the frozen service at publication. */
+    PhysicalPairedLatency: {
+      /** @enum {string} */
+      version: "paired-latency-v1";
+      /** @enum {integer} */
+      origin_round_trips: 1 | 2;
+    };
+    PhysicalPairedWindow: {
+      /** @enum {string} */
+      state: "missing" | "insufficient_gain" | "reliability" | "delivery" | "passed";
+      pairs: number;
+      success_pairs: number;
+      incumbent_failures: number;
+      challenger_failures: number;
+      median_gain_ms: number;
+      median_baseline_ms: number;
+      /** @description Origin RTT savings only, excluding client latency and capacity cost. Zero on missing evidence. */
+      median_origin_gain_ms: number;
+    };
     PhysicalEdgeQualitySnapshot: {
+      latency_comparison?: components["schemas"]["PhysicalPairedLatency"];
       historical_order?: components["schemas"]["PhysicalEdgeQualityPublishedOrder"];
       historical_evidence?: components["schemas"]["PhysicalEdgeQualityHistory"];
       previous_selection?: components["schemas"]["DNSPhysicalSelection"];
@@ -6065,6 +6085,15 @@ export interface components {
     };
     /** @description Comparison within one actually observed common TCP peer network. Bands combine observed variation and a configured uncertainty budget, not a statistical confidence interval or a worst-case bound for unobserved terminals. */
     PhysicalEdgeQualityComparison: {
+      /** @description Only for paired-latency-v1. Three most recent UTC windows, newest first. Count a signed round once, after both attempts complete. At least two windows must pass. A single measured network may change a global answer only if two winning windows independently clear the absolute margin on the origin leg. All sufficiently measured networks must agree. Bands are diagnostic. Missing samples are not successes. Gains are paired estimates, not browser timings. */
+      paired_windows?: components["schemas"]["PhysicalPairedWindow"][];
+      /**
+       * @description Whole comparison guard independent of the window votes.
+       * @enum {string}
+       */
+      paired_guard?: "reliability" | "delivery" | "insufficient_evidence";
+      /** @description Paired windows that passed and independently saved at least the configured absolute margin in origin RTT. */
+      origin_winning_buckets?: number;
       /** @description V7 metrics for the incumbent in this exact paired client cohort. Unknown values and original observation times remain explicit. */
       incumbent_metrics?: {
         [key: string]: components["schemas"]["PhysicalEdgeQualityMetric"];
@@ -11383,6 +11412,23 @@ export interface components {
      * instances_per_container, base_instances, headroom_percent, min_watches,
      * max_watches, watches_per_container, and warning_percent. Values are
      * bounded and unknown fields rejected. No service restart is required.
+     * reconcile-k3s-agent-memory requires platform-admin, a task claimed
+     * within 15 minutes, and an updater advertising this capability. Supply
+     * only node_updater_id as selector and payload.policy_json with schema
+     * fugue.k3s-agent-memory/v1 and the exact node. A read-only observation
+     * supplies observe=true, memory_mib, and gogc, then returns the live
+     * boot_id, invocation_id (also returned as before), previous and target
+     * digests, runtime_matches, process_rss_mib and available_mib in the result
+     * message. runtime_matches confirms that the running process has loaded the
+     * managed budget. An authorized change binds those facts using boot_id (UUID),
+     * invocation_id (32 lowercase hex), and previous (absent or
+     * sha256 digest of the managed drop-in), and either memory_mib (integer
+     * 128 to 16384) and gogc (integer 25 to 100), or restore=true to
+     * remove the managed settings. The agent verifies the live predecessor.
+     * Set payload.dry_run and payload.allow_restart to the strings true and
+     * false for inspection or false and true for an authorized change.
+     * A change restarts only the agent unit with process-only termination.
+     * A failed activation restores the previous settings and reports failure.
      */
     CreateNodeUpdateTaskRequest: {
       node_updater_id?: string;
@@ -15343,6 +15389,11 @@ export interface components {
     };
     /** @description Applies quality evaluation to every eligible owned dynamic query, including future domains. Static records and explicit pinned placement are preserved. Signed current order remains the safe learning baseline until independently bound evidence authorizes a change; learning failures are isolated per query. Refresh is bounded and rotates fairly, independently of user query volume. */
     PlatformDynamicQualityPolicy: {
+      /**
+       * @description Source-only dynamic service comparison. Requires last-valid-v8 and evaluates the three most recent UTC windows, with two winning windows required. Compares signed rounds in each peer network using median paired request cost improvement and both configured margins. A single eligible peer network additionally requires the absolute margin on origin latency in two winning windows. Protects failure rates and delivery separately. Does not replace admission, cooldown, historical replay, owner consensus or the existing signed DNS wire order. Omit to keep the original interval and streak evaluator.
+       * @enum {string}
+       */
+      comparison?: "paired-latency-v1";
       /** @enum {string} */
       mode: "all_dynamic";
       /**
@@ -15354,7 +15405,7 @@ export interface components {
       fleet_default_hosts?: string[];
       policy: components["schemas"]["PhysicalEdgeQualityPolicy"] & ({
         /** @enum {string} */
-        version?: "physical-network-delivery-v4" | "physical-network-failure-aware-v5" | "physical-network-comparable-delivery-v6" | "physical-network-paired-continuity-v7";
+        version?: "physical-network-delivery-v4" | "physical-network-failure-aware-v5" | "physical-network-comparable-delivery-v6" | "physical-network-paired-continuity-v7" | "physical-network-last-valid-v8";
       });
       refresh_queries_per_cycle: number;
       refresh_concurrency: number;
@@ -15368,7 +15419,7 @@ export interface components {
       traffic_class: "large_body_api" | "small_api" | "dynamic_api" | "static_cacheable" | "streaming" | "sse" | "websocket" | "html_dynamic";
       policy: components["schemas"]["PhysicalEdgeQualityPolicy"] & ({
         /** @enum {string} */
-        version?: "physical-network-cohort-v2" | "physical-network-bounded-v3" | "physical-network-delivery-v4" | "physical-network-failure-aware-v5" | "physical-network-comparable-delivery-v6" | "physical-network-paired-continuity-v7";
+        version?: "physical-network-cohort-v2" | "physical-network-bounded-v3" | "physical-network-delivery-v4" | "physical-network-failure-aware-v5" | "physical-network-comparable-delivery-v6" | "physical-network-paired-continuity-v7" | "physical-network-last-valid-v8";
       });
     };
     PlatformDNSAuthorityPolicy: {
