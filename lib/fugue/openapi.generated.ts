@@ -18994,6 +18994,8 @@ export interface operations {
         /** @description Exact generation identity, combined with kind and scope. Surrounding whitespace is ignored; case is preserved. */
         generation?: string;
         status?: string;
+        /** @description The metadata view omits the artifact content while preserving filters, order, hashes and provenance. Use the full view for executable content. */
+        view?: "full" | "metadata";
         limit?: number;
       };
     };
