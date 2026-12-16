@@ -1831,6 +1831,13 @@ export interface paths {
     /** Diagnose App SSH */
     get: operations["diagnoseAppSSH"];
   };
+  "/v1/admin/projects/{id}/transfer": {
+    /**
+     * Preview or confirm a cross-workspace project transfer as a platform admin
+     * @description Preview is read-only. Confirmation requires the digest of that exact plan. A confirmed transfer can interrupt workloads while moving namespace-scoped data.
+     */
+    post: operations["transferAdminProject"];
+  };
   "/v1/admin/apps/{id}/database/backup-project": {
     /** Align one moved application's existing database backup policy with its current project as platform admin */
     post: operations["reconcileAdminDatabaseBackupProject"];
@@ -2788,6 +2795,21 @@ export type webhooks = Record<string, never>;
 
 export interface components {
   schemas: {
+    AdminProjectTransfer: {
+      project_id: string;
+      project_name: string;
+      source_tenant_id: string;
+      target_tenant_id: string;
+      app_ids: string[];
+      service_ids: string[];
+      plan_digest: string;
+      operation_id?: string;
+      blockers: {
+          code: string;
+          resource_id: string;
+          next_step: string;
+        }[];
+    };
     ImageOrphanPolicy: {
       /** Format: int64 */
       generation: number;
@@ -25320,6 +25342,37 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["AppSSHDiagnosisResponse"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Preview or confirm a cross-workspace project transfer as a platform admin
+   * @description Preview is read-only. Confirmation requires the digest of that exact plan. A confirmed transfer can interrupt workloads while moving namespace-scoped data.
+   */
+  transferAdminProject: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          source_tenant_id: string;
+          target_tenant_id: string;
+          /** @default false */
+          confirm?: boolean;
+          plan_digest?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Transfer preview or admitted operation. No credentials or environment values are returned. */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AdminProjectTransfer"];
         };
       };
       default: components["responses"]["ErrorResponse"];
