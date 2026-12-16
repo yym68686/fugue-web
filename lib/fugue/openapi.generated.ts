@@ -8784,6 +8784,8 @@ export interface components {
       allow_builds: boolean;
       allow_shared_pool: boolean;
       allow_edge: boolean;
+      /** @description Dedicated Edge placement suspending application, build and persistent workload scheduling. Independent of DNS. */
+      lightweight_edge: boolean;
       allow_dns: boolean;
       allow_internal_maintenance: boolean;
       dedicated_mode: string;
@@ -8794,6 +8796,8 @@ export interface components {
       effective_builds: boolean;
       effective_shared_pool: boolean;
       effective_edge: boolean;
+      /** @description Edge placement is live with the dedicated Edge NoSchedule taint, lightweight label and no app, shared or build role. */
+      effective_lightweight_edge: boolean;
       effective_dns: boolean;
       effective_internal_maintenance: boolean;
       effective_dedicated_mode: string;
@@ -11615,16 +11619,22 @@ export interface components {
     ClusterNodeDiagnosisResponse: {
       diagnosis: components["schemas"]["ClusterNodeDiagnosis"];
     };
-    /** @description Update node roles. An explicit edge_group_id together with allow_edge=true enrolls this node with node-updater-managed Edge credentials. Group identity is configuration intent and is never inferred from country or hostname. node_reconciled only describes Kubernetes labels and taints; callers must separately verify Edge workload and serving readiness before reporting a completed Edge enrollment. Build permission is independent of shared-pool membership: an explicit allow_builds=false remains disabled during policy normalization and runtime refresh while application placement and serving configuration are preserved. A shared-pool change does not override saved build permission. */
+    /** @description Update node roles. An explicit edge_group_id together with allow_edge=true enrolls this node with node-updater-managed Edge credentials. Group identity is configuration intent and is never inferred from country or hostname. node_reconciled only describes Kubernetes labels and taints; callers must separately verify Edge workload and serving readiness before reporting a completed Edge enrollment. Build permission is independent of shared-pool membership: an explicit allow_builds=false remains disabled during policy normalization and runtime refresh while application placement and serving configuration are preserved. A shared-pool change does not override saved build permission. Enabling Edge defaults to lightweight placement unless a mixed role is explicitly requested. Existing Edge nodes can switch placement without reenrolling. Release selection and DNS publication are independent of this placement policy. Withdraw traffic before disabling a serving role. */
     SetClusterNodePolicyRequest: {
+      /** @description Reject the mutation on a different machine. This precondition does not count as a policy change and is unavailable for edge_admission_id. */
+      expected_machine_id?: string;
       allow_app_runtime?: boolean;
       allow_builds?: boolean;
       allow_shared_pool?: boolean;
+      /** @description Enable or disable the Edge role without changing DNS. */
       allow_edge?: boolean;
+      /** @description Require an enabled Edge. Suspend app and build permissions and block new workload storage placement. A shared node must leave the pool first. False restores the suspended permissions. Conflicting grants require leaving lightweight mode. Joining the shared pool requires a separate request after leaving lightweight mode. This changes neither serving membership nor purchased capacity. */
+      lightweight_edge?: boolean;
       /** @description Explicit existing Edge authority for managed node enrollment. Requires allow_edge=true. */
       edge_group_id?: string;
       /** @description Finalize this exact managed enrollment after server verification of current authority, both Worker slots, Front and fresh route/TLS health. This field must be sent alone. It changes declared release membership and does not force traffic selection. */
       edge_admission_id?: string;
+      /** @description Enable or disable the DNS role independently of Edge placement. */
       allow_dns?: boolean;
       allow_internal_maintenance?: boolean;
       desired_control_plane_role?: string;
