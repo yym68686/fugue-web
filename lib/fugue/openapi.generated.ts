@@ -8780,6 +8780,10 @@ export interface components {
       node_key_id?: string;
     };
     ClusterNodePolicy: {
+      /** @description Opaque revision of the stored machine policy, independent of inventory freshness and heartbeats. Absent without a saved machine policy. */
+      policy_revision?: string;
+      /** @description Digest of the placement operation saved with this policy. Absent after another policy edit. This records intent only and does not prove effective placement. */
+      placement_operation?: string;
       allow_app_runtime: boolean;
       allow_builds: boolean;
       allow_shared_pool: boolean;
@@ -11621,6 +11625,10 @@ export interface components {
     };
     /** @description Update node roles. An explicit edge_group_id together with allow_edge=true enrolls this node with node-updater-managed Edge credentials. Group identity is configuration intent and is never inferred from country or hostname. node_reconciled only describes Kubernetes labels and taints; callers must separately verify Edge workload and serving readiness before reporting a completed Edge enrollment. Build permission is independent of shared-pool membership: an explicit allow_builds=false remains disabled during policy normalization and runtime refresh while application placement and serving configuration are preserved. A shared-pool change does not override saved build permission. Enabling Edge defaults to lightweight placement unless a mixed role is explicitly requested. Existing Edge nodes can switch placement without reenrolling. Release selection and DNS publication are independent of this placement policy. Withdraw traffic before disabling a serving role. */
     SetClusterNodePolicyRequest: {
+      /** @description Required with placement_operation. Compare the saved revision under the machine policy lock. Stale revisions return 409. */
+      expected_policy_revision?: string;
+      /** @description Correlation digest for a single lightweight_edge transition. Requires expected_machine_id and expected_policy_revision. No other updates can accompany this request. Read the current policy after a lost response. A matching value alone does not identify an operation. */
+      placement_operation?: string;
       /** @description Reject the mutation on a different machine. This precondition does not count as a policy change and is unavailable for edge_admission_id. */
       expected_machine_id?: string;
       allow_app_runtime?: boolean;
@@ -21737,6 +21745,8 @@ export interface operations {
           "application/json": components["schemas"]["ClusterNodePolicyResponse"];
         };
       };
+      400: components["responses"]["ErrorResponse"];
+      409: components["responses"]["ErrorResponse"];
       default: components["responses"]["ErrorResponse"];
     };
   };
