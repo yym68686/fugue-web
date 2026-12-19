@@ -20,13 +20,18 @@ export function importVolume(value: unknown): Volume | undefined | null {
   if (value === undefined) return undefined;
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const { path, size, policy } = value as Record<string, unknown>;
-  if (typeof path !== "string" || typeof size !== "string" ||
-      (policy !== "platform" && policy !== "zero" && policy !== "full")) return null;
+  if (typeof path !== "string") return null;
   const mount = path.trim();
-  const limit = size.trim();
   if (!mount.startsWith("/") || mount.length > 1024 ||
-      mount.split("/").slice(1).some((part) => !part || part === "." || part === "..") ||
-      !limit || limit.length > 64 || limit === "0") return null;
+      mount.split("/").slice(1).some((part) => !part || part === "." || part === "..")) return null;
+  if (policy === "account") {
+    if (Object.keys(value).some((key) => key !== "policy" && key !== "path")) return null;
+    return { mode: "movable_rwo", capacity_scope: "account", mounts: [{ kind: "directory", path: mount }] };
+  }
+  if (typeof size !== "string" ||
+      (policy !== "platform" && policy !== "zero" && policy !== "full")) return null;
+  const limit = size.trim();
+  if (!limit || limit.length > 64 || limit === "0") return null;
   return {
     mode: "movable_rwo", storage_size: limit, mounts: [{ kind: "directory", path: mount }],
     ...reservationFields(limit, policy),

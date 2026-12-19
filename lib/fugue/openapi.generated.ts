@@ -971,10 +971,34 @@ export interface paths {
      */
     get: operations["listBillingSummaries"];
   };
+  "/v1/storage/capacity": {
+    /**
+     * Read the delivered shared application capacity for one workspace
+     * @description Requires platform administration or an unrestricted tenant identity with explicit storage.read. A missing measurement is unknown. The pending amount is not available.
+     */
+    get: operations["getAccountStorageCapacity"];
+  };
+  "/v1/storage/capacity/changes": {
+    /**
+     * Preview or confirm delivery or growth of a workspace quota
+     * @description Platform billing administrator only. Preview has no side effects. Confirmation requires the preview ETag, a stable Idempotency-Key, its digest, expiry, and reviewed target total. Existing data is never shrunk. Charges start on verified delivery and may activate the entire managed resource envelope.
+     */
+    post: operations["changeAccountStorageCapacity"];
+  };
+  "/v1/storage/capacity/changes/{id}": {
+    /**
+     * Read a workspace storage order and its original quote
+     * @description Platform billing administrator only. A tenant query parameter is required and must own the order.
+     */
+    get: operations["getAccountStorageChange"];
+  };
   "/v1/billing": {
     /** Get Billing */
     get: operations["getBilling"];
-    /** Update managed capacity limits (platform administrator) */
+    /**
+     * Update managed capacity limits (platform administrator)
+     * @description Cannot decrease below delivered commitments or change the envelope during an account storage order. Changing this budget never resizes an account quota.
+     */
     patch: operations["updateBilling"];
   };
   "/v1/billing/paused-workloads/{id}/resume": {
@@ -1767,11 +1791,14 @@ export interface paths {
     get: operations["getAppRolloutTimeline"];
   };
   "/v1/apps/{id}/storage/capacity": {
-    /** Read current persistent capacity or preview a change without allocating space */
+    /**
+     * Read current persistent capacity or preview a change without allocating space
+     * @description Account members return 409 storage_capacity_account_scoped. Read the workspace capacity separately.
+     */
     get: operations["getAppStorageCapacity"];
     /**
      * Apply a reviewed capacity plan for an application-owned volume
-     * @description Requires app.deploy. A new or increased full reservation also requires runtime.reserve or platform administration. Workload identities cannot execute this action.
+     * @description Account members return 409 storage_capacity_account_scoped. Requires app.deploy. A new or increased full reservation also requires runtime.reserve or platform administration. Workload identities cannot execute this action.
      */
     post: operations["executeAppStorageCapacity"];
   };
@@ -7681,6 +7708,133 @@ export interface components {
       /** Format: int64 */
       available_bytes?: number;
     };
+    /** @description Exact nonnegative byte count as a decimal string. */
+    AccountByteCount: string;
+    AccountStorageCapacity: {
+      /** @enum {string} */
+      state: "unconfigured" | "provisioning" | "ready" | "full" | "files_full" | "stale" | "unavailable" | "verifying";
+      /** Format: int64 */
+      revision: number;
+      runtime_id?: string;
+      capacity_bytes: components["schemas"]["AccountByteCount"];
+      used_bytes?: components["schemas"]["AccountByteCount"];
+      remaining_bytes?: components["schemas"]["AccountByteCount"];
+      file_limit?: string;
+      files_used?: string;
+      pending_capacity_bytes?: components["schemas"]["AccountByteCount"];
+      /** Format: date-time */
+      observed_at?: string;
+      can_join: boolean;
+      default_for_new: boolean;
+      change_id?: string;
+      blocker?: components["schemas"]["StorageCapacityBlocker"];
+    };
+    AccountStorageChangeRequest: {
+      tenant_id: string;
+      runtime_id: string;
+      node_name?: string;
+      /** Format: int64 */
+      capacity_gibibytes: number;
+      preview: boolean;
+      /** @default false */
+      allow_total_increase?: boolean;
+      /** Format: int64 */
+      target_total_gibibytes?: number;
+      /** Format: date-time */
+      expires_at?: string;
+      plan_digest?: string;
+    };
+    AccountStorageChange: {
+      id?: string;
+      tenant_id: string;
+      runtime_id: string;
+      node_name?: string;
+      /** @enum {string} */
+      state: "preview" | "pending" | "blocked" | "completed";
+      /** Format: int64 */
+      revision: number;
+      /** Format: int64 */
+      capacity_gibibytes: number;
+      file_limit?: string;
+      allow_total_increase: boolean;
+      /** Format: int64 */
+      previous_gibibytes: number;
+      other_bytes: components["schemas"]["AccountByteCount"];
+      /** Format: int64 */
+      total_gibibytes: number;
+      /** Format: int64 */
+      minimum_total_gibibytes: number;
+      /** Format: int64 */
+      target_total_gibibytes: number;
+      currency: string;
+      hourly_delta_microcents: string;
+      monthly_delta_microcents: string;
+      activates_envelope: boolean;
+      executable: boolean;
+      plan_digest: string;
+      /** Format: date-time */
+      expires_at: string;
+      /** Format: date-time */
+      completed_at?: string;
+      blocker?: components["schemas"]["StorageCapacityBlocker"];
+    };
+    AppStorageSummary: {
+      /** @enum {string} */
+      capacity_scope: "account";
+      /** @enum {string} */
+      state: "pending" | "bound" | "unavailable";
+    };
+    StorageAccountObservation: {
+      quota_id: string;
+      /** Format: int64 */
+      project_id: number;
+      /** Format: int64 */
+      revision: number;
+      /** Format: int64 */
+      limit_bytes: number;
+      /** Format: int64 */
+      used_bytes: number;
+      /** Format: int64 */
+      inode_limit: number;
+      /** Format: int64 */
+      inodes_used: number;
+    };
+    StorageAccountMember: {
+      quota_id: string;
+      /** Format: int64 */
+      project_id: number;
+      volume_id: string;
+      /** Format: int64 */
+      generation: number;
+      pvc_uid: string;
+      backend_id: string;
+    };
+    StorageAccountLedger: {
+      capacity: components["schemas"]["AccountStorageCapacity"];
+      node_name: string;
+      /** @description Unspent storage within the existing contract held for the pending change. */
+      held_bytes: string;
+      /** Format: int64 */
+      observed_sequence: number;
+      blocker?: components["schemas"]["StorageCapacityBlocker"];
+      quota_id: string;
+      /** Format: int64 */
+      project_id: number;
+      domain_id: string;
+      node_epoch: string;
+      members: components["schemas"]["StorageAccountBinding"][];
+    };
+    StorageAccountBinding: {
+      app_id: string;
+      volume_id: string;
+      /** Format: int64 */
+      generation: number;
+      state: string;
+      claim_name: string;
+      pvc_uid?: string;
+      pv_uid?: string;
+      backend_id?: string;
+    };
     StorageAllocationPolicy: {
       source: string;
       mode: string;
@@ -7718,9 +7872,9 @@ export interface components {
       /** Format: int64 */
       rollout_percent: number;
       /** @enum {string} */
-      contract_eligibility: "legacy" | "shared_ceiling";
+      contract_eligibility: "legacy" | "shared_ceiling" | "account";
       /** @enum {string} */
-      default_mode: "elastic";
+      default_mode: "elastic" | "account";
       allow_full_reservation: boolean;
       allow_replacement: boolean;
       freeze_new_allocations: boolean;
@@ -7774,6 +7928,13 @@ export interface components {
       inode_limit: number;
       /** Format: int64 */
       elastic_device_bytes: number;
+      /**
+       * Format: int64
+       * @description Approved account capacity after device and filesystem safety margins.
+       */
+      sellable_bytes?: number;
+      /** Format: int64 */
+      sellable_inodes?: number;
     };
     StoragePoolUpdate: {
       /** Format: int64 */
@@ -7841,6 +8002,7 @@ export interface components {
       /** Format: int64 */
       recovery_bytes: number;
       bindings: components["schemas"]["StorageNodeBinding"][];
+      account?: components["schemas"]["StorageAccountLedger"];
     };
     StorageReleaseNodeVolume: {
       tenant_id: string;
@@ -7871,6 +8033,8 @@ export interface components {
         [key: string]: number;
       };
       cleared_project_ids: number[];
+      accounts?: components["schemas"]["StorageAccountObservation"][];
+      members?: components["schemas"]["StorageAccountMember"][];
     };
     StorageInventoryReceipt: {
       domain_id: string;
@@ -8086,6 +8250,11 @@ export interface components {
       reservation_bytes: number;
     };
     ServicePersistentStorageOverride: {
+      /**
+       * @description Join the existing workspace quota with an independent single-writer mount. Do not supply a volume size, reservation, class or claim on creation. Omission preserves an existing contract and the legacy creation protocol.
+       * @enum {string}
+       */
+      capacity_scope?: "account";
       storage_reservation?: components["schemas"]["StorageReservation"];
       storage_size?: string;
     };
@@ -8093,6 +8262,11 @@ export interface components {
       [key: string]: components["schemas"]["ServicePersistentStorageOverride"];
     };
     AppPersistentStorageSpec: {
+      /**
+       * @description Join the existing workspace quota with an independent single-writer mount. Do not supply a volume size, reservation, class or claim on creation. Omission preserves an existing contract and the legacy creation protocol.
+       * @enum {string}
+       */
+      capacity_scope?: "account";
       /**
        * @description Exclusive is for a managed workload with a dedicated volume whose Pods must never write concurrently during deployment. It allows at most one replica, uses stop-before-start deployment and rollback, and requires node-loss wait behavior and no explicit zero-downtime policy. Stop an existing app before changing this setting. Omission during a storage update preserves the current policy. A PATCH containing only writer_policy inside persistent_storage preserves the existing claim and mounts. Allow_overlap permits overlap where the storage class supports it, including for automatic right-sizing that needs a replacement Pod.
        * @enum {string}
@@ -9073,6 +9247,7 @@ export interface components {
       request_evidence: string;
     };
     App: {
+      storage_summary?: components["schemas"]["AppStorageSummary"];
       release_explanation?: components["schemas"]["AppReleaseExplanation"];
       id: string;
       tenant_id: string;
@@ -11129,6 +11304,11 @@ export interface components {
     UpdateBillingRequest: {
       tenant_id?: string;
       managed_cap: components["schemas"]["BillingResourceSpec"];
+      /**
+       * @description Keep the current paid storage total under the billing lock when updating compute only.
+       * @default false
+       */
+      preserve_storage?: boolean;
     };
     SetBillingBalanceRequest: {
       tenant_id?: string;
@@ -21991,6 +22171,87 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
+  /**
+   * Read the delivered shared application capacity for one workspace
+   * @description Requires platform administration or an unrestricted tenant identity with explicit storage.read. A missing measurement is unknown. The pending amount is not available.
+   */
+  getAccountStorageCapacity: {
+    parameters: {
+      query?: {
+        tenant_id?: components["parameters"]["TenantIdQueryParam"];
+      };
+    };
+    responses: {
+      /** @description Current application capacity, independent of the billing envelope */
+      200: {
+        headers: {
+          ETag?: string;
+        };
+        content: {
+          "application/json": components["schemas"]["AccountStorageCapacity"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Preview or confirm delivery or growth of a workspace quota
+   * @description Platform billing administrator only. Preview has no side effects. Confirmation requires the preview ETag, a stable Idempotency-Key, its digest, expiry, and reviewed target total. Existing data is never shrunk. Charges start on verified delivery and may activate the entire managed resource envelope.
+   */
+  changeAccountStorageCapacity: {
+    parameters: {
+      header?: {
+        "If-Match"?: string;
+        "Idempotency-Key"?: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AccountStorageChangeRequest"];
+      };
+    };
+    responses: {
+      /** @description Read-only quote or admission blocker */
+      200: {
+        headers: {
+          ETag?: string;
+        };
+        content: {
+          "application/json": components["schemas"]["AccountStorageChange"];
+        };
+      };
+      /** @description Idempotent order receipt. The target is effective only after complete node readback and settlement. */
+      202: {
+        content: {
+          "application/json": components["schemas"]["AccountStorageChange"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Read a workspace storage order and its original quote
+   * @description Platform billing administrator only. A tenant query parameter is required and must own the order.
+   */
+  getAccountStorageChange: {
+    parameters: {
+      query: {
+        tenant_id: string;
+      };
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    responses: {
+      /** @description Original quote with current settlement state */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AccountStorageChange"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
   /** Get Billing */
   getBilling: {
     parameters: {
@@ -22010,7 +22271,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Update managed capacity limits (platform administrator) */
+  /**
+   * Update managed capacity limits (platform administrator)
+   * @description Cannot decrease below delivered commitments or change the envelope during an account storage order. Changing this budget never resizes an account quota.
+   */
   updateBilling: {
     requestBody?: {
       content: {
@@ -25670,7 +25934,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Read current persistent capacity or preview a change without allocating space */
+  /**
+   * Read current persistent capacity or preview a change without allocating space
+   * @description Account members return 409 storage_capacity_account_scoped. Read the workspace capacity separately.
+   */
   getAppStorageCapacity: {
     parameters: {
       query?: {
@@ -25698,7 +25965,7 @@ export interface operations {
   };
   /**
    * Apply a reviewed capacity plan for an application-owned volume
-   * @description Requires app.deploy. A new or increased full reservation also requires runtime.reserve or platform administration. Workload identities cannot execute this action.
+   * @description Account members return 409 storage_capacity_account_scoped. Requires app.deploy. A new or increased full reservation also requires runtime.reserve or platform administration. Workload identities cannot execute this action.
    */
   executeAppStorageCapacity: {
     parameters: {
@@ -27967,7 +28234,7 @@ export interface operations {
     parameters: {
       query?: {
         /** @description Select the dedicated storage command queue. Omit to read ordinary tasks only. */
-        capability?: "storage_grant_v2";
+        capability?: "storage_grant_v2" | "storage_account_v3";
         limit?: number;
         format?: "json" | "env";
       };

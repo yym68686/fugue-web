@@ -12,7 +12,7 @@ import {
 import type { BillingSummary } from "@/lib/fugue/console";
 import { useT } from "@/lib/i18n/client";
 
-export function BillingCapEditor({ initial }: { initial: BillingSummary }) {
+export function BillingCapEditor({ initial, computeOnly = false }: { initial: BillingSummary; computeOnly?: boolean }) {
   const t = useT();
   const router = useRouter();
   const [savedCap, setSavedCap] = useState(() => managedCapFromSummary(initial.managed_cap));
@@ -37,7 +37,7 @@ export function BillingCapEditor({ initial }: { initial: BillingSummary }) {
     try {
       const next = await callConsole<BillingSummary>("/billing", {
         method: "PATCH",
-        body: draft,
+        body: computeOnly ? { cpuMillicores: draft.cpuMillicores, memoryMebibytes: draft.memoryMebibytes } : draft,
       });
       const confirmed = managedCapFromSummary(next.managed_cap);
       setSavedCap(confirmed);
@@ -55,7 +55,7 @@ export function BillingCapEditor({ initial }: { initial: BillingSummary }) {
   return (
     <div className="panel">
       <div className="panel-h">
-        <h3>{t("Resource caps")}</h3>
+        <h3>{t(computeOnly ? "Compute limits" : "Resource caps")}</h3>
         <div className="tail eyebrow">{t("Billed hourly")}</div>
       </div>
       <form
@@ -93,7 +93,7 @@ export function BillingCapEditor({ initial }: { initial: BillingSummary }) {
             onChange={(e) => edit(setMemoryGiB, e.target.value)}
           />
         </div>
-        <div className="form-row">
+        {!computeOnly && <div className="form-row">
           <label htmlFor="cap-storage">{t("Storage (GiB)")}</label>
           <input
             id="cap-storage"
@@ -106,7 +106,7 @@ export function BillingCapEditor({ initial }: { initial: BillingSummary }) {
             disabled={saving}
             onChange={(e) => edit(setStorageGiB, e.target.value)}
           />
-        </div>
+        </div>}
         {!estimate && (
           <div role="alert" className="wb-alert err" style={{ marginBottom: 0 }}>
             {t(draft

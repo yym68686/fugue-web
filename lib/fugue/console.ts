@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { WorkspaceAccess } from "@/lib/workspace/store";
 import type { ImageMeasurementStatus } from "@/lib/format";
 import type { components as FugueAPIComponents } from "@/lib/fugue/openapi.generated";
 import { readBoundedResponseBody } from "@/lib/security/read-bounded-response-body";
@@ -142,6 +143,7 @@ export type AppTechnology = {
 };
 
 export type ConsoleApp = {
+  storage_summary?: FugueAPIComponents["schemas"]["AppStorageSummary"];
   id: string;
   tenant_id?: string;
   project_id?: string;
@@ -1030,6 +1032,7 @@ export type BackingService = {
 };
 
 export type ConsoleAppDetail = {
+  storage_summary?: FugueAPIComponents["schemas"]["AppStorageSummary"];
   release_explanation?: FugueAPIComponents["schemas"]["AppReleaseExplanation"];
   id: string;
   tenant_id?: string;
@@ -1938,6 +1941,49 @@ export async function listProjectSlugs(adminKey: string): Promise<Set<string>> {
  * sets the cap and displays what the backend returns.                   *
  * ------------------------------------------------------------------ */
 
+type AccountCapacity = FugueAPIComponents["schemas"]["AccountStorageCapacity"];
+type AccountOrder = FugueAPIComponents["schemas"]["AccountStorageChange"];
+type AccountRequest = FugueAPIComponents["schemas"]["AccountStorageChangeRequest"];
+
+// The server has already matched the signed-in owner to the tenant. Older
+// workspace keys may predate storage.read. Never elevate a rejected request.
+export async function workspaceCapacity(workspace: WorkspaceAccess): Promise<AccountCapacity | null> {
+  const tenant = workspace.tenantId;
+  const key = workspace.adminKeyScopes.includes("storage.read") ? workspace.adminKeySecret : readBootstrapKey();
+  try {
+    const capacity = await fugueGet<AccountCapacity>(key,
+      `/v1/storage/capacity?tenant_id=${encodeURIComponent(tenant)}`);
+    if (capacity.state === "unconfigured" && !capacity.runtime_id) return null;
+    if (!capacity.runtime_id || !/^\d+$/.test(capacity.capacity_bytes)) {
+      throw new FugueApiError(502, "Workspace storage could not be verified.");
+    }
+    return capacity;
+  } catch (error) {
+    if (error instanceof FugueApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export async function workspaceStorageOrder(tenant: string, id: string) {
+  const order = await fugueGet<AccountOrder>(readBootstrapKey(),
+    `/v1/storage/capacity/changes/${encodeURIComponent(id)}?tenant_id=${encodeURIComponent(tenant)}`);
+  if (order.tenant_id !== tenant || order.id !== id) throw new FugueApiError(502, "Invalid storage receipt.");
+  return order;
+}
+
+export async function changeWorkspaceStorage(body: AccountRequest, idempotencyKey?: string) {
+  const order = await fugueSend<AccountOrder>(readBootstrapKey(), "POST", "/v1/storage/capacity/changes", body, {
+    redirect: "error", idempotencyKey,
+    ifMatch: body.plan_digest ? `"${body.plan_digest}"` : undefined,
+  });
+  if (order.tenant_id !== body.tenant_id || order.runtime_id !== body.runtime_id ||
+      order.capacity_gibibytes !== body.capacity_gibibytes ||
+      (body.preview ? order.state !== "preview" : (!order.id || order.plan_digest !== body.plan_digest))) {
+    throw new FugueApiError(502, "Invalid storage receipt.");
+  }
+  return order;
+}
+
 /** Read the caller's tenant billing summary (managed cap, price book, balance). */
 export async function getBillingSummary(
   adminKey: string,
@@ -2054,6 +2100,7 @@ export async function listTenantBillingSummaries(
 export async function updateTenantBillingCap(
   tenantId: string,
   cap: BillingResourceSpec,
+  preserveStorage = false,
 ): Promise<BillingSummary> {
   const managed_cap: BillingResourceSpec = {
     cpu_millicores: cap.cpu_millicores ?? 0,
@@ -2066,7 +2113,7 @@ export async function updateTenantBillingCap(
     readBootstrapKey(),
     "PATCH",
     "/v1/billing",
-    { tenant_id: tenantId, managed_cap },
+    { tenant_id: tenantId, managed_cap, ...(preserveStorage ? { preserve_storage: true } : {}) },
   );
   return data.billing;
 }

@@ -1,13 +1,39 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import type { ConsoleAppDetail } from "@/lib/fugue/console";
 import { readConsoleResult } from "@/lib/console/response";
 import StorageReservation from "@/components/StorageReservation";
 import { capacityApproval, capacityBytes, capacityQuery, type Capacity, type ReservationChoice } from "@/lib/fugue/storage-capacity";
 import { useT } from "@/lib/i18n/client";
 import { ConfirmDialog, useEndpointData } from "./shared";
 
-export default function StorageCapacityPanel({ appId }: { appId: string }) {
+export default function StorageCapacityPanel({ app }: { app: ConsoleAppDetail }) {
+  const t = useT();
+  const storage = app.spec?.persistent_storage;
+  const summary = app.storage_summary;
+  if (summary?.capacity_scope !== "account" && storage?.capacity_scope !== "account") {
+    return <VolumeCapacity appId={app.id} />;
+  }
+  return (
+    <section className="panel" aria-labelledby="workspace-mount">
+      <div className="panel-h"><h3 id="workspace-mount">{t("Uses workspace storage")}</h3></div>
+      <div className="form">
+        {storage?.mounts?.map((mount) => (
+          <div className="form-row" key={mount.path}>
+            <span>{t("Mount directory")}</span><code>{mount.path}</code>
+          </div>
+        ))}
+        <p className="sub">{t(summary?.state === "bound" ? "Volume attached to this service."
+          : summary?.state === "unavailable" ? "Storage service unavailable." : "Verifying the service volume…")}</p>
+        <Link className="btn ghost" href="/billing#application-storage">{t("Manage application storage")}</Link>
+      </div>
+    </section>
+  );
+}
+
+function VolumeCapacity({ appId }: { appId: string }) {
   const t = useT();
   const url = `/api/console/apps/${encodeURIComponent(appId)}/storage/capacity`;
   const { data, error, loading, refresh } = useEndpointData<Capacity>(`${url}?view=allocation`);

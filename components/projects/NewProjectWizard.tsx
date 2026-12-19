@@ -5,6 +5,8 @@ import { hasSourceArchiveExtension, SOURCE_ARCHIVE_MAX_BYTES, SOURCE_ARCHIVE_MAX
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { RuntimeView } from "@/lib/servers/model";
+import Link from "next/link";
+import { storageIssue, type WorkspaceCapacity } from "@/lib/fugue/account-storage";
 import StorageReservation from "@/components/StorageReservation";
 import { importVolume, type ReservationChoice } from "@/lib/fugue/storage-capacity";
 import RuntimeTargetPicker from "@/components/servers/RuntimeTargetPicker";
@@ -42,11 +44,12 @@ function newEnvRow(): EnvRow {
   return { id: ++envRowSeq, key: "", value: "" };
 }
 
-export default function NewProjectWizard({ runtimes, runtimeError, canReserve }: { runtimes: RuntimeView[]; runtimeError?: string; canReserve?: boolean }) {
+export default function NewProjectWizard({ runtimes, runtimeError, canReserve, storage }: { runtimes: RuntimeView[]; runtimeError?: string; canReserve?: boolean; storage?: WorkspaceCapacity | null }) {
   const router = useRouter();
   const t = useT();
 
-  const [source, setSource] = useState<Source>("github");
+  const delivered = !!storage && storage.capacity_bytes !== "0";
+  const [source, setSource] = useState<Source>(delivered ? "image" : "github");
 
   // common
   const [projectName, setProjectName] = useState("");
@@ -74,7 +77,14 @@ export default function NewProjectWizard({ runtimes, runtimeError, canReserve }:
   const [mount, setMount] = useState("/data");
   const [limit, setLimit] = useState("10Gi");
   const [reservation, setReservation] = useState<ReservationChoice>("platform");
-  const volume = hasVolume ? { path: mount, size: limit, policy: reservation } : undefined;
+  const [ownVolume, setOwnVolume] = useState(!!storage && !storage.default_for_new);
+  const account = !!storage && (delivered || storage.state === "provisioning") && !ownVolume;
+  const memberIssue = account && storage && (!storage.can_join || (runtimeId && runtimeId !== storage.runtime_id))
+    ? (runtimeId && runtimeId !== storage.runtime_id ? "Select the workspace server to use application storage."
+      : storageIssue(storage.state === "full" ? "storage_account_full" : storage.state === "files_full" ? "storage_account_files_full" : undefined)) : "";
+  const volume = !hasVolume ? undefined : account
+    ? { path: mount, policy: "account" }
+    : { path: mount, size: limit, policy: reservation };
   const [servicePort, setServicePort] = useState("");
   const [buildStrategy, setBuildStrategy] = useState("");
   const [dockerfilePath, setDockerfilePath] = useState("");
@@ -127,10 +137,13 @@ export default function NewProjectWizard({ runtimes, runtimeError, canReserve }:
   }
 
   function validate(): string | null {
+    if (delivered && source !== "image") return t(storageIssue("storage_account_image_budget_required"));
+    if (hasVolume && storage === undefined) return t(storageIssue());
+    if (hasVolume && memberIssue) return t(memberIssue);
     if (source === "github" && !repoUrl.trim()) return t("Enter a repository URL");
     if (source === "image" && !imageRef.trim()) return t("Enter an image reference");
     if (source === "upload" && !file) return t("Select a source archive to upload");
-    if (importVolume(volume) === null) return t("Enter a storage limit and an absolute directory path.");
+    if (importVolume(volume) === null) return t(account ? "Enter an absolute mount directory." : "Enter a storage limit and an absolute directory path.");
     if (servicePort.trim()) {
       const n = Number(servicePort.trim());
       if (!Number.isInteger(n) || n <= 0) return t("Service port must be a positive integer");
@@ -262,6 +275,7 @@ export default function NewProjectWizard({ runtimes, runtimeError, canReserve }:
         </div>
       </section>
 
+      {delivered && source !== "image" && <p role="status" className="wb-alert err">{t(storageIssue("storage_account_image_budget_required"))}</p>}
       {/* per-source fields */}
       <section className="panel wizard-block">
         <div className="wizard-block-h">
@@ -470,7 +484,7 @@ export default function NewProjectWizard({ runtimes, runtimeError, canReserve }:
                 />
               </div>
               <div className="form-row">
-                <label htmlFor="new-volume">{t("Persistent storage")}</label>
+                <label htmlFor="new-volume">{t(account ? "Save data" : "Persistent storage")}</label>
                 <input id="new-volume" type="checkbox" checked={hasVolume}
                   onChange={(e) => setHasVolume(e.target.checked)} />
               </div>
@@ -481,12 +495,26 @@ export default function NewProjectWizard({ runtimes, runtimeError, canReserve }:
                     <input id="volume-path" className="input mono" value={mount} maxLength={1024}
                       onChange={(e) => setMount(e.target.value)} required />
                   </div>
+                  {storage === undefined ? <p role="alert" className="wb-alert err">{t(storageIssue())}</p>
+                    : account ? (
+                      <>
+                        <p className="sub">{t("Uses workspace storage. Only this service can access its files.")}</p>
+                        {memberIssue && <p role="alert" className="wb-alert err">{t(memberIssue)}</p>}
+                        <Link className="btn ghost" href="/billing#application-storage">{t("Manage application storage")}</Link>
+                      </>
+                    ) : <>
                   <div className="form-row">
                     <label htmlFor="volume-limit">{t("Volume limit")}</label>
                     <input id="volume-limit" className="input mono" value={limit} maxLength={64}
                       onChange={(e) => setLimit(e.target.value)} required />
                   </div>
                   <StorageReservation id="volume-reservation" allowFull={canReserve === true} value={reservation} onChange={setReservation} />
+                  </>}
+                  {delivered && (canReserve || !storage?.default_for_new) &&
+                    <button type="button" className="btn ghost" onClick={() => setOwnVolume(!ownVolume)}>
+                      {t(ownVolume ? "Use workspace storage" : "Choose a separate volume")}
+                    </button>}
+                  {storage?.state === "unconfigured" && <Link className="btn ghost" href="/billing#application-storage">{t("Set up application storage")}</Link>}
                 </>
               )}
               {showBuildFields && (

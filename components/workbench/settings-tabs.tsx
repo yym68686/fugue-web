@@ -30,6 +30,7 @@ export function SettingsTab({
   const t = useT();
   const router = useRouter();
   const spec = app.spec ?? {};
+  const member = app.storage_summary?.capacity_scope === 'account' || spec.persistent_storage?.capacity_scope === 'account';
   const tracksGitHub = app.origin_source?.type?.startsWith('github') === true;
   useEffect(() => {
     if (!tracksGitHub) return;
@@ -67,7 +68,7 @@ export function SettingsTab({
               placeholder={t("(default)")}
             />
           </div>
-          <div className="form-row">
+          {!member && <div className="form-row">
             <label>{t("Image retention count")}</label>
             <input
               className="input mono"
@@ -78,7 +79,7 @@ export function SettingsTab({
               placeholder="5"
               style={{ maxWidth: 120 }}
             />
-          </div>
+          </div>}
           <div className="form-row">
             <label>{t("Runtime")}</label>
             <span className="mono">{spec.runtime_id || "—"}</span>
@@ -110,7 +111,7 @@ export function SettingsTab({
             onAction={() => {
               const patch: Record<string, unknown> = { startup_command: startupCommand };
               const n = Number(imageMirrorLimit);
-              if (imageMirrorLimit && Number.isFinite(n)) patch.image_mirror_limit = n;
+              if (!member && imageMirrorLimit && Number.isFinite(n)) patch.image_mirror_limit = n;
               return callConsole(APP(app.id), { method: "PATCH", body: patch });
             }}
             onDone={() => router.refresh()}
@@ -120,7 +121,7 @@ export function SettingsTab({
         </div>
       </div>
 
-      <div className="panel">
+      {!member && <div className="panel">
         <div className="panel-h">
           <h3>{t("Source")}</h3>
         </div>
@@ -150,9 +151,9 @@ export function SettingsTab({
             {t("Rebuild")}
           </ActionButton>
         </div>
-      </div>
+      </div>}
 
-      {spec.persistent_storage && <StorageCapacityPanel key={`storage-${app.id}`} appId={app.id} />}
+      {spec.persistent_storage && <StorageCapacityPanel key={`storage-${app.id}`} app={app} />}
 
       <section className="panel danger-zone" aria-labelledby="service-actions-title">
         <div className="panel-h">

@@ -29,6 +29,8 @@ export type SecurityAuditAction =
   | "user.passkey.added"
   | "user.passkey.removed"
   | "user.password.registered"
+  | "user.storage-capacity.completed"
+  | "user.storage-capacity.requested"
   | "user.billing-cap.completed"
   | "user.billing-cap.requested"
   | "user.session.revoked"
@@ -52,6 +54,14 @@ export type OutboundAdminMutationRequest =
       hasNote: boolean;
       kind: "user.billing";
       targetEmail: string;
+    }
+  | {
+      actorEmail: string;
+      kind: "workspace.storage-capacity";
+      tenantId: string;
+      capacityGiB: number;
+      targetTotalGiB: number;
+      requestId: string;
     }
   | {
       actorEmail: string;
@@ -110,6 +120,10 @@ export const OUTBOUND_ADMIN_MUTATION_ACTIONS = {
   "user.billing": {
     completed: "admin.user.billing.completed",
     requested: "admin.user.billing.requested",
+  },
+  "workspace.storage-capacity": {
+    completed: "user.storage-capacity.completed",
+    requested: "user.storage-capacity.requested",
   },
   "workspace.billing-cap": {
     completed: "user.billing-cap.completed",
@@ -187,6 +201,12 @@ function buildOutboundAdminMutationAuditEvent(
           stage,
         },
         targetEmail: input.targetEmail,
+      };
+    case "workspace.storage-capacity":
+      return {
+        action, actorEmail: input.actorEmail,
+        metadata: { tenantId: input.tenantId, requestId: input.requestId,
+          capacityGiB: input.capacityGiB, targetTotalGiB: input.targetTotalGiB, stage },
       };
     case "workspace.billing-cap":
       return {

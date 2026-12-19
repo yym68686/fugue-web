@@ -5,8 +5,9 @@ import { queryDb } from '@/lib/db/pool';
 import AppLayout from '@/components/AppLayout';
 import { BillingTopup } from '@/lib/types';
 import { requireActivePageSession } from '@/lib/auth/page-access';
-import { getCachedWorkspaceAccessByEmail } from '@/lib/server/session-state-cache';
-import { getBillingSummary, type BillingSummary } from '@/lib/fugue/console';
+import { getWorkspaceAccessByEmail } from '@/lib/workspace/store';
+import { WorkspaceStorage } from "@/components/billing/WorkspaceStorage";
+import { getBillingSummary, workspaceCapacity } from '@/lib/fugue/console';
 import { BillingCapEditor } from '@/components/billing/BillingCapEditor';
 import { BillingPausedWorkloads } from '@/components/billing/BillingPausedWorkloads';
 import { AddCreditsButton } from '@/components/billing/AddCreditsButton';
@@ -34,11 +35,14 @@ async function getTopups(userEmail: string): Promise<BillingTopup[]> {
 
 // Best-effort: the managed-cap editor is a bonus, so a billing-sync failure or
 // a workspace-less account degrades gracefully to the top-up history alone.
-async function getBilling(userEmail: string): Promise<BillingSummary | null> {
-  const workspace = await getCachedWorkspaceAccessByEmail(userEmail);
+async function getBilling(userEmail: string) {
+  const workspace = await getWorkspaceAccessByEmail(userEmail);
   if (!workspace) return null;
   try {
-    return await getBillingSummary(workspace.adminKeySecret, true);
+    const billing = await getBillingSummary(workspace.adminKeySecret, true);
+    if (!workspace.tenantId || billing.tenant_id !== workspace.tenantId) return null;
+    const capacity = await workspaceCapacity(workspace).catch(() => undefined);
+    return { billing, capacity };
   } catch {
     return null;
   }
@@ -118,11 +122,13 @@ function eventDetail(meta: Record<string, string> | null | undefined, t: Transla
 export default withPageTiming('/billing', async function BillingPage() {
   const { session } = await requireActivePageSession();
   const { t, locale } = await getRequestI18n();
-  const [topups, billing] = await Promise.all([
+  const [topups, workspace] = await Promise.all([
     getTopups(session.email),
     getBilling(session.email),
   ]);
 
+  const billing = workspace?.billing;
+  const capacity = workspace?.capacity;
   const completed = topups.filter((t) => t.status === 'completed');
   const totalCents = completed.reduce((s, t) => s + t.amount_cents, 0);
   const pendingCount = topups.filter((t) => t.status === 'pending').length;
@@ -182,7 +188,10 @@ export default withPageTiming('/billing', async function BillingPage() {
 
         {billing && <BillingPausedWorkloads workloads={billing.paused_workloads ?? []}
           balancePositive={billing.balance_microcents > 0} chinese={locale === 'zh-CN'} />}
-        {billing && <BillingCapEditor initial={billing} />}
+        {capacity && <WorkspaceStorage key={`${capacity.revision}-${capacity.change_id ?? "active"}`} capacity={capacity} />}
+        {billing && capacity === undefined && <p role="status">{t("Storage could not be verified. Refresh before continuing.")}</p>}
+        {billing && <BillingCapEditor key={`${billing.tenant_id}-${billing.managed_cap.storage_gibibytes}`}
+          initial={billing} computeOnly={capacity !== null} />}
 
         {billing && (
           <div className="panel">
