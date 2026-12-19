@@ -1,4 +1,28 @@
 openapi: 3.1.0
+x-fugue-edge-peer-observation:
+  scope: private-paired-workers-only
+  semantics: >-
+    The private route reader may return an HTTP/3 observation for its single
+    registered peer. This representation is available only on the paired
+    mutual TLS listener. The Core API does not expose the private reader.
+    No request can supply a probe IP address, port, request path, domain
+    or origin. Fleet pins the public address. The selected observer reads
+    current signed root routes and attempts a nonce-bearing HEAD over QUIC
+    with normal certificate verification. The response to a route proof can
+    include X-Fugue-Route-Listener, a nonce-bound digest of the current host
+    launch identity. Only verified domain, listener and certificate tuples
+    may authorize discovery, for at most two minutes. This exchange never
+    performs a tenant dispatch.
+  request:
+    method: GET
+    path: /v1/edge/routes
+    accept: application/vnd.fugue.edge-public-h3+json
+    headers: [X-Fugue-Host-Instance, X-Fugue-Host-Epoch, X-Fugue-Host-Invocation]
+    parameters: [edge_id, edge_group_id]
+  signedResult:
+    context: fugue.edge-public-h3/v1
+    fields: [node, group, instance, epoch, invocation, issued, until, domains, signature]
+    domainFields: [root, leaf]
 x-fugue-compiler-input-history-admission:
   semantics: >-
     PostgreSQL history admission is deployed in two durable phases. Initial
@@ -1541,6 +1565,52 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         default:
           $ref: "#/components/responses/ErrorResponse"
+  /v1/edge/nodes/{edge_id}/host-serving:
+    post:
+      operationId: beginEdgeHostServingObservation
+      summary: Read the verified serving release for a selected standalone Edge
+      description: |
+        Requires the exact node's bearer credential and a current selection
+        independently reported by the enrolled host updater after a fenced boot.
+        Query credentials and Pod identities are not accepted. The control plane
+        verifies the signed release, route and TLS artifacts before returning them
+        over the authenticated bootstrap channel. No signing key is exported.
+        The two-minute credential only permits serving assignment rechecks and
+        trusted heartbeats from this incarnation. The host must still verify the
+        applied signed group bundle, durable state and listener. This request
+        neither changes selection nor records a successful observation.
+      tags: [Edge]
+      x-fugue-handler: handleBeginEdgeHostServingObservation
+      security:
+        - EdgeNodeBearerAuth: []
+      parameters:
+        - in: path
+          name: edge_id
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EdgeHostServingReceiver"
+      responses:
+        '200':
+          description: Selected and verified release for this serving observation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EdgeHostServingObservation"
+        '400':
+          $ref: "#/components/responses/ErrorResponse"
+        '403':
+          $ref: "#/components/responses/ErrorResponse"
+        '409':
+          $ref: "#/components/responses/ErrorResponse"
+        '503':
+          $ref: "#/components/responses/ErrorResponse"
+        default:
+          $ref: "#/components/responses/ErrorResponse"
   /v1/edge/nodes/{edge_id}/desired-state:
     get:
       operationId: getEdgeNodeDesiredState
@@ -1972,6 +2042,45 @@ paths:
                 $ref: "#/components/schemas/CreateEdgeNodeTokenResponse"
         default:
           $ref: "#/components/responses/ErrorResponse"
+  /v1/edge/transfer-receipts:
+    post:
+      operationId: recordEdgeTransferReceipts
+      summary: Record cumulative forwarding observations from one Edge
+      description: |
+        Node-scoped Edge credential required. At most 512 KiB per batch, one
+        snapshot per transaction. The control plane atomically retains the
+        latest non-conflicting sequence for each node and transaction. An
+        acknowledgement covers the exact request bytes. Observations are
+        provisional and never establish client delivery or a billable charge.
+      tags: [Edge]
+      x-fugue-handler: handleEdgeTransferReceipts
+      security:
+        - EdgeToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EdgeTransferBatch'
+      responses:
+        '200':
+          description: All observations were durably recorded or already covered.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [sha256]
+                properties:
+                  sha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+        '409':
+          description: Inconsistent observation. The entire batch remains unacknowledged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
   /v1/edge/network-observation:
     post:
       operationId: readEdgePublicNetworkObservation
@@ -11048,6 +11157,80 @@ paths:
                 $ref: "#/components/schemas/AppRolloutTimelineResponse"
         default:
           $ref: "#/components/responses/ErrorResponse"
+  /v1/apps/{id}/storage/capacity:
+    get:
+      operationId: getAppStorageCapacity
+      summary: Read current persistent capacity or preview a change without allocating space
+      tags: [Apps]
+      x-fugue-handler: handleGetAppStorageCapacity
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+        - name: storage_size
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 64 }
+        - name: storage_reservation
+          in: query
+          schema:
+            $ref: "#/components/schemas/StorageReservation"
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppStorageCapacity"
+        default:
+          $ref: "#/components/responses/ErrorResponse"
+    post:
+      operationId: executeAppStorageCapacity
+      summary: Apply a reviewed capacity plan for an application-owned volume
+      tags: [Apps]
+      x-fugue-handler: handleExecuteAppStorageCapacity
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+          description: Quoted current app specification hash returned by the preview.
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StorageCapacityRequest"
+      responses:
+        '202':
+          description: Guarded capacity operation accepted. Only observed capacity is effective.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationResponse"
+        '400':
+          $ref: "#/components/responses/ErrorResponse"
+        '403':
+          $ref: "#/components/responses/ErrorResponse"
+        '409':
+          $ref: "#/components/responses/ErrorResponse"
+        '412':
+          $ref: "#/components/responses/ErrorResponse"
+        '422':
+          $ref: "#/components/responses/ErrorResponse"
+        '503':
+          $ref: "#/components/responses/ErrorResponse"
+        default:
+          $ref: "#/components/responses/ErrorResponse"
   /v1/apps/{id}/storage/unmount:
     get:
       operationId: planAppStorageUnmount
@@ -13777,6 +13960,29 @@ paths:
                 $ref: "#/components/schemas/ImageCacheInventoryResponse"
         default:
           $ref: "#/components/responses/ErrorResponse"
+  /v1/node-updater/storage-capacity:
+    post:
+      operationId: nodeUpdaterReportStorageCapacity
+      summary: Replace one enrolled storage observation from its authorized updater
+      tags: [Node Updater]
+      x-fugue-handler: handleNodeUpdaterReportStorageCapacity
+      security:
+        - NodeUpdaterBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StoragePoolObservation"
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoragePoolObservation"
+        default:
+          $ref: "#/components/responses/ErrorResponse"
   /v1/node-updater/localpv/inventory:
     post:
       operationId: nodeUpdaterReportLocalPVInventory
@@ -15258,6 +15464,75 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        default:
+          $ref: "#/components/responses/ErrorResponse"
+  /v1/admin/storage/capacity-pools/{id}/release:
+    post:
+      operationId: adminConfirmStorageRelease
+      summary: Settle one retained generation after independent cleanup and fresh node inventory
+      description: Never deletes data. Requires platform administrator confirmation of completed cleanup, no remaining volume, writer, snapshot or credential reference and an exact match to the retained identity.
+      tags: [Admin]
+      x-fugue-handler: handleAdminConfirmStorageRelease
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StorageReleaseConfirmation"
+      responses:
+        '200':
+          description: Ledger after verified release
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoragePoolStatus"
+        default:
+          $ref: "#/components/responses/ErrorResponse"
+  /v1/admin/storage/capacity-pools/{id}:
+    get:
+      operationId: adminGetStorageCapacityPool
+      summary: Inspect a single tenant pilot pool and its node evidence as platform admin
+      tags: [Admin]
+      x-fugue-handler: handleAdminGetStorageCapacityPool
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoragePoolStatus"
+        default:
+          $ref: "#/components/responses/ErrorResponse"
+    put:
+      operationId: adminConfigureStorageCapacityPool
+      summary: Enroll a prepared tenant pool or change its rollout gates with revision checking
+      tags: [Admin]
+      x-fugue-handler: handleAdminConfigureStorageCapacityPool
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StoragePoolPolicy"
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoragePoolStatus"
         default:
           $ref: "#/components/responses/ErrorResponse"
   /v1/admin/storage:
@@ -16987,6 +17262,10 @@ components:
       scheme: bearer
       bearerFormat: fugue_pc_v1
       description: Short-lived Edge Control identity accepted only by the RouteIntent endpoint.
+    EdgeNodeBearerAuth:
+      type: http
+      scheme: bearer
+      description: Scoped Edge node credential in the Authorization header.
     EdgeToken:
       type: apiKey
       in: query
@@ -23593,6 +23872,37 @@ components:
           uniqueItems: true
           maxItems: 3
           items: {type: string, enum: [MemoryPressure, DiskPressure, PIDPressure]}
+    EdgeTransferBatch:
+      type: object
+      additionalProperties: false
+      required: [edge_group_id, receipts]
+      properties:
+        edge_group_id: { type: string, minLength: 1, maxLength: 256 }
+        receipts:
+          type: array
+          minItems: 1
+          maxItems: 256
+          items:
+            $ref: '#/components/schemas/EdgeTransferReceipt'
+    EdgeTransferReceipt:
+      type: object
+      additionalProperties: false
+      required: [transaction, sequence, node, tenant, application, release, generation, endpoint, started, updated, phase, request_forwarded, response_forwarded]
+      properties:
+        transaction: { type: string, pattern: '^[a-f0-9]{32}$' }
+        sequence: { type: integer, format: int64, minimum: 1 }
+        node: { type: string, minLength: 1, maxLength: 256 }
+        tenant: { type: string, minLength: 1, maxLength: 256 }
+        application: { type: string, minLength: 1, maxLength: 256 }
+        release: { type: string, minLength: 1, maxLength: 256 }
+        generation: { type: string, minLength: 1, maxLength: 256 }
+        endpoint: { type: string, minLength: 1, maxLength: 256 }
+        started: { type: string, format: date-time }
+        updated: { type: string, format: date-time }
+        phase: { type: string, enum: [pending, withdrawn, uploaded, progress, ok, abort] }
+        http_status: { type: integer, minimum: 200, maximum: 599 }
+        request_forwarded: { type: integer, format: int64, minimum: 0 }
+        response_forwarded: { type: integer, format: int64, minimum: 0 }
     EdgePublicNetworkObservationRequest:
       type: object
       additionalProperties: false
@@ -25441,10 +25751,217 @@ components:
           type: string
         seed_content:
           type: string
+    StorageReservation:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: >-
+        Optional guaranteed total capacity, including existing data. The string "0"
+        selects shared capacity. An equal limit and reservation selects full backing.
+        Partial guarantees require a capable backend. Omission preserves existing
+        intent, including legacy unverified volumes. Explicit changes to existing
+        reservations require the storage capacity action.
+    StorageCapacitySpec:
+      type: object
+      additionalProperties: false
+      required: [storage_size]
+      properties:
+        storage_size: { type: string }
+        storage_reservation: { $ref: "#/components/schemas/StorageReservation" }
+    StorageCapacityBlocker:
+      type: object
+      additionalProperties: false
+      required: [code, reason, retry_owner, next_action, retryable]
+      properties:
+        code: { type: string }
+        reason: { type: string }
+        retry_owner: { type: string }
+        next_action: { type: string }
+        retryable: { type: boolean }
+        observed_at: { type: string, format: date-time }
+        needed_bytes: { type: integer, format: int64, minimum: 0 }
+        available_bytes: { type: integer, format: int64, minimum: 0 }
+    StorageCapacityEffective:
+      type: object
+      additionalProperties: false
+      required: [state, accounting_basis]
+      properties:
+        state: { type: string }
+        accounting_basis: { type: string }
+        effective_limit_bytes: { type: integer, format: int64, minimum: 0 }
+        effective_reservation_bytes: { type: integer, format: int64, minimum: 0 }
+        used_bytes: { type: integer, format: int64, minimum: 0 }
+        filesystem_capacity_bytes: { type: integer, format: int64, minimum: 0 }
+        shared_available_bytes: { type: integer, format: int64, minimum: 0 }
+        allocation_unit_bytes: { type: integer, format: int64, minimum: 1 }
+        allocated_bytes: { type: integer, format: int64, minimum: 0 }
+        inodes_used: { type: integer, format: int64, minimum: 0 }
+        inode_limit: { type: integer, format: int64, minimum: 0 }
+        observed_at: { type: string, format: date-time }
+        source: { type: string }
+    StorageCapacityCapabilities:
+      type: object
+      additionalProperties: false
+      required: [reservation, in_place_reservation, in_place_limit_growth]
+      properties:
+        reservation: { type: array, items: { type: string } }
+        in_place_reservation: { type: boolean }
+        in_place_limit_growth: { type: boolean }
+    StorageCapacityPlan:
+      type: object
+      additionalProperties: false
+      required: [digest, action, target, executable, requires_downtime, requires_copy, additional_parent_bytes, additional_tenant_budget_bytes]
+      properties:
+        digest: { type: string }
+        action: { type: string }
+        target: { $ref: "#/components/schemas/StorageCapacitySpec" }
+        additional_parent_bytes: { type: integer, format: int64, minimum: 0 }
+        additional_tenant_budget_bytes: { type: integer, format: int64, minimum: 0 }
+        logical_delta_bytes: { type: integer, format: int64, minimum: 0 }
+        retained_bytes: { type: integer, format: int64, minimum: 0 }
+        peak_tenant_bytes: { type: integer, format: int64, minimum: 0 }
+        fee_change: { type: boolean }
+        retention_policy: { type: string }
+        copy_space_guaranteed: { type: boolean }
+        requires_downtime: { type: boolean }
+        requires_copy: { type: boolean }
+        executable: { type: boolean }
+        blockers: { type: array, items: { $ref: "#/components/schemas/StorageCapacityBlocker" } }
+    AppStorageCapacity:
+      type: object
+      additionalProperties: false
+      required: [volume_id, binding_revision, spec_sha256, desired, effective, capabilities]
+      properties:
+        volume_id: { type: string }
+        spec_sha256: { type: string }
+        storage_class_name: { type: string }
+        mode: { type: string }
+        binding_revision: { type: integer, format: int64, minimum: 0 }
+        desired: { $ref: "#/components/schemas/StorageCapacitySpec" }
+        pending: { $ref: "#/components/schemas/StorageCapacitySpec" }
+        effective: { $ref: "#/components/schemas/StorageCapacityEffective" }
+        capabilities: { $ref: "#/components/schemas/StorageCapacityCapabilities" }
+        plan: { $ref: "#/components/schemas/StorageCapacityPlan" }
+    StorageCapacityRequest:
+      type: object
+      additionalProperties: false
+      required: [expected_binding_revision, plan_digest]
+      anyOf:
+        - required: [storage_size]
+        - required: [storage_reservation]
+      properties:
+        storage_size: { type: string }
+        storage_reservation: { $ref: "#/components/schemas/StorageReservation" }
+        expected_binding_revision: { type: integer, format: int64, minimum: 0 }
+        plan_digest: { type: string }
+        allow_downtime: { type: boolean }
+        allow_replacement: { type: boolean }
+    StoragePoolPolicy:
+      type: object
+      additionalProperties: false
+      required: [tenant_id, node_name, node_uid, runtime_id, updater_id, filesystem_uuid, vg_uuid, elastic_bytes, logical_bytes, max_volumes, inode_limit, revision, enabled, default_elastic, allow_replacement]
+      properties:
+        tenant_id: { type: string }
+        node_name: { type: string }
+        node_uid: { type: string }
+        runtime_id: { type: string }
+        updater_id: { type: string }
+        filesystem_uuid: { type: string }
+        vg_uuid: { type: string }
+        elastic_bytes: { type: integer, format: int64, minimum: 0 }
+        logical_bytes: { type: integer, format: int64, minimum: 0 }
+        max_volumes: { type: integer, format: int64, minimum: 0 }
+        inode_limit: { type: integer, format: int64, minimum: 0 }
+        revision: { type: integer, format: int64, minimum: 0 }
+        enabled: { type: boolean }
+        default_elastic: { type: boolean }
+        allow_replacement: { type: boolean }
+    StorageVolumeObservation:
+      type: object
+      additionalProperties: false
+      required: [pvc_uid, backend_id, limit_bytes, allocated_bytes, kind]
+      properties:
+        pvc_uid: { type: string }
+        backend_id: { type: string }
+        kind: { type: string }
+        limit_bytes: { type: integer, format: int64, minimum: 0 }
+        allocated_bytes: { type: integer, format: int64, minimum: 0 }
+        used_bytes: { type: integer, format: int64, minimum: 0 }
+        project_id: { type: integer, format: int64, minimum: 0 }
+        inode_limit: { type: integer, format: int64, minimum: 0 }
+        inodes_used: { type: integer, format: int64, minimum: 0 }
+        filesystem_capacity_bytes: { type: integer, format: int64, minimum: 0 }
+    StoragePoolObservation:
+      type: object
+      additionalProperties: false
+      required: [node_uid, filesystem_uuid, vg_uuid, observed_at, filesystem_bytes, available_bytes, total_inodes, free_inodes, vg_bytes, vg_free_bytes, extent_bytes, quota_enforced, thick_verified, inventory_complete, elastic_device_bytes, volumes]
+      properties:
+        node_uid: { type: string }
+        filesystem_uuid: { type: string }
+        vg_uuid: { type: string }
+        observed_at: { type: string, format: date-time }
+        filesystem_bytes: { type: integer, format: int64, minimum: 0 }
+        available_bytes: { type: integer, format: int64, minimum: 0 }
+        total_inodes: { type: integer, format: int64, minimum: 0 }
+        free_inodes: { type: integer, format: int64, minimum: 0 }
+        vg_bytes: { type: integer, format: int64, minimum: 0 }
+        vg_free_bytes: { type: integer, format: int64, minimum: 0 }
+        extent_bytes: { type: integer, format: int64, minimum: 0 }
+        quota_enforced: { type: boolean }
+        thick_verified: { type: boolean }
+        inventory_complete: { type: boolean }
+        elastic_device_bytes: { type: integer, format: int64, minimum: 1 }
+        volumes: { type: array, items: { $ref: "#/components/schemas/StorageVolumeObservation" } }
+    StoragePoolStatus:
+      type: object
+      additionalProperties: false
+      required: [policy, logical_used_bytes, physical_holds_bytes, reserved_bytes, bindings]
+      properties:
+        policy: { $ref: "#/components/schemas/StoragePoolPolicy" }
+        observation: { $ref: "#/components/schemas/StoragePoolObservation" }
+        logical_used_bytes: { type: integer, format: int64, minimum: 0 }
+        physical_holds_bytes: { type: integer, format: int64, minimum: 0 }
+        reserved_bytes: { type: integer, format: int64, minimum: 0 }
+        bindings: { type: array, items: { $ref: "#/components/schemas/StorageBindingSummary" } }
+    StorageReleaseConfirmation:
+      type: object
+      additionalProperties: false
+      required: [volume_id, generation, claim_name, cleanup_verified, evidence_reference]
+      properties:
+        volume_id: { type: string }
+        generation: { type: integer, format: int64, minimum: 1 }
+        claim_name: { type: string }
+        pvc_uid: { type: string }
+        pv_uid: { type: string }
+        backend_id: { type: string }
+        project_id: { type: integer, format: int64 }
+        cleanup_verified: { type: boolean }
+        evidence_reference: { type: string, minLength: 1, maxLength: 256 }
+    StorageBindingSummary:
+      type: object
+      additionalProperties: false
+      required: [app_id, volume_id, generation, state, limit_bytes, reservation_bytes]
+      properties:
+        app_id: { type: string }
+        volume_id: { type: string }
+        state: { type: string }
+        pvc_uid: { type: string }
+        pv_uid: { type: string }
+        backend_id: { type: string }
+        project_id: { type: integer, format: int64 }
+        policy_revision: { type: integer, format: int64 }
+        retained_at: { type: string, format: date-time }
+        operation_id: { type: string }
+        claim_name: { type: string }
+        generation: { type: integer, format: int64, minimum: 0 }
+        limit_bytes: { type: integer, format: int64, minimum: 0 }
+        reservation_bytes: { type: integer, format: int64, minimum: 0 }
     ServicePersistentStorageOverride:
       type: object
       additionalProperties: false
       properties:
+        storage_reservation:
+          $ref: "#/components/schemas/StorageReservation"
         storage_size:
           type: string
     ServicePersistentStorageOverrideMap:
@@ -25474,6 +25991,8 @@ components:
           enum: [dedicated_pvc, movable_rwo]
         storage_path:
           type: string
+        storage_reservation:
+          $ref: "#/components/schemas/StorageReservation"
         storage_size:
           type: string
           description: >-
@@ -32593,6 +33112,11 @@ components:
       additionalProperties: false
       properties:
         labels:
+          description: >-
+            A standalone-host heartbeat includes fugue.io/host-boot-id
+            (the current Linux boot UUID) and fugue.io/host-fence
+            (SHA-256 of the local cluster exclusion record). These are
+            observations, not authority to change runtime ownership.
           type: object
           additionalProperties:
             type: string
@@ -32687,6 +33211,86 @@ components:
         instances_per_container, base_instances, headroom_percent, min_watches,
         max_watches, watches_per_container, and warning_percent. Values are
         bounded and unknown fields rejected. No service restart is required.
+        reconcile-edge-host requires platform-admin, only node_updater_id
+        as selector and an updater advertising this capability. The payload
+        contains exactly statement (canonical base64 of a UTF-8 JSON
+        fugue.edge-host-command/v1) and signature (lowercase hexadecimal
+        Ed25519 over the decoded statement). The signed command is valid
+        for at most 15 minutes and binds action, machine, node, updater,
+        Linux boot, architecture, main revision, source revision, the
+        archive and manifest SHA-256 digests and, for enrollment, the
+        manager and its exact predecessor. An absent predecessor permits
+        first enrollment only. A SHA-256 predecessor permits replacement
+        of that manager under unchanged machine identity and issuer, before
+        either role is selected or cluster ownership is relinquished.
+        Inspect does not install. Enroll stages only the manager and trust.
+        Neither operation changes service ownership or traffic selection.
+        prepare-edge-host uses the same signing and targeting rules and
+        requires a cluster-mode registered updater. Its statement selects
+        check-role or prepare-role, one role (edge or dns), budget (a positive
+        integer MemoryMax in bytes) and the SHA-256 of the already installed
+        manager as predecessor. It verifies the signed, architecture-specific
+        package, unit and identity. Preparation provisions only a locked
+        per-role account, a disabled unit with its memory ceiling and local
+        staging inputs. No restart, implicit role selection, resource
+        reservation, billing change or cluster exit is authorized.
+        pair-edge-gateway uses the same admin, caller, boot, signature,
+        and lifetime checks for a registered cluster updater. Its canonical
+        statement (fugue.edge-gateway-command/v1) binds the main revision,
+        node, machine, boot and updater IDs, issue and expiry seconds, and
+        one immutable pairing. Pairing includes a positive generation,
+        group, sender and receiver node IDs, and their individual private
+        addresses and port. create-identity creates only a local private
+        TLS identity and returns its public certificate, plus the public
+        projection key for the receiver. bind-peer additionally requires
+        the local identity digest, the peer certificate (base64 DER), and
+        the receiver projection key (hex Ed25519). It stages authenticated
+        files only. Results contain the statement digest and public facts.
+        No private key, executable input, path, restart, resource change,
+        port assignment or traffic selection is accepted by these actions.
+        operate-edge-host requires the same platform-admin, single updater
+        selector, bound machine, Linux boot, main revision, Ed25519 signature
+        and 15 minute maximum lifetime. The signed UTF-8 statement uses
+        fugue.edge-host-operation/v1. Its keys are action, boot, expires,
+        head, issued, machine, manager (installed SHA-256), node, role,
+        schema and updater. The optional command is canonical base64 of one
+        strict manager operation (observe, stage, plan, apply or resolve)
+        for that machine and role. A signed release is required for stage,
+        plan and apply. Plan and apply also require current withdrawal
+        evidence. Resolve requires signed evidence for the exact transaction.
+        Observe, maintain, inspect-exit and inspect-inputs omit command.
+        Maintain requests an immediate observation and up to five minutes
+        of polling for other operate-edge-host tasks for this push. It cannot
+        extend its own validity, claim cluster work, or authorize a mutation.
+        Subsequent tasks still require their own signatures, expiry and
+        predecessor checks. Inspect-exit
+        is an Edge-only read of the enrolled manager, staged generation,
+        independent API bootstrap, cluster agent, local workloads, storage,
+        TCP and SSH activity. It returns digests, counts, current runtime
+        identity and the first blocking condition with an observation time.
+        It does not stop workloads, authorize a cluster exit or change DNS.
+        The Edge-only actions fence-cluster, inspect-fence and return-cluster
+        omit command. Fence-cluster additionally requires exit, a signed
+        object with the exact agent, workloads, mounts, configuration, management,
+        predecessor, SSH publication (ssh), alternate coverage (coverage) and
+        withdrawal report (report) SHA-256 digests, and observed, selection_gone,
+        dns_expires, advertisement_expires Unix seconds. Observations expire
+        in two minutes. A completed fence receipt records the exclusion
+        before one cold restart. It is not proof that the old runtime exited.
+        Inspect-fence and return-cluster require the exact fence digest (fence).
+        Inspect-fence reports boot, cluster isolation and the actual selected
+        role. Return-cluster requires an inactive and vacant Edge and restores
+        only the retained agent after verifying its original identity.
+        For a projected Edge, inspect-inputs, stage, fence-cluster, inspect-exit
+        bind the same inputs containing API bootstrap IP,
+        private gateway pairing digest, engine, generation, group, public
+        listen address and the qualified archive identity (repository,
+        revision, architecture, archive and manifest SHA-256). Host secrets
+        and file paths are never submitted. The updater returns the exact
+        statement digest and the observed manager result or input hashes.
+        An updater declaring standalone-host can accept only this capability
+        when also advertised. Cluster operations remain fenced, including
+        pending tasks from before retirement.
         reconcile-k3s-agent-memory requires platform-admin, a task claimed
         within 15 minutes, and an updater advertising this capability. Supply
         only node_updater_id as selector and payload.policy_json with schema
@@ -42569,6 +43173,31 @@ components:
           $ref: "#/components/schemas/PlatformConsumerInstance"
         drift:
           type: boolean
+    EdgeHostServingReceiver:
+      type: object
+      additionalProperties: false
+      required: [instance_uid, release_epoch, invocation]
+      properties:
+        instance_uid: {type: string, pattern: '^host-[0-9a-f]{32}$'}
+        release_epoch: {type: string, pattern: '^[0-9a-f]{40}$'}
+        invocation: {type: string, pattern: '^[0-9a-f]{32}$'}
+    EdgeHostServingObservation:
+      type: object
+      additionalProperties: false
+      required: [identity, receiver, traffic_release, release_set, route, tls]
+      properties:
+        identity:
+          $ref: "#/components/schemas/PlatformConsumerIdentityResponse"
+        receiver:
+          $ref: "#/components/schemas/EdgeHostServingReceiver"
+        traffic_release:
+          $ref: "#/components/schemas/TrafficReleaseBinding"
+        release_set:
+          $ref: "#/components/schemas/PlatformArtifact"
+        route:
+          $ref: "#/components/schemas/PlatformConsumerArtifactResponse"
+        tls:
+          $ref: "#/components/schemas/PlatformConsumerArtifactResponse"
     PlatformConsumerIdentityResponse:
       type: object
       additionalProperties: false

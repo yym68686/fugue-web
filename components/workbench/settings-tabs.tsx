@@ -11,6 +11,7 @@ import { ActionButton, callConsole, ConfirmDialog } from "./shared";
 import AppMigrationPanel from "@/components/servers/AppMigrationPanel";
 import { SourceSyncStatus } from './SourceSyncStatus';
 import AppMailPanel from './AppMailPanel';
+import StorageCapacityPanel from './StorageCapacityPanel';
 import GitHubAppPanel from './GitHubAppPanel';
 
 const APP = (id: string) => `/apps/${encodeURIComponent(id)}`;
@@ -150,6 +151,8 @@ export function SettingsTab({
           </ActionButton>
         </div>
       </div>
+
+      {spec.persistent_storage && <StorageCapacityPanel key={app.id} appId={app.id} />}
 
       <section className="panel danger-zone" aria-labelledby="service-actions-title">
         <div className="panel-h">

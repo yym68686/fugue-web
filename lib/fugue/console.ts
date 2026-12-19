@@ -369,7 +369,7 @@ export async function fugueSend<T>(
   method: "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
-  options?: FugueReadOptions & { ifMatch?: string; redirect?: RequestRedirect },
+  options?: FugueReadOptions & { ifMatch?: string; idempotencyKey?: string; redirect?: RequestRedirect },
 ): Promise<T> {
   const url = `${readApiBaseUrl()}${path}`;
   const response = await fetch(url, {
@@ -379,6 +379,7 @@ export async function fugueSend<T>(
       Accept: "application/json",
       ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...(options?.ifMatch ? { "If-Match": options.ifMatch } : {}),
+      ...(options?.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
     cache: "no-store",
@@ -977,7 +978,7 @@ export type AppSpec = {
   command?: string;
   failover?: unknown;
   node_loss?: FugueAPIComponents["schemas"]["AppNodeLossPolicy"];
-  persistent_storage?: unknown;
+  persistent_storage?: FugueAPIComponents["schemas"]["AppPersistentStorageSpec"];
   resources?: FugueAPIComponents["schemas"]["ResourceSpec"];
 };
 
@@ -1230,6 +1231,38 @@ export type RouteAvailability = {
 
 const appPath = (id: string, suffix = "") =>
   `/v1/apps/${encodeURIComponent(id)}${suffix}`;
+
+export function readStorageCapacity(key: string, id: string, query: URLSearchParams) {
+  const path = appPath(id, "/storage/capacity");
+  return fugueGet<FugueAPIComponents["schemas"]["AppStorageCapacity"]>(
+    key, query.size ? `${path}?${query}` : path,
+  );
+}
+
+export async function storageOperationStatus(key: string, appId: string, operationId: string) {
+  const { operation } = await fugueGet<FugueAPIComponents["schemas"]["OperationResponse"]>(
+    key, `/v1/operations/${encodeURIComponent(operationId)}`,
+  );
+  if (operation?.id !== operationId || operation.type !== "app_storage_capacity" || operation.app_id !== appId) {
+    throw new Error("Storage operation receipt does not match this application.");
+  }
+  return { status: operation.status };
+}
+
+export async function applyStorageCapacity(
+  key: string, id: string,
+  input: FugueAPIComponents["schemas"]["StorageCapacityRequest"],
+  ifMatch: string, idempotencyKey: string,
+) {
+  const { operation } = await fugueSend<FugueAPIComponents["schemas"]["OperationResponse"]>(
+    key, "POST", appPath(id, "/storage/capacity"), input,
+    { ifMatch, idempotencyKey, redirect: "error" },
+  );
+  if (!operation?.id || operation.type !== "app_storage_capacity" || operation.app_id !== id) {
+    throw new Error("Storage operation receipt does not match this application.");
+  }
+  return { id: operation.id };
+}
 
 /** Fetch a single app's full detail (spec, status, route, backing services). */
 export async function getConsoleApp(

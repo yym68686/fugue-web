@@ -208,7 +208,8 @@ createServer(async (req, res) => {
       return res.writeHead(400).end('{"error":"Invalid fixture write"}');
     }
   }
-  if (req.method !== "GET") return res.writeHead(405).end('{"error":"Synthetic test data are read-only"}');
+  const syntheticCopy = req.method === "POST" && path === "/v1/apps/fixture-app/storage/capacity";
+  if (req.method !== "GET" && !syntheticCopy) return res.writeHead(405).end('{"error":"Synthetic test data are read-only"}');
   switch (path) {
     case "/v1/auth/context": body = { principal: { scopes, tenant_id: `fixture-tenant-${tenant}`, actor_type: "api_key", actor_id: `fixture-key-${tenant}` } }; break;
     case "/v1/console/gallery": body = { projects: [snapshot] }; break;
@@ -241,8 +242,43 @@ createServer(async (req, res) => {
     case "/v1/backing-services": body = { backing_services: readingServiceInventory ? [{
       ...inventoryDatabase, current_resource_usage: searchParams.get("include_resource_usage") === "true" ? inventoryDatabase.current_resource_usage : undefined,
     }] : platform ? platformDiskServices : [] }; break;
+    case "/v1/apps/fixture-app/storage/capacity": {
+      if (platform || !req.headers.authorization) return res.writeHead(403).end("{}");
+      const limit = 20 * 2 ** 30;
+      const digest = "a".repeat(64);
+      const spec = "b".repeat(64);
+      if (req.method === "POST") {
+        let data = "";
+        for await (const chunk of req) data += chunk;
+        const input = JSON.parse(data);
+        if (req.headers["if-match"] !== `"${spec}"` || !req.headers["idempotency-key"] ||
+            input.plan_digest !== digest || input.expected_binding_revision !== 7 ||
+            input.storage_reservation !== "20Gi" || input.storage_size !== "20Gi" ||
+            !input.allow_replacement || !input.allow_downtime) return res.writeHead(412).end("{}");
+        res.statusCode = 202;
+        body = { operation: { app_id: app.id, type: "app_storage_capacity", id: "fixture-copy" } };
+        break;
+      }
+      const target = { storage_size: searchParams.get("storage_size"), storage_reservation: searchParams.get("storage_reservation") };
+      const blocked = target.storage_size !== "20Gi";
+      body = {
+        volume_id: "fixture-vol", binding_revision: 7, spec_sha256: spec,
+        desired: { storage_size: "20Gi", storage_reservation: "0" },
+        capabilities: { reservation: ["zero", "full"], in_place_reservation: false, in_place_limit_growth: false },
+        effective: { state: "verified", accounting_basis: "project_blocks", effective_reservation_bytes: 0,
+          effective_limit_bytes: limit, used_bytes: 5 * 2 ** 30, shared_available_bytes: 8 * 2 ** 30,
+          inodes_used: 108, inode_limit: 20000, observed_at: new Date().toISOString() },
+        plan: searchParams.size ? {
+          target, digest, action: "replace_volume", executable: !blocked, requires_copy: true,
+          requires_downtime: true, additional_parent_bytes: limit, additional_tenant_budget_bytes: limit,
+          peak_tenant_bytes: limit, retained_bytes: 0, blockers: blocked ? [{ code: "storage_stop_required" }] : [],
+        } : undefined,
+      };
+      break;
+    }
     case "/v1/apps/fixture-app": body = { app: {
       ...app,
+      spec: { ...app.spec, persistent_storage: { storage_size: "20Gi", storage_reservation: "0", mounts: [{ path: "/data" }] } },
       status: {
         ...app.status,
         last_failed_operation: {
@@ -259,6 +295,7 @@ createServer(async (req, res) => {
       status: { phase: "deployed", last_failed_operation: failedResize },
       backing_services: [{ id: failedResize.service_id, name: "Recovered resize database", type: "postgres", status: "active" }],
     } }; break;
+    case "/v1/operations/fixture-copy": body = { operation: { id: "fixture-copy", app_id: app.id, type: "app_storage_capacity", status: "running" } }; break;
     case "/v1/operations": body = { operations: searchParams.get("app_id") === recoveredApp.id && searchParams.get("type") === failedResize.type
       ? [failedResize, {
         ...failedResize, id: "fixture-successful-retry", status: "completed",

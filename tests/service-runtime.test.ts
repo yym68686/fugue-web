@@ -8,7 +8,7 @@ test("service payload preserves readiness, stale evidence and full failure detai
   const now = Date.parse("2026-09-09T12:00:00Z");
   const app: ConsoleApp = {
     id: "app", name: "service",
-    spec: { replicas: 2, ports: [8080], ssh: { enabled: true }, persistent_storage: { mounts: [{ seed_content: "unused configuration" }] } },
+    spec: { replicas: 2, ports: [8080], ssh: { enabled: true }, persistent_storage: { mounts: [{ path: "/data/config", seed_content: "unused configuration" }] } },
     status: { phase: "deployed" },
     stored_status: { phase: "deployed", last_failed_operation: { id: "old-failure", type: "deploy", error_message: "complete diagnostic details" } },
     observed_status: {

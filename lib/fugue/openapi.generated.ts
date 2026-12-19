@@ -128,6 +128,21 @@ export interface paths {
      */
     get: operations["getEdgeQualityRank"];
   };
+  "/v1/edge/nodes/{edge_id}/host-serving": {
+    /**
+     * Read the verified serving release for a selected standalone Edge
+     * @description Requires the exact node's bearer credential and a current selection
+     * independently reported by the enrolled host updater after a fenced boot.
+     * Query credentials and Pod identities are not accepted. The control plane
+     * verifies the signed release, route and TLS artifacts before returning them
+     * over the authenticated bootstrap channel. No signing key is exported.
+     * The two-minute credential only permits serving assignment rechecks and
+     * trusted heartbeats from this incarnation. The host must still verify the
+     * applied signed group bundle, durable state and listener. This request
+     * neither changes selection nor records a successful observation.
+     */
+    post: operations["beginEdgeHostServingObservation"];
+  };
   "/v1/edge/nodes/{edge_id}/desired-state": {
     /** Get Edge Node Desired State */
     get: operations["getEdgeNodeDesiredState"];
@@ -198,6 +213,17 @@ export interface paths {
   "/v1/edge/nodes/{edge_id}/token": {
     /** Create Edge Node Token */
     post: operations["createEdgeNodeToken"];
+  };
+  "/v1/edge/transfer-receipts": {
+    /**
+     * Record cumulative forwarding observations from one Edge
+     * @description Node-scoped Edge credential required. At most 512 KiB per batch, one
+     * snapshot per transaction. The control plane atomically retains the
+     * latest non-conflicting sequence for each node and transaction. An
+     * acknowledgement covers the exact request bytes. Observations are
+     * provisional and never establish client delivery or a billable charge.
+     */
+    post: operations["recordEdgeTransferReceipts"];
   };
   "/v1/edge/network-observation": {
     /**
@@ -1740,6 +1766,12 @@ export interface paths {
     /** Get App Rollout Timeline */
     get: operations["getAppRolloutTimeline"];
   };
+  "/v1/apps/{id}/storage/capacity": {
+    /** Read current persistent capacity or preview a change without allocating space */
+    get: operations["getAppStorageCapacity"];
+    /** Apply a reviewed capacity plan for an application-owned volume */
+    post: operations["executeAppStorageCapacity"];
+  };
   "/v1/apps/{id}/storage/unmount": {
     /** Preview removal of exactly one persistent storage mount */
     get: operations["planAppStorageUnmount"];
@@ -2208,6 +2240,10 @@ export interface paths {
     /** Node Updater Report Image Cache Inventory */
     post: operations["nodeUpdaterReportImageCacheInventory"];
   };
+  "/v1/node-updater/storage-capacity": {
+    /** Replace one enrolled storage observation from its authorized updater */
+    post: operations["nodeUpdaterReportStorageCapacity"];
+  };
   "/v1/node-updater/localpv/inventory": {
     /** Node Updater Report LVM LocalPV Inventory */
     post: operations["nodeUpdaterReportLocalPVInventory"];
@@ -2476,6 +2512,19 @@ export interface paths {
   "/v1/apps/{id}/backups/runs": {
     /** Create App Backup Run */
     post: operations["createAppBackupRun"];
+  };
+  "/v1/admin/storage/capacity-pools/{id}/release": {
+    /**
+     * Settle one retained generation after independent cleanup and fresh node inventory
+     * @description Never deletes data. Requires platform administrator confirmation of completed cleanup, no remaining volume, writer, snapshot or credential reference and an exact match to the retained identity.
+     */
+    post: operations["adminConfirmStorageRelease"];
+  };
+  "/v1/admin/storage/capacity-pools/{id}": {
+    /** Inspect a single tenant pilot pool and its node evidence as platform admin */
+    get: operations["adminGetStorageCapacityPool"];
+    /** Enroll a prepared tenant pool or change its rollout gates with revision checking */
+    put: operations["adminConfigureStorageCapacityPool"];
   };
   "/v1/admin/storage": {
     /**
@@ -6454,6 +6503,32 @@ export interface components {
       memory_allocatable_bytes: number;
       pressure: ("MemoryPressure" | "DiskPressure" | "PIDPressure")[];
     };
+    EdgeTransferBatch: {
+      edge_group_id: string;
+      receipts: components["schemas"]["EdgeTransferReceipt"][];
+    };
+    EdgeTransferReceipt: {
+      transaction: string;
+      /** Format: int64 */
+      sequence: number;
+      node: string;
+      tenant: string;
+      application: string;
+      release: string;
+      generation: string;
+      endpoint: string;
+      /** Format: date-time */
+      started: string;
+      /** Format: date-time */
+      updated: string;
+      /** @enum {string} */
+      phase: "pending" | "withdrawn" | "uploaded" | "progress" | "ok" | "abort";
+      http_status?: number;
+      /** Format: int64 */
+      request_forwarded: number;
+      /** Format: int64 */
+      response_forwarded: number;
+    };
     EdgePublicNetworkObservationRequest: {
       /** @enum {string} */
       schema: "fugue.public-front-network/v1";
@@ -7556,7 +7631,215 @@ export interface components {
       path: string;
       seed_content: string;
     };
+    /** @description Optional guaranteed total capacity, including existing data. The string "0" selects shared capacity. An equal limit and reservation selects full backing. Partial guarantees require a capable backend. Omission preserves existing intent, including legacy unverified volumes. Explicit changes to existing reservations require the storage capacity action. */
+    StorageReservation: string;
+    StorageCapacitySpec: {
+      storage_size: string;
+      storage_reservation?: components["schemas"]["StorageReservation"];
+    };
+    StorageCapacityBlocker: {
+      code: string;
+      reason: string;
+      retry_owner: string;
+      next_action: string;
+      retryable: boolean;
+      /** Format: date-time */
+      observed_at?: string;
+      /** Format: int64 */
+      needed_bytes?: number;
+      /** Format: int64 */
+      available_bytes?: number;
+    };
+    StorageCapacityEffective: {
+      state: string;
+      accounting_basis: string;
+      /** Format: int64 */
+      effective_limit_bytes?: number;
+      /** Format: int64 */
+      effective_reservation_bytes?: number;
+      /** Format: int64 */
+      used_bytes?: number;
+      /** Format: int64 */
+      filesystem_capacity_bytes?: number;
+      /** Format: int64 */
+      shared_available_bytes?: number;
+      /** Format: int64 */
+      allocation_unit_bytes?: number;
+      /** Format: int64 */
+      allocated_bytes?: number;
+      /** Format: int64 */
+      inodes_used?: number;
+      /** Format: int64 */
+      inode_limit?: number;
+      /** Format: date-time */
+      observed_at?: string;
+      source?: string;
+    };
+    StorageCapacityCapabilities: {
+      reservation: string[];
+      in_place_reservation: boolean;
+      in_place_limit_growth: boolean;
+    };
+    StorageCapacityPlan: {
+      digest: string;
+      action: string;
+      target: components["schemas"]["StorageCapacitySpec"];
+      /** Format: int64 */
+      additional_parent_bytes: number;
+      /** Format: int64 */
+      additional_tenant_budget_bytes: number;
+      /** Format: int64 */
+      logical_delta_bytes?: number;
+      /** Format: int64 */
+      retained_bytes?: number;
+      /** Format: int64 */
+      peak_tenant_bytes?: number;
+      fee_change?: boolean;
+      retention_policy?: string;
+      copy_space_guaranteed?: boolean;
+      requires_downtime: boolean;
+      requires_copy: boolean;
+      executable: boolean;
+      blockers?: components["schemas"]["StorageCapacityBlocker"][];
+    };
+    AppStorageCapacity: {
+      volume_id: string;
+      spec_sha256: string;
+      storage_class_name?: string;
+      mode?: string;
+      /** Format: int64 */
+      binding_revision: number;
+      desired: components["schemas"]["StorageCapacitySpec"];
+      pending?: components["schemas"]["StorageCapacitySpec"];
+      effective: components["schemas"]["StorageCapacityEffective"];
+      capabilities: components["schemas"]["StorageCapacityCapabilities"];
+      plan?: components["schemas"]["StorageCapacityPlan"];
+    };
+    StorageCapacityRequest: {
+      storage_size?: string;
+      storage_reservation?: components["schemas"]["StorageReservation"];
+      /** Format: int64 */
+      expected_binding_revision: number;
+      plan_digest: string;
+      allow_downtime?: boolean;
+      allow_replacement?: boolean;
+    };
+    StoragePoolPolicy: {
+      tenant_id: string;
+      node_name: string;
+      node_uid: string;
+      runtime_id: string;
+      updater_id: string;
+      filesystem_uuid: string;
+      vg_uuid: string;
+      /** Format: int64 */
+      elastic_bytes: number;
+      /** Format: int64 */
+      logical_bytes: number;
+      /** Format: int64 */
+      max_volumes: number;
+      /** Format: int64 */
+      inode_limit: number;
+      /** Format: int64 */
+      revision: number;
+      enabled: boolean;
+      default_elastic: boolean;
+      allow_replacement: boolean;
+    };
+    StorageVolumeObservation: {
+      pvc_uid: string;
+      backend_id: string;
+      kind: string;
+      /** Format: int64 */
+      limit_bytes: number;
+      /** Format: int64 */
+      allocated_bytes: number;
+      /** Format: int64 */
+      used_bytes?: number;
+      /** Format: int64 */
+      project_id?: number;
+      /** Format: int64 */
+      inode_limit?: number;
+      /** Format: int64 */
+      inodes_used?: number;
+      /** Format: int64 */
+      filesystem_capacity_bytes?: number;
+    };
+    StoragePoolObservation: {
+      node_uid: string;
+      filesystem_uuid: string;
+      vg_uuid: string;
+      /** Format: date-time */
+      observed_at: string;
+      /** Format: int64 */
+      filesystem_bytes: number;
+      /** Format: int64 */
+      available_bytes: number;
+      /** Format: int64 */
+      total_inodes: number;
+      /** Format: int64 */
+      free_inodes: number;
+      /** Format: int64 */
+      vg_bytes: number;
+      /** Format: int64 */
+      vg_free_bytes: number;
+      /** Format: int64 */
+      extent_bytes: number;
+      quota_enforced: boolean;
+      thick_verified: boolean;
+      inventory_complete: boolean;
+      /** Format: int64 */
+      elastic_device_bytes: number;
+      volumes: components["schemas"]["StorageVolumeObservation"][];
+    };
+    StoragePoolStatus: {
+      policy: components["schemas"]["StoragePoolPolicy"];
+      observation?: components["schemas"]["StoragePoolObservation"];
+      /** Format: int64 */
+      logical_used_bytes: number;
+      /** Format: int64 */
+      physical_holds_bytes: number;
+      /** Format: int64 */
+      reserved_bytes: number;
+      bindings: components["schemas"]["StorageBindingSummary"][];
+    };
+    StorageReleaseConfirmation: {
+      volume_id: string;
+      /** Format: int64 */
+      generation: number;
+      claim_name: string;
+      pvc_uid?: string;
+      pv_uid?: string;
+      backend_id?: string;
+      /** Format: int64 */
+      project_id?: number;
+      cleanup_verified: boolean;
+      evidence_reference: string;
+    };
+    StorageBindingSummary: {
+      app_id: string;
+      volume_id: string;
+      state: string;
+      pvc_uid?: string;
+      pv_uid?: string;
+      backend_id?: string;
+      /** Format: int64 */
+      project_id?: number;
+      /** Format: int64 */
+      policy_revision?: number;
+      /** Format: date-time */
+      retained_at?: string;
+      operation_id?: string;
+      claim_name?: string;
+      /** Format: int64 */
+      generation: number;
+      /** Format: int64 */
+      limit_bytes: number;
+      /** Format: int64 */
+      reservation_bytes: number;
+    };
     ServicePersistentStorageOverride: {
+      storage_reservation?: components["schemas"]["StorageReservation"];
       storage_size?: string;
     };
     ServicePersistentStorageOverrideMap: {
@@ -7571,6 +7854,7 @@ export interface components {
       /** @enum {string} */
       mode?: "dedicated_pvc" | "movable_rwo";
       storage_path?: string;
+      storage_reservation?: components["schemas"]["StorageReservation"];
       /** @description Requested PVC allocation. When updating an existing app through PATCH, deploy, or source upload, an explicit reduction is rejected with HTTP 400; omission preserves the current requested size. Kubernetes PVCs cannot be shrunk in place. */
       storage_size?: string;
       /** @description Explicit Kubernetes StorageClass. When creating an app or first enabling an app-owned RWO volume through deploy, omission uses the platform's configured app storage class. Updates preserve an existing volume's class (including a legacy omitted class). An explicit claim_name keeps its existing binding and does not receive a default class. */
@@ -11375,6 +11659,7 @@ export interface components {
       token: string;
     };
     NodeUpdaterHeartbeatRequest: {
+      /** @description A standalone-host heartbeat includes fugue.io/host-boot-id (the current Linux boot UUID) and fugue.io/host-fence (SHA-256 of the local cluster exclusion record). These are observations, not authority to change runtime ownership. */
       labels?: {
         [key: string]: string;
       };
@@ -11442,6 +11727,86 @@ export interface components {
      * instances_per_container, base_instances, headroom_percent, min_watches,
      * max_watches, watches_per_container, and warning_percent. Values are
      * bounded and unknown fields rejected. No service restart is required.
+     * reconcile-edge-host requires platform-admin, only node_updater_id
+     * as selector and an updater advertising this capability. The payload
+     * contains exactly statement (canonical base64 of a UTF-8 JSON
+     * fugue.edge-host-command/v1) and signature (lowercase hexadecimal
+     * Ed25519 over the decoded statement). The signed command is valid
+     * for at most 15 minutes and binds action, machine, node, updater,
+     * Linux boot, architecture, main revision, source revision, the
+     * archive and manifest SHA-256 digests and, for enrollment, the
+     * manager and its exact predecessor. An absent predecessor permits
+     * first enrollment only. A SHA-256 predecessor permits replacement
+     * of that manager under unchanged machine identity and issuer, before
+     * either role is selected or cluster ownership is relinquished.
+     * Inspect does not install. Enroll stages only the manager and trust.
+     * Neither operation changes service ownership or traffic selection.
+     * prepare-edge-host uses the same signing and targeting rules and
+     * requires a cluster-mode registered updater. Its statement selects
+     * check-role or prepare-role, one role (edge or dns), budget (a positive
+     * integer MemoryMax in bytes) and the SHA-256 of the already installed
+     * manager as predecessor. It verifies the signed, architecture-specific
+     * package, unit and identity. Preparation provisions only a locked
+     * per-role account, a disabled unit with its memory ceiling and local
+     * staging inputs. No restart, implicit role selection, resource
+     * reservation, billing change or cluster exit is authorized.
+     * pair-edge-gateway uses the same admin, caller, boot, signature,
+     * and lifetime checks for a registered cluster updater. Its canonical
+     * statement (fugue.edge-gateway-command/v1) binds the main revision,
+     * node, machine, boot and updater IDs, issue and expiry seconds, and
+     * one immutable pairing. Pairing includes a positive generation,
+     * group, sender and receiver node IDs, and their individual private
+     * addresses and port. create-identity creates only a local private
+     * TLS identity and returns its public certificate, plus the public
+     * projection key for the receiver. bind-peer additionally requires
+     * the local identity digest, the peer certificate (base64 DER), and
+     * the receiver projection key (hex Ed25519). It stages authenticated
+     * files only. Results contain the statement digest and public facts.
+     * No private key, executable input, path, restart, resource change,
+     * port assignment or traffic selection is accepted by these actions.
+     * operate-edge-host requires the same platform-admin, single updater
+     * selector, bound machine, Linux boot, main revision, Ed25519 signature
+     * and 15 minute maximum lifetime. The signed UTF-8 statement uses
+     * fugue.edge-host-operation/v1. Its keys are action, boot, expires,
+     * head, issued, machine, manager (installed SHA-256), node, role,
+     * schema and updater. The optional command is canonical base64 of one
+     * strict manager operation (observe, stage, plan, apply or resolve)
+     * for that machine and role. A signed release is required for stage,
+     * plan and apply. Plan and apply also require current withdrawal
+     * evidence. Resolve requires signed evidence for the exact transaction.
+     * Observe, maintain, inspect-exit and inspect-inputs omit command.
+     * Maintain requests an immediate observation and up to five minutes
+     * of polling for other operate-edge-host tasks for this push. It cannot
+     * extend its own validity, claim cluster work, or authorize a mutation.
+     * Subsequent tasks still require their own signatures, expiry and
+     * predecessor checks. Inspect-exit
+     * is an Edge-only read of the enrolled manager, staged generation,
+     * independent API bootstrap, cluster agent, local workloads, storage,
+     * TCP and SSH activity. It returns digests, counts, current runtime
+     * identity and the first blocking condition with an observation time.
+     * It does not stop workloads, authorize a cluster exit or change DNS.
+     * The Edge-only actions fence-cluster, inspect-fence and return-cluster
+     * omit command. Fence-cluster additionally requires exit, a signed
+     * object with the exact agent, workloads, mounts, configuration, management,
+     * predecessor, SSH publication (ssh), alternate coverage (coverage) and
+     * withdrawal report (report) SHA-256 digests, and observed, selection_gone,
+     * dns_expires, advertisement_expires Unix seconds. Observations expire
+     * in two minutes. A completed fence receipt records the exclusion
+     * before one cold restart. It is not proof that the old runtime exited.
+     * Inspect-fence and return-cluster require the exact fence digest (fence).
+     * Inspect-fence reports boot, cluster isolation and the actual selected
+     * role. Return-cluster requires an inactive and vacant Edge and restores
+     * only the retained agent after verifying its original identity.
+     * For a projected Edge, inspect-inputs, stage, fence-cluster, inspect-exit
+     * bind the same inputs containing API bootstrap IP,
+     * private gateway pairing digest, engine, generation, group, public
+     * listen address and the qualified archive identity (repository,
+     * revision, architecture, archive and manifest SHA-256). Host secrets
+     * and file paths are never submitted. The updater returns the exact
+     * statement digest and the observed manager result or input hashes.
+     * An updater declaring standalone-host can accept only this capability
+     * when also advertised. Cluster operations remain fenced, including
+     * pending tasks from before retirement.
      * reconcile-k3s-agent-memory requires platform-admin, a task claimed
      * within 15 minutes, and an updater advertising this capability. Supply
      * only node_updater_id as selector and payload.policy_json with schema
@@ -16675,6 +17040,19 @@ export interface components {
       consumer: components["schemas"]["PlatformConsumerInstance"];
       drift: boolean;
     };
+    EdgeHostServingReceiver: {
+      instance_uid: string;
+      release_epoch: string;
+      invocation: string;
+    };
+    EdgeHostServingObservation: {
+      identity: components["schemas"]["PlatformConsumerIdentityResponse"];
+      receiver: components["schemas"]["EdgeHostServingReceiver"];
+      traffic_release: components["schemas"]["TrafficReleaseBinding"];
+      release_set: components["schemas"]["PlatformArtifact"];
+      route: components["schemas"]["PlatformConsumerArtifactResponse"];
+      tls: components["schemas"]["PlatformConsumerArtifactResponse"];
+    };
     PlatformConsumerIdentityResponse: {
       token: string;
       /** Format: date-time */
@@ -17703,6 +18081,43 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
+  /**
+   * Read the verified serving release for a selected standalone Edge
+   * @description Requires the exact node's bearer credential and a current selection
+   * independently reported by the enrolled host updater after a fenced boot.
+   * Query credentials and Pod identities are not accepted. The control plane
+   * verifies the signed release, route and TLS artifacts before returning them
+   * over the authenticated bootstrap channel. No signing key is exported.
+   * The two-minute credential only permits serving assignment rechecks and
+   * trusted heartbeats from this incarnation. The host must still verify the
+   * applied signed group bundle, durable state and listener. This request
+   * neither changes selection nor records a successful observation.
+   */
+  beginEdgeHostServingObservation: {
+    parameters: {
+      path: {
+        edge_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EdgeHostServingReceiver"];
+      };
+    };
+    responses: {
+      /** @description Selected and verified release for this serving observation */
+      200: {
+        content: {
+          "application/json": components["schemas"]["EdgeHostServingObservation"];
+        };
+      };
+      400: components["responses"]["ErrorResponse"];
+      403: components["responses"]["ErrorResponse"];
+      409: components["responses"]["ErrorResponse"];
+      503: components["responses"]["ErrorResponse"];
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
   /** Get Edge Node Desired State */
   getEdgeNodeDesiredState: {
     parameters: {
@@ -18019,6 +18434,38 @@ export interface operations {
       201: {
         content: {
           "application/json": components["schemas"]["CreateEdgeNodeTokenResponse"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Record cumulative forwarding observations from one Edge
+   * @description Node-scoped Edge credential required. At most 512 KiB per batch, one
+   * snapshot per transaction. The control plane atomically retains the
+   * latest non-conflicting sequence for each node and transaction. An
+   * acknowledgement covers the exact request bytes. Observations are
+   * provisional and never establish client delivery or a billable charge.
+   */
+  recordEdgeTransferReceipts: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EdgeTransferBatch"];
+      };
+    };
+    responses: {
+      /** @description All observations were durably recorded or already covered. */
+      200: {
+        content: {
+          "application/json": {
+            sha256: string;
+          };
+        };
+      };
+      /** @description Inconsistent observation. The entire batch remains unacknowledged. */
+      409: {
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
         };
       };
       default: components["responses"]["ErrorResponse"];
@@ -24976,6 +25423,63 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
+  /** Read current persistent capacity or preview a change without allocating space */
+  getAppStorageCapacity: {
+    parameters: {
+      query?: {
+        storage_size?: string;
+        storage_reservation?: components["schemas"]["StorageReservation"];
+      };
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        headers: {
+          ETag?: string;
+        };
+        content: {
+          "application/json": components["schemas"]["AppStorageCapacity"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Apply a reviewed capacity plan for an application-owned volume */
+  executeAppStorageCapacity: {
+    parameters: {
+      header: {
+        /** @description Quoted current app specification hash returned by the preview. */
+        "If-Match": string;
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StorageCapacityRequest"];
+      };
+    };
+    responses: {
+      /** @description Guarded capacity operation accepted. Only observed capacity is effective. */
+      202: {
+        content: {
+          "application/json": components["schemas"]["OperationResponse"];
+        };
+      };
+      400: components["responses"]["ErrorResponse"];
+      403: components["responses"]["ErrorResponse"];
+      409: components["responses"]["ErrorResponse"];
+      412: components["responses"]["ErrorResponse"];
+      422: components["responses"]["ErrorResponse"];
+      503: components["responses"]["ErrorResponse"];
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
   /** Preview removal of exactly one persistent storage mount */
   planAppStorageUnmount: {
     parameters: {
@@ -27150,6 +27654,23 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
+  /** Replace one enrolled storage observation from its authorized updater */
+  nodeUpdaterReportStorageCapacity: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StoragePoolObservation"];
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StoragePoolObservation"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
   /** Node Updater Report LVM LocalPV Inventory */
   nodeUpdaterReportLocalPVInventory: {
     requestBody: {
@@ -28312,6 +28833,70 @@ export interface operations {
       409: {
         content: {
           "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Settle one retained generation after independent cleanup and fresh node inventory
+   * @description Never deletes data. Requires platform administrator confirmation of completed cleanup, no remaining volume, writer, snapshot or credential reference and an exact match to the retained identity.
+   */
+  adminConfirmStorageRelease: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StorageReleaseConfirmation"];
+      };
+    };
+    responses: {
+      /** @description Ledger after verified release */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StoragePoolStatus"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Inspect a single tenant pilot pool and its node evidence as platform admin */
+  adminGetStorageCapacityPool: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StoragePoolStatus"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Enroll a prepared tenant pool or change its rollout gates with revision checking */
+  adminConfigureStorageCapacityPool: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StoragePoolPolicy"];
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StoragePoolStatus"];
         };
       };
       default: components["responses"]["ErrorResponse"];

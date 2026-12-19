@@ -144,6 +144,42 @@ test("filesystem reads recover from a transient outage without switching replica
   await noPageOverflow(page);
 });
 
+test("storage preview binds confirmation to an explicit stopped-volume plan", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await signIn(page, false, "zh-CN", "light");
+  await page.goto("/projects/fixture-project?service=fixture-app");
+  await page.getByRole("tab", { name: "设置", exact: true }).click();
+  const panel = page.getByRole("region", { name: "持久存储" });
+  await expect(panel).toContainText("5.0 GiB / 20.0 GiB");
+  await expect(panel).toContainText("108 / 20000");
+  await expect(panel).toContainText("8.0 GiB");
+  await panel.getByLabel("保留方式").selectOption("full");
+  await panel.getByLabel("新上限").fill("24Gi");
+  await panel.getByRole("button", { name: "预览容量变更" }).click();
+  await expect(panel).toContainText("请暂停应用");
+  await expect(panel.getByRole("button", { name: "核对换卷计划" })).toHaveCount(0);
+  await panel.getByLabel("新上限").fill("20Gi");
+  await panel.getByRole("button", { name: "预览容量变更" }).click();
+  await expect(panel).toContainText("20Gi / 20Gi");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await noPageOverflow(page);
+  await panel.getByRole("button", { name: "核对换卷计划" }).click();
+  await page.getByRole("button", { name: "同意停机并换卷" }).click();
+  await expect(panel).toContainText("fixture-copy");
+  await expect(panel).toContainText("执行中");
+  await expect(panel.getByRole("button", { name: "预览容量变更" })).toHaveCount(0);
+  await page.route("**/api/console/apps/fixture-app/storage/capacity", route => route.fulfill({
+    json: { ok: true, result: {
+      desired: { storage_size: "20Gi" }, effective: { state: "legacy_unverified", accounting_basis: "unknown" },
+      capabilities: { reservation: [] },
+    } },
+  }));
+  await panel.getByRole("button", { name: "刷新", exact: true }).click();
+  await expect(panel).toContainText("— / —");
+  await expect(panel).toContainText("沿用原分配");
+  await expect(panel).not.toContainText("0 B");
+});
+
 test("refreshing the Files tab starts a fresh read after retry is exhausted", async ({ page }) => {
   test.skip(!hasFixture, "Requires the local visual fixture");
   await signIn(page, false, "en", "light");
