@@ -6,7 +6,8 @@ export async function GET(request: Request, context: RouteContextWithParams<"id"
   const id = await readRouteParam(context, "id");
   const query = new URL(request.url).searchParams;
   for (const field of query.keys()) {
-    if (!["storage_size", "storage_reservation"].includes(field) || query.getAll(field).length !== 1) {
+    const allowed = field === "view" ? query.get(field) === "allocation" : ["storage_size", "storage_reservation"].includes(field);
+    if (!allowed || query.getAll(field).length !== 1) {
       return jsonError(400, "Invalid capacity query.");
     }
   }

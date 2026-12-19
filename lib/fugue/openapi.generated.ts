@@ -1769,7 +1769,10 @@ export interface paths {
   "/v1/apps/{id}/storage/capacity": {
     /** Read current persistent capacity or preview a change without allocating space */
     get: operations["getAppStorageCapacity"];
-    /** Apply a reviewed capacity plan for an application-owned volume */
+    /**
+     * Apply a reviewed capacity plan for an application-owned volume
+     * @description Requires app.deploy. A new or increased full reservation also requires runtime.reserve or platform administration. Workload identities cannot execute this action.
+     */
     post: operations["executeAppStorageCapacity"];
   };
   "/v1/apps/{id}/storage/unmount": {
@@ -2512,6 +2515,34 @@ export interface paths {
   "/v1/apps/{id}/backups/runs": {
     /** Create App Backup Run */
     post: operations["createAppBackupRun"];
+  };
+  "/v1/admin/storage/node-pools": {
+    /** List device candidates and approved pools without volume data */
+    get: operations["adminListStorageNodePools"];
+  };
+  "/v1/admin/storage/node-pools/{id}": {
+    /** Inspect a node pool and its last complete physical snapshot */
+    get: operations["adminGetStorageNodePool"];
+    /** Approve or drain a discovered device by fingerprint and revision without modifying the device */
+    put: operations["adminUpdateStorageNodePool"];
+  };
+  "/v1/admin/storage/policies/{runtime_id}": {
+    /** Inspect the runtime storage policy and current rollout */
+    get: operations["adminGetStoragePolicy"];
+    /** Preview or apply a reviewed runtime policy by revision and review digest */
+    put: operations["adminUpdateStoragePolicy"];
+  };
+  "/v1/admin/storage/tenants/{tenant_id}/capacity": {
+    /** Read the tenant ledger including retained and pending generations */
+    get: operations["adminGetTenantStorageCapacity"];
+  };
+  "/v1/admin/storage/volumes/{volume_id}/generations/{generation}/release": {
+    /** Settle one retained generation from independent clearance and complete later evidence without deleting data */
+    post: operations["adminReleaseNodeStorageVolume"];
+  };
+  "/v1/node-updater/storage-inventories": {
+    /** Publish a bounded shard of a complete device inventory from its enrolled platform updater */
+    post: operations["nodeUpdaterStorageInventory"];
   };
   "/v1/admin/storage/capacity-pools/{id}/release": {
     /**
@@ -7631,7 +7662,7 @@ export interface components {
       path: string;
       seed_content: string;
     };
-    /** @description Optional guaranteed total capacity, including existing data. The string "0" selects shared capacity. An equal limit and reservation selects full backing. Partial guarantees require a capable backend. Omission preserves existing intent, including legacy unverified volumes. Explicit changes to existing reservations require the storage capacity action. */
+    /** @description Optional guaranteed total capacity, including existing data. The string "0" selects shared capacity. An equal limit and reservation selects full backing. Partial guarantees require a capable backend. Omission preserves existing intent, including legacy unverified volumes. Explicit changes to existing reservations require the storage capacity action. Creating or increasing a full reservation requires runtime.reserve or platform administration. Child workloads cannot reserve dedicated capacity. */
     StorageReservation: string;
     StorageCapacitySpec: {
       storage_size: string;
@@ -7650,6 +7681,207 @@ export interface components {
       /** Format: int64 */
       available_bytes?: number;
     };
+    StorageAllocationPolicy: {
+      source: string;
+      mode: string;
+    };
+    StorageBudget: {
+      /** Format: int64 */
+      limit_bytes: number;
+      /** Format: int64 */
+      used_or_reserved_bytes?: number;
+      /** Format: int64 */
+      authorized_bytes: number;
+      /** Format: int64 */
+      available_to_authorize_bytes: number;
+      /** Format: int64 */
+      unknown_volumes: number;
+    };
+    StorageBudgetProjection: {
+      /** Format: int64 */
+      before_bytes: number;
+      /** Format: int64 */
+      peak_bytes: number;
+      /** Format: int64 */
+      after_release_bytes: number;
+      /** Format: int64 */
+      shortfall_bytes: number;
+      /** Format: int64 */
+      retained_generations: number;
+    };
+    StorageRuntimePolicy: {
+      runtime_id: string;
+      /** Format: int64 */
+      revision: number;
+      /** @enum {string} */
+      stage: "disabled" | "observe" | "explicit" | "default";
+      /** Format: int64 */
+      rollout_percent: number;
+      /** @enum {string} */
+      contract_eligibility: "legacy" | "shared_ceiling";
+      /** @enum {string} */
+      default_mode: "elastic";
+      allow_full_reservation: boolean;
+      allow_replacement: boolean;
+      freeze_new_allocations: boolean;
+      /** Format: int64 */
+      startup_bytes: number;
+      /** Format: int64 */
+      window_bytes: number;
+      /** Format: int64 */
+      trigger_bytes: number;
+      /** Format: int64 */
+      logical_bytes: number;
+      excluded_tenants?: string[];
+      required_node_capabilities?: string[];
+    };
+    StoragePolicyUpdate: {
+      policy: components["schemas"]["StorageRuntimePolicy"];
+      preview: boolean;
+      review_digest?: string;
+    };
+    StoragePolicyReview: {
+      current: components["schemas"]["StorageRuntimePolicy"];
+      proposed?: components["schemas"]["StorageRuntimePolicy"];
+      review_digest?: string;
+      /** Format: int64 */
+      eligible_tenants: number;
+      /** Format: int64 */
+      changed_tenants: number;
+      /** Format: int64 */
+      ready_pools: number;
+    };
+    StorageDevice: {
+      runtime_id: string;
+      cluster_id: string;
+      node_name: string;
+      node_uid: string;
+      node_epoch: string;
+      pv_uuids: string[];
+      vg_uuid: string;
+      lv_uuid: string;
+      filesystem_uuid: string;
+      device_number: string;
+      driver_version: string;
+      capabilities: string[];
+    };
+    StoragePoolLimits: {
+      /** Format: int64 */
+      logical_bytes: number;
+      /** Format: int64 */
+      max_volumes: number;
+      /** Format: int64 */
+      inode_limit: number;
+      /** Format: int64 */
+      elastic_device_bytes: number;
+    };
+    StoragePoolUpdate: {
+      /** Format: int64 */
+      expected_revision: number;
+      /** @enum {string} */
+      state: "verifying" | "ready" | "draining" | "quarantined" | "retired";
+      device_digest: string;
+      limits: components["schemas"]["StoragePoolLimits"];
+      evidence_reference: string;
+    };
+    StorageNodePool: {
+      pool_id: string;
+      domain_id: string;
+      updater_id: string;
+      device: components["schemas"]["StorageDevice"];
+      device_digest: string;
+      state: string;
+      /** Format: int64 */
+      revision: number;
+      /** Format: int64 */
+      allocation_revision: number;
+      limits: components["schemas"]["StoragePoolLimits"];
+      snapshot?: components["schemas"]["StoragePoolObservation"];
+      /** Format: int64 */
+      sequence: number;
+      shared_pressure: string;
+      /** Format: int64 */
+      logical_used_bytes: number;
+      /** Format: int64 */
+      volume_count: number;
+      /** Format: int64 */
+      physical_holds_bytes: number;
+      /** Format: int64 */
+      reserved_bytes: number;
+      blockers?: components["schemas"]["StorageCapacityBlocker"][];
+    };
+    StoragePoolPage: {
+      items: components["schemas"]["StorageNodePool"][];
+      next_cursor?: string;
+    };
+    StorageNodeBinding: {
+      binding: components["schemas"]["StorageBindingSummary"];
+      runtime_id: string;
+      domain_id?: string;
+      pool_id?: string;
+      node_epoch?: string;
+      storage_class_name: string;
+      policy_source: string;
+      /** Format: int64 */
+      grant_revision: number;
+      /** Format: int64 */
+      confirmed_bytes?: number;
+      /** Format: int64 */
+      target_bytes?: number;
+      /** Format: int64 */
+      acknowledged_revision: number;
+      /** Format: int64 */
+      used_bytes?: number;
+    };
+    StorageTenantCapacity: {
+      tenant_id: string;
+      budget: components["schemas"]["StorageBudget"];
+      /** Format: int64 */
+      legacy_bytes: number;
+      /** Format: int64 */
+      recovery_bytes: number;
+      bindings: components["schemas"]["StorageNodeBinding"][];
+    };
+    StorageReleaseNodeVolume: {
+      tenant_id: string;
+      domain_id: string;
+      node_epoch: string;
+      /** Format: date-time */
+      cleanup_at: string;
+      confirmation: components["schemas"]["StorageReleaseConfirmation"];
+    };
+    StorageInventoryPart: {
+      /** Format: int64 */
+      schema_version: number;
+      device: components["schemas"]["StorageDevice"];
+      domain_id?: string;
+      /** Format: int64 */
+      sequence: number;
+      /** Format: int64 */
+      allocation_revision: number;
+      /** Format: int64 */
+      part_index: number;
+      /** Format: int64 */
+      part_count: number;
+      /** Format: int64 */
+      record_count: number;
+      digest: string;
+      snapshot: components["schemas"]["StoragePoolObservation"];
+      grant_revisions: {
+        [key: string]: number;
+      };
+      cleared_project_ids: number[];
+    };
+    StorageInventoryReceipt: {
+      domain_id: string;
+      pool_id: string;
+      /** Format: int64 */
+      allocation_revision: number;
+      /** Format: int64 */
+      published_sequence: number;
+      missing_parts: number[];
+      state: string;
+    };
     StorageCapacityEffective: {
       state: string;
       accounting_basis: string;
@@ -7661,6 +7893,18 @@ export interface components {
       used_bytes?: number;
       /** Format: int64 */
       filesystem_capacity_bytes?: number;
+      /**
+       * Format: int64
+       * @description Confirmed project headroom only. Shared space can run out sooner.
+       */
+      write_headroom_bytes?: number;
+      /**
+       * Format: int64
+       * @description A requested project hard limit awaiting verified kernel evidence. Never treat it as already available.
+       */
+      pending_write_limit_bytes?: number;
+      /** @enum {string} */
+      shared_pressure?: "normal" | "warning" | "blocked" | "unknown";
       /** Format: int64 */
       shared_available_bytes?: number;
       /** Format: int64 */
@@ -7692,6 +7936,7 @@ export interface components {
       logical_delta_bytes?: number;
       /** Format: int64 */
       retained_bytes?: number;
+      budget_projection?: components["schemas"]["StorageBudgetProjection"];
       /** Format: int64 */
       peak_tenant_bytes?: number;
       fee_change?: boolean;
@@ -7709,6 +7954,8 @@ export interface components {
       mode?: string;
       /** Format: int64 */
       binding_revision: number;
+      policy?: components["schemas"]["StorageAllocationPolicy"];
+      budget?: components["schemas"]["StorageBudget"];
       desired: components["schemas"]["StorageCapacitySpec"];
       pending?: components["schemas"]["StorageCapacitySpec"];
       effective: components["schemas"]["StorageCapacityEffective"];
@@ -25427,6 +25674,8 @@ export interface operations {
   getAppStorageCapacity: {
     parameters: {
       query?: {
+        /** @description Include allocation policy and verified headroom. Tenant budgets require an unrestricted tenant identity with storage.read, or platform administration. */
+        view?: "allocation";
         storage_size?: string;
         storage_reservation?: components["schemas"]["StorageReservation"];
       };
@@ -25447,7 +25696,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Apply a reviewed capacity plan for an application-owned volume */
+  /**
+   * Apply a reviewed capacity plan for an application-owned volume
+   * @description Requires app.deploy. A new or increased full reservation also requires runtime.reserve or platform administration. Workload identities cannot execute this action.
+   */
   executeAppStorageCapacity: {
     parameters: {
       header: {
@@ -27714,6 +27966,8 @@ export interface operations {
   nodeUpdaterTasks: {
     parameters: {
       query?: {
+        /** @description Select the dedicated storage command queue. Omit to read ordinary tasks only. */
+        capability?: "storage_grant_v2";
         limit?: number;
         format?: "json" | "env";
       };
@@ -28833,6 +29087,162 @@ export interface operations {
       409: {
         content: {
           "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** List device candidates and approved pools without volume data */
+  adminListStorageNodePools: {
+    parameters: {
+      query?: {
+        runtime_id?: string;
+        node_uid?: string;
+        state?: string;
+        cursor?: string;
+        limit?: number;
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StoragePoolPage"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Inspect a node pool and its last complete physical snapshot */
+  adminGetStorageNodePool: {
+    parameters: {
+      path: {
+        id: string;
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StorageNodePool"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Approve or drain a discovered device by fingerprint and revision without modifying the device */
+  adminUpdateStorageNodePool: {
+    parameters: {
+      path: {
+        id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StoragePoolUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StorageNodePool"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Inspect the runtime storage policy and current rollout */
+  adminGetStoragePolicy: {
+    parameters: {
+      path: {
+        runtime_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StoragePolicyReview"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Preview or apply a reviewed runtime policy by revision and review digest */
+  adminUpdateStoragePolicy: {
+    parameters: {
+      path: {
+        runtime_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StoragePolicyUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StoragePolicyReview"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Read the tenant ledger including retained and pending generations */
+  adminGetTenantStorageCapacity: {
+    parameters: {
+      path: {
+        tenant_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StorageTenantCapacity"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Settle one retained generation from independent clearance and complete later evidence without deleting data */
+  adminReleaseNodeStorageVolume: {
+    parameters: {
+      path: {
+        volume_id: string;
+        generation: number;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StorageReleaseNodeVolume"];
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StorageNodeBinding"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Publish a bounded shard of a complete device inventory from its enrolled platform updater */
+  nodeUpdaterStorageInventory: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StorageInventoryPart"];
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StorageInventoryReceipt"];
         };
       };
       default: components["responses"]["ErrorResponse"];

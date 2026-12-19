@@ -144,13 +144,42 @@ test("filesystem reads recover from a transient outage without switching replica
   await noPageOverflow(page);
 });
 
+test("new storage omits the reservation until a user selects a guarantee", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local visual fixture");
+  await signIn(page, false, "en", "light");
+  await page.goto("/projects/new");
+  await page.getByRole("button", { name: /Container image/ }).click();
+  await page.locator("#project-image-ref").fill("example.invalid/storage:1");
+  const volume = page.getByLabel("Persistent storage", { exact: true });
+  await expect(volume).not.toBeChecked();
+  await volume.check();
+  const select = page.getByLabel("Space reservation");
+  await expect(select).toHaveValue("platform");
+  await page.getByLabel("Volume limit").fill("50Gi");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await noPageOverflow(page);
+  await page.route("**/api/console/projects/import-image", (route) =>
+    route.fulfill({ status: 400, json: { error: "Local preview" } }));
+  for (const policy of ["platform", "full"]) {
+    if (policy === "full") await select.selectOption("full");
+    const request = page.waitForRequest("**/api/console/projects/import-image");
+    await page.getByRole("button", { name: "Create project and deploy" }).click();
+    expect((await request).postDataJSON().volume).toEqual({ path: "/data", size: "50Gi", policy });
+  }
+});
+
 test("storage preview binds confirmation to an explicit stopped-volume plan", async ({ page }) => {
   test.skip(!hasFixture, "Requires the local visual fixture");
   await signIn(page, false, "zh-CN", "light");
   await page.goto("/projects/fixture-project?service=fixture-app");
   await page.getByRole("tab", { name: "设置", exact: true }).click();
   const panel = page.getByRole("region", { name: "持久存储" });
-  await expect(panel).toContainText("5.0 GiB / 20.0 GiB");
+  await expect(panel).toContainText("5.0 GiB / 8.0 GiB");
+  await expect(panel).toContainText("3.0 GiB");
+  await expect(panel).toContainText("空间紧张");
+  await expect(panel).toContainText("26.0 GiB");
+  await expect(panel).not.toContainText("共享池当前可用");
+  await expect(panel.getByLabel("保留方式")).toHaveValue("platform");
   await expect(panel).toContainText("108 / 20000");
   await expect(panel).toContainText("8.0 GiB");
   await panel.getByLabel("保留方式").selectOption("full");
@@ -161,6 +190,7 @@ test("storage preview binds confirmation to an explicit stopped-volume plan", as
   await panel.getByLabel("新上限").fill("20Gi");
   await panel.getByRole("button", { name: "预览容量变更" }).click();
   await expect(panel).toContainText("20Gi / 20Gi");
+  await expect(panel).toContainText("14.0 GiB / 34.0 GiB / 26.0 GiB");
   await page.setViewportSize({ width: 390, height: 844 });
   await noPageOverflow(page);
   await panel.getByRole("button", { name: "核对换卷计划" }).click();
@@ -168,7 +198,7 @@ test("storage preview binds confirmation to an explicit stopped-volume plan", as
   await expect(panel).toContainText("fixture-copy");
   await expect(panel).toContainText("执行中");
   await expect(panel.getByRole("button", { name: "预览容量变更" })).toHaveCount(0);
-  await page.route("**/api/console/apps/fixture-app/storage/capacity", route => route.fulfill({
+  await page.route("**/api/console/apps/fixture-app/storage/capacity?view=allocation", route => route.fulfill({
     json: { ok: true, result: {
       desired: { storage_size: "20Gi" }, effective: { state: "legacy_unverified", accounting_basis: "unknown" },
       capabilities: { reservation: [] },

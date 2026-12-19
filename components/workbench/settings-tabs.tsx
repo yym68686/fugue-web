@@ -152,7 +152,7 @@ export function SettingsTab({
         </div>
       </div>
 
-      {spec.persistent_storage && <StorageCapacityPanel key={app.id} appId={app.id} />}
+      {spec.persistent_storage && <StorageCapacityPanel key={`storage-${app.id}`} appId={app.id} />}
 
       <section className="panel danger-zone" aria-labelledby="service-actions-title">
         <div className="panel-h">

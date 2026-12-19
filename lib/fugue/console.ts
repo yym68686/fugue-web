@@ -2103,6 +2103,7 @@ export async function setTenantBillingBalance(
 
 /** Shared optional fields across the three import sources. */
 export type ImportCommonInput = {
+  persistentStorage?: FugueAPIComponents["schemas"]["AppPersistentStorageSpec"];
   projectName: string;
   projectDescription?: string;
   appName?: string;
@@ -2151,6 +2152,7 @@ function importCommonBody(input: ImportCommonInput) {
     ...(input.appName?.trim() ? { name: input.appName.trim() } : {}),
     ...(input.runtimeId?.trim() ? { runtime_id: input.runtimeId.trim() } : {}),
     ...(input.servicePort ? { service_port: input.servicePort } : {}),
+    ...(input.persistentStorage ? { persistent_storage: input.persistentStorage } : {}),
     ...(input.env && Object.keys(input.env).length > 0 ? { env: input.env } : {}),
     ...(input.networkMode && input.networkMode !== "public"
       ? { network_mode: input.networkMode }

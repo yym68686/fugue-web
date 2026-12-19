@@ -2,18 +2,21 @@
 
 import { useState } from "react";
 import { readConsoleResult } from "@/lib/console/response";
-import { capacityApproval, capacityBytes, capacityQuery, type Capacity } from "@/lib/fugue/storage-capacity";
+import StorageReservation from "@/components/StorageReservation";
+import { capacityApproval, capacityBytes, capacityQuery, type Capacity, type ReservationChoice } from "@/lib/fugue/storage-capacity";
 import { useT } from "@/lib/i18n/client";
 import { ConfirmDialog, useEndpointData } from "./shared";
 
 export default function StorageCapacityPanel({ appId }: { appId: string }) {
   const t = useT();
   const url = `/api/console/apps/${encodeURIComponent(appId)}/storage/capacity`;
-  const { data, error, loading, refresh } = useEndpointData<Capacity>(url);
+  const { data, error, loading, refresh } = useEndpointData<Capacity>(`${url}?view=allocation`);
   const [receipt, setReceipt] = useState("");
   const operation = useEndpointData<{ status: string }>(receipt ? `${url}/operations/${encodeURIComponent(receipt)}` : null);
   const effective = data?.effective;
   const verified = effective?.state === "verified";
+  const pressure = effective?.shared_pressure;
+  const budget = data?.budget;
   const status = operation.data?.status;
   const inFlight = receipt && (!status || !["completed", "failed", "canceled"].includes(status));
 
@@ -29,26 +32,66 @@ export default function StorageCapacityPanel({ appId }: { appId: string }) {
         {!loading && !error && data && effective && (
           <>
             <div className="form-row">
-              <span>{t("Requested limit / reservation")}</span>
+              <span>{t("Volume limit / requested reservation")}</span>
               <span className="mono">{data.desired.storage_size} / {data.desired.storage_reservation ?? t("Unspecified")}</span>
             </div>
             <div className="form-row">
-              <span>{t("Used / verified limit")}</span>
+              <span>{t("Used / current write limit")}</span>
               <span className="mono">{capacityBytes(effective.used_bytes)} / {capacityBytes(effective.effective_limit_bytes)}</span>
             </div>
             <div className="form-row">
-              <span>{t("Verified reservation")}</span>
+              <span>{t("Guaranteed capacity")}</span>
               <span className="mono">{verified ? capacityBytes(effective.effective_reservation_bytes) : t("Unverified")}</span>
             </div>
+            {data.policy && <div className="form-row">
+              <span>{t("Storage policy")}</span>
+              <span>{data.policy.source === "runtime_default" ? t("Platform default") : t("Explicit selection")}</span>
+            </div>}
+            {effective.pending_write_limit_bytes != null && <p role="status">
+              {t("Write limit awaiting confirmation")} · {capacityBytes(effective.pending_write_limit_bytes)}
+            </p>}
+            {budget && (
+              <>
+                <div className="form-row">
+                  <span>{t("Tenant authorization / budget")}</span>
+                  <span className="mono">{capacityBytes(budget.authorized_bytes)} / {capacityBytes(budget.limit_bytes)}</span>
+                </div>
+                <div className="form-row">
+                  <span>{t("Available to authorize")}</span>
+                  <span className="mono">{capacityBytes(budget.available_to_authorize_bytes)}</span>
+                </div>
+                <div className="form-row">
+                  <span>{t("Used or reserved across volumes")}</span>
+                  <span className="mono">{capacityBytes(budget.used_or_reserved_bytes)}</span>
+                </div>
+                {budget.unknown_volumes > 0 && <p className="sub">{t("Volumes awaiting verification")} · {budget.unknown_volumes}</p>}
+              </>
+            )}
             {effective.filesystem_capacity_bytes != null && (
               <div className="form-row"><span>{t("Filesystem capacity")}</span><span className="mono">{capacityBytes(effective.filesystem_capacity_bytes)}</span></div>
             )}
             {effective.accounting_basis === "project_blocks" && (
               <>
-                <div className="form-row">
-                  <span>{t("Shared space available")}</span>
-                  <span className="mono">{capacityBytes(effective.shared_available_bytes)}</span>
-                </div>
+                {data.policy ? (
+                  <>
+                    <div className="form-row">
+                      <span>{t("Confirmed write headroom")}</span>
+                      <span className="mono">{capacityBytes(effective.write_headroom_bytes)}</span>
+                    </div>
+                    <div className="form-row">
+                      <span>{t("Shared space status")}</span>
+                      <span>{pressure === "normal" ? t("Capacity available") :
+                        pressure === "warning" ? t("Running low") :
+                        pressure === "blocked" ? t("New grants paused") : t("Unverified")}</span>
+                    </div>
+                    <p className="sub">{t("The platform adjusts the write limit automatically within the volume limit and tenant budget.")}</p>
+                  </>
+                ) : effective.shared_available_bytes != null && (
+                  <div className="form-row">
+                    <span>{t("Shared space available")}</span>
+                    <span className="mono">{capacityBytes(effective.shared_available_bytes)}</span>
+                  </div>
+                )}
                 <div className="form-row">
                   <span>{t("Inodes used / limit")}</span>
                   <span className="mono">{effective.inodes_used ?? "—"} / {effective.inode_limit ?? "—"}</span>
@@ -64,7 +107,7 @@ export default function StorageCapacityPanel({ appId }: { appId: string }) {
             )}
             {data.pending ? (
               <p role="status">{t("Pending limit / reservation")} · {data.pending.storage_size} / {data.pending.storage_reservation ?? "—"}</p>
-            ) : !inFlight && verified && data.capabilities.reservation.length > 0 ? (
+            ) : !inFlight && verified && effective.pending_write_limit_bytes == null && data.capabilities.reservation.length > 0 ? (
               <CapacityEditor current={data} url={url} onAccepted={(id) => { setReceipt(id); refresh(); }} />
             ) : !verified && (
               <p className="sub">{effective.state === "legacy_unverified"
@@ -90,7 +133,7 @@ export default function StorageCapacityPanel({ appId }: { appId: string }) {
 function CapacityEditor({ current, url, onAccepted }: { current: Capacity; url: string; onAccepted: (id: string) => void }) {
   const t = useT();
   const [size, setSize] = useState(current.desired.storage_size);
-  const [policy, setPolicy] = useState<"zero" | "full">(current.desired.storage_reservation === "0" ? "zero" : "full");
+  const [policy, setPolicy] = useState<ReservationChoice>("platform");
   const [query, setQuery] = useState("");
   const options = current.capabilities.reservation;
   return (
@@ -100,17 +143,9 @@ function CapacityEditor({ current, url, onAccepted }: { current: Capacity; url: 
         <input id="capacity-limit" className="input mono" value={size} maxLength={64} placeholder="20Gi"
           onChange={(event) => { setQuery(""); setSize(event.target.value); }} />
       </div>
-      <div className="form-row">
-        <label htmlFor="capacity-reservation">{t("Space reservation")}</label>
-        <select className="input" id="capacity-reservation" value={policy} onChange={(event) => {
-          setQuery("");
-          setPolicy(event.target.value === "zero" ? "zero" : "full");
-        }}>
-          {options.includes("zero") && <option value="zero">{t("Shared pool · no reservation")}</option>}
-          {options.includes("full") && <option value="full">{t("Reserve the full limit")}</option>}
-        </select>
-      </div>
-      <button type="button" className="btn" disabled={!size.trim() || !options.includes(policy)}
+      <StorageReservation id="capacity-reservation" value={policy} choices={options}
+        onChange={(choice) => { setQuery(""); setPolicy(choice); }} />
+      <button type="button" className="btn" disabled={!size.trim() || (policy !== "platform" && !options.includes(policy))}
         onClick={() => setQuery(capacityQuery(size, policy))}>{t("Preview storage change")}</button>
       {query && <CapacityPreview key={query} url={url} query={query} onAccepted={onAccepted} />}
     </>
@@ -119,13 +154,14 @@ function CapacityEditor({ current, url, onAccepted }: { current: Capacity; url: 
 
 function CapacityPreview({ url, query, onAccepted }: { url: string; query: string; onAccepted: (id: string) => void }) {
   const t = useT();
-  const { data, loading, error, refresh } = useEndpointData<Capacity>(`${url}?${query}`);
+  const { data, loading, error, refresh } = useEndpointData<Capacity>(`${url}?view=allocation&${query}`);
   const [confirm, setConfirm] = useState(false);
   const [key, setKey] = useState(() => crypto.randomUUID());
   if (loading) return <p role="status">{t("Loading…")}</p>;
   if (!data?.plan || error) return <p role="alert" className="wb-alert err">{error ?? t("No storage plan available.")}</p>;
   const plan = data.plan;
   if (plan.action === "no_change") return <p role="status">{t("The requested capacity is already in effect.")}</p>;
+  const projection = plan.budget_projection;
   const approval = capacityApproval(data, key);
   const summary = (
     <>
@@ -133,7 +169,14 @@ function CapacityPreview({ url, query, onAccepted }: { url: string; query: strin
       <p>{t("Additional tenant budget")} · {capacityBytes(plan.additional_tenant_budget_bytes)}</p>
       <p>{t("Additional physical allocation")} · {capacityBytes(plan.additional_parent_bytes)}</p>
       <p>{t("Old reservation retained")} · {capacityBytes(plan.retained_bytes)}</p>
-      {plan.peak_tenant_bytes != null && <p>{t("Peak reservation for both volumes")} · {capacityBytes(plan.peak_tenant_bytes)}</p>}
+      {projection && (
+        <>
+          <p>{t("Tenant authorization before / peak / after release")} · {capacityBytes(projection.before_bytes)} / {capacityBytes(projection.peak_bytes)} / {capacityBytes(projection.after_release_bytes)}</p>
+          <p>{t("Budget shortfall")} · {capacityBytes(projection.shortfall_bytes)}</p>
+          <p>{t("Retained generations")} · {projection.retained_generations}</p>
+        </>
+      )}
+      {!projection && plan.peak_tenant_bytes != null && <p>{t("Peak reservation for both volumes")} · {capacityBytes(plan.peak_tenant_bytes)}</p>}
       {plan.requires_copy && <p>{t("Stop the app for copying. The old volume and its charges remain until release is verified.")}</p>}
       {plan.requires_copy && !plan.copy_space_guaranteed && <p>{t("Copy space is not guaranteed. The original volume is kept if copying fails.")}</p>}
     </>

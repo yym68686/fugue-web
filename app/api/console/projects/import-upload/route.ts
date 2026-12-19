@@ -1,5 +1,6 @@
 import { importUploadApp, listProjectSlugs } from "@/lib/fugue/console";
 import { isObject, jsonError, readOptionalString, readStringMap } from "@/lib/fugue/product-route";
+import { importVolume } from "@/lib/fugue/storage-capacity";
 import { withWorkspaceKey } from "@/lib/console/route-helpers";
 import { archiveNameCandidate, resolveUniqueProjectName } from "@/lib/deploy/project-name";
 import { hasSourceArchiveExtension, SOURCE_ARCHIVE_MAX_BYTES } from "@/lib/deploy/source-archive";
@@ -46,6 +47,8 @@ export async function POST(request: Request) {
   // Project name is optional: derive from the uploaded archive's filename.
   const requestedProjectName = readOptionalString(payload, "projectName");
 
+  const persistentStorage = importVolume(payload.volume);
+  if (persistentStorage === null) return jsonError(400, "Invalid volume size, mount path or reservation.");
   const rawPort = payload.servicePort;
   let servicePort: number | undefined;
   if (rawPort !== undefined && rawPort !== null && rawPort !== "") {
@@ -70,6 +73,7 @@ export async function POST(request: Request) {
         appName: readOptionalString(payload as Record<string, unknown>, "appName") || undefined,
         runtimeId: readOptionalString(payload as Record<string, unknown>, "runtimeId") || undefined,
         servicePort,
+        persistentStorage,
         startupCommand: readOptionalString(payload as Record<string, unknown>, "startupCommand") || undefined,
         env: readStringMap((payload as Record<string, unknown>).env),
         buildStrategy: readOptionalString(payload as Record<string, unknown>, "buildStrategy") || undefined,

@@ -5,6 +5,7 @@ import { PageLoadingContent } from "@/components/PageSkeleton";
 import NewProjectWizard from "@/components/projects/NewProjectWizard";
 import { requireActivePageSession } from "@/lib/auth/page-access";
 import { getCachedWorkspaceAccessByEmail } from "@/lib/server/session-state-cache";
+import { getAuthContext } from "@/lib/fugue/console";
 import { deploymentTargets } from "@/lib/fugue/runtime-management";
 import { getRequestI18n } from "@/lib/i18n/server";
 
@@ -15,12 +16,12 @@ async function getRuntimes(email: string) {
   if (!workspace)
     return { runtimes: [], error: "Your workspace is not ready yet." };
   try {
-    return {
-      runtimes: await deploymentTargets(
-        workspace.adminKeySecret,
-        workspace.tenantId,
-      ),
-    };
+    const [runtimes, auth] = await Promise.all([
+      deploymentTargets(workspace.adminKeySecret, workspace.tenantId),
+      getAuthContext(workspace.adminKeySecret).catch(() => null),
+    ]);
+    const canReserve = auth?.tenantId === workspace.tenantId && auth.scopes.includes("runtime.reserve");
+    return { runtimes, canReserve };
   } catch {
     return {
       runtimes: [],
@@ -43,7 +44,7 @@ export default async function NewProjectPage() {
 
 async function NewProjectContent({ email }: { email: string }) {
   const { t } = await getRequestI18n();
-  const { runtimes, error } = await getRuntimes(email);
+  const { runtimes, error, canReserve } = await getRuntimes(email);
 
   return (
     <div className="page">
@@ -58,7 +59,7 @@ async function NewProjectContent({ email }: { email: string }) {
         </div>
       </div>
 
-      <NewProjectWizard runtimes={runtimes} runtimeError={error} />
+      <NewProjectWizard runtimes={runtimes} runtimeError={error} canReserve={canReserve} />
     </div>
   );
 }

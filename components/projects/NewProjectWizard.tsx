@@ -5,6 +5,8 @@ import { hasSourceArchiveExtension, SOURCE_ARCHIVE_MAX_BYTES, SOURCE_ARCHIVE_MAX
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { RuntimeView } from "@/lib/servers/model";
+import StorageReservation from "@/components/StorageReservation";
+import { importVolume, type ReservationChoice } from "@/lib/fugue/storage-capacity";
 import RuntimeTargetPicker from "@/components/servers/RuntimeTargetPicker";
 import { useGitHubConnection } from "@/lib/github/connection-client";
 import { useT } from "@/lib/i18n/client";
@@ -40,7 +42,7 @@ function newEnvRow(): EnvRow {
   return { id: ++envRowSeq, key: "", value: "" };
 }
 
-export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes: RuntimeView[]; runtimeError?: string }) {
+export default function NewProjectWizard({ runtimes, runtimeError, canReserve }: { runtimes: RuntimeView[]; runtimeError?: string; canReserve?: boolean }) {
   const router = useRouter();
   const t = useT();
 
@@ -68,6 +70,11 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
 
   // advanced
   const [runtimeId, setRuntimeId] = useState("");
+  const [hasVolume, setHasVolume] = useState(false);
+  const [mount, setMount] = useState("/data");
+  const [limit, setLimit] = useState("10Gi");
+  const [reservation, setReservation] = useState<ReservationChoice>("platform");
+  const volume = hasVolume ? { path: mount, size: limit, policy: reservation } : undefined;
   const [servicePort, setServicePort] = useState("");
   const [buildStrategy, setBuildStrategy] = useState("");
   const [dockerfilePath, setDockerfilePath] = useState("");
@@ -123,6 +130,7 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
     if (source === "github" && !repoUrl.trim()) return t("Enter a repository URL");
     if (source === "image" && !imageRef.trim()) return t("Enter an image reference");
     if (source === "upload" && !file) return t("Select a source archive to upload");
+    if (importVolume(volume) === null) return t("Enter a storage limit and an absolute directory path.");
     if (servicePort.trim()) {
       const n = Number(servicePort.trim());
       if (!Number.isInteger(n) || n <= 0) return t("Service port must be a positive integer");
@@ -178,6 +186,7 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
       appName: appName.trim() || undefined,
       runtimeId: runtimeId || undefined,
       servicePort: servicePort.trim() || undefined,
+      volume,
       startupCommand: startupCommand.trim() || undefined,
       env: Object.keys(envObject).length ? envObject : undefined,
     };
@@ -460,6 +469,26 @@ export default function NewProjectWizard({ runtimes, runtimeError }: { runtimes:
                   onChange={(e) => setServicePort(e.target.value)}
                 />
               </div>
+              <div className="form-row">
+                <label htmlFor="new-volume">{t("Persistent storage")}</label>
+                <input id="new-volume" type="checkbox" checked={hasVolume}
+                  onChange={(e) => setHasVolume(e.target.checked)} />
+              </div>
+              {hasVolume && (
+                <>
+                  <div className="form-row">
+                    <label htmlFor="volume-path">{t("Mount directory")}</label>
+                    <input id="volume-path" className="input mono" value={mount} maxLength={1024}
+                      onChange={(e) => setMount(e.target.value)} required />
+                  </div>
+                  <div className="form-row">
+                    <label htmlFor="volume-limit">{t("Volume limit")}</label>
+                    <input id="volume-limit" className="input mono" value={limit} maxLength={64}
+                      onChange={(e) => setLimit(e.target.value)} required />
+                  </div>
+                  <StorageReservation id="volume-reservation" allowFull={canReserve === true} value={reservation} onChange={setReservation} />
+                </>
+              )}
               {showBuildFields && (
                 <>
                   <div className="form-row">

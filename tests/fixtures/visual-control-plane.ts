@@ -11,7 +11,7 @@ if (!/^\d{1,5}$/.test(fixtureDbPort) ||
   throw new Error("Use the dedicated local fugue_visual test database.");
 }
 
-const scopes = ["app.read", "app.write", "project.read", "project.write", "apikey.read", "apikey.write", "billing.read", "object_store.read", "object_store.write"];
+const scopes = ["runtime.reserve", "storage.read", "app.read", "app.write", "project.read", "project.write", "apikey.read", "apikey.write", "billing.read", "object_store.read", "object_store.write"];
 const project = { id: "fixture-project", name: "International production platform 长名称数据库迁移预览", updated_at: "2026-11-25T23:00:00Z" };
 const app = { id: "fixture-app", project_id: project.id, tenant_id: "fixture-tenant-0", name: "release-verification-console-worker-with-a-very-long-service-name", status: { phase: "Running" },
   route: { hostname: "example.invalid", public_url: "https://example.invalid" },
@@ -259,6 +259,7 @@ createServer(async (req, res) => {
         body = { operation: { app_id: app.id, type: "app_storage_capacity", id: "fixture-copy" } };
         break;
       }
+      if (searchParams.get("view") !== "allocation") return res.writeHead(400).end("{}");
       const target = { storage_size: searchParams.get("storage_size"), storage_reservation: searchParams.get("storage_reservation") };
       const blocked = target.storage_size !== "20Gi";
       body = {
@@ -266,12 +267,16 @@ createServer(async (req, res) => {
         desired: { storage_size: "20Gi", storage_reservation: "0" },
         capabilities: { reservation: ["zero", "full"], in_place_reservation: false, in_place_limit_growth: false },
         effective: { state: "verified", accounting_basis: "project_blocks", effective_reservation_bytes: 0,
-          effective_limit_bytes: limit, used_bytes: 5 * 2 ** 30, shared_available_bytes: 8 * 2 ** 30,
+          effective_limit_bytes: 8 * 2 ** 30, used_bytes: 5 * 2 ** 30, write_headroom_bytes: 3 * 2 ** 30, shared_pressure: "warning",
           inodes_used: 108, inode_limit: 20000, observed_at: new Date().toISOString() },
-        plan: searchParams.size ? {
+        policy: { source: "runtime_default", mode: "elastic" },
+        budget: { limit_bytes: 40 * 2 ** 30, authorized_bytes: 14 * 2 ** 30,
+          available_to_authorize_bytes: 26 * 2 ** 30, unknown_volumes: 1 },
+        plan: searchParams.has("storage_size") ? {
+          budget_projection: { before_bytes: 14 * 2 ** 30, peak_bytes: 34 * 2 ** 30, after_release_bytes: 26 * 2 ** 30, shortfall_bytes: 0, retained_generations: 0 },
           target, digest, action: "replace_volume", executable: !blocked, requires_copy: true,
           requires_downtime: true, additional_parent_bytes: limit, additional_tenant_budget_bytes: limit,
-          peak_tenant_bytes: limit, retained_bytes: 0, blockers: blocked ? [{ code: "storage_stop_required" }] : [],
+          peak_tenant_bytes: 28 * 2 ** 30, retained_bytes: 8 * 2 ** 30, blockers: blocked ? [{ code: "storage_stop_required" }] : [],
         } : undefined,
       };
       break;

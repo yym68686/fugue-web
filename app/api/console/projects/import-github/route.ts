@@ -6,6 +6,7 @@ import {
   readOptionalString,
   readStringMap,
 } from "@/lib/fugue/product-route";
+import { importVolume } from "@/lib/fugue/storage-capacity";
 import { withWorkspaceKey } from "@/lib/console/route-helpers";
 import { requireActiveSessionUser } from "@/lib/fugue/product-route";
 import { resolveGitHubRepoAuthTokenForEmail } from "@/lib/github/connection-store";
@@ -30,6 +31,8 @@ export async function POST(request: Request) {
   // from the repo and resolve collisions against the caller's own projects.
   const requestedProjectName = readOptionalString(body, "projectName");
 
+  const persistentStorage = importVolume(body.volume);
+  if (persistentStorage === null) return jsonError(400, "Invalid volume size, mount path or reservation.");
   const servicePort = readServicePort(body);
   if (servicePort === null) return jsonError(400, "Service port must be a positive integer.");
 
@@ -69,6 +72,7 @@ export async function POST(request: Request) {
       sourceDir: readOptionalString(body, "sourceDir") || undefined,
       runtimeId: readOptionalString(body, "runtimeId") || undefined,
       servicePort: servicePort ?? undefined,
+      persistentStorage,
       startupCommand: readOptionalString(body, "startupCommand") || undefined,
       env: readStringMap(body.env),
     });

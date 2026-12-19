@@ -8,11 +8,36 @@ export function capacityBytes(bytes?: number) {
   return formatDiskMeasurement({ bytes: bytes ?? null, incomplete: bytes == null });
 }
 
-export function capacityQuery(size: string, policy: "zero" | "full") {
+export type ReservationChoice = "platform" | "zero" | "full";
+
+function reservationFields(limit: string, policy: ReservationChoice): Record<string, string> {
+  return policy === "platform" ? {} : { storage_reservation: policy === "zero" ? "0" : limit };
+}
+
+type Volume = components["schemas"]["AppPersistentStorageSpec"];
+
+export function importVolume(value: unknown): Volume | undefined | null {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { path, size, policy } = value as Record<string, unknown>;
+  if (typeof path !== "string" || typeof size !== "string" ||
+      (policy !== "platform" && policy !== "zero" && policy !== "full")) return null;
+  const mount = path.trim();
+  const limit = size.trim();
+  if (!mount.startsWith("/") || mount.length > 1024 ||
+      mount.split("/").slice(1).some((part) => !part || part === "." || part === "..") ||
+      !limit || limit.length > 64 || limit === "0") return null;
+  return {
+    mode: "movable_rwo", storage_size: limit, mounts: [{ kind: "directory", path: mount }],
+    ...reservationFields(limit, policy),
+  };
+}
+
+export function capacityQuery(size: string, policy: ReservationChoice) {
   const limit = size.trim();
   return new URLSearchParams({
     storage_size: limit,
-    storage_reservation: policy === "zero" ? "0" : limit,
+    ...reservationFields(limit, policy),
   }).toString();
 }
 
@@ -21,7 +46,7 @@ export function capacityQuery(size: string, policy: "zero" | "full") {
 export function capacityApproval(view: Capacity, key: string) {
   const plan = view.plan;
   if (!plan?.executable || plan.action !== "replace_volume" || plan.blockers?.length ||
-      view.effective.state !== "verified" || view.pending || !plan.requires_copy ||
+      view.effective.state !== "verified" || view.pending || view.effective.pending_write_limit_bytes != null || !plan.requires_copy ||
       !plan.requires_downtime || !plan.digest || !plan.target.storage_reservation) return null;
   const body: Request = {
     storage_size: plan.target.storage_size,
