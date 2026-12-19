@@ -319,6 +319,8 @@ th[aria-sort="descending"] .cluster-workload-sort { text-decoration: underline; 
 .copy-value .btn { padding: 0 var(--space-1); }
 .domains-table td { min-width: 96px; }
 .domains-table td:first-child { min-width: 144px; }
+.domain-dns-target { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.domain-dns-target > span:first-child { color: var(--muted); }
 .obs-toolbar { flex-wrap: wrap; gap: var(--space-2); }
 .obs-toolbar .inline-modes { flex: 1 1 236px; }
 

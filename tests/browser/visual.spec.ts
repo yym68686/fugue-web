@@ -959,6 +959,11 @@ test("mobile service routes, secrets and files reflow with real content", async 
   await expect(page.locator("details, summary")).toHaveCount(0);
   const panel = page.getByRole("tabpanel");
   await expect(panel.getByText("verify-this-long-domain-for-visual-regression.example.invalid", { exact: true })).toBeVisible();
+  const dnsTarget = "d-0123456789abcdef0123.dns.fugue.pro";
+  await expect(panel.getByText(dnsTarget, { exact: true })).toBeVisible();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await panel.getByRole("button", { name: "Copy: DNS target", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(dnsTarget);
   const dns = panel.getByRole("button", { name: "DNS TXT", exact: true });
   await expectHorizontalInset(panel.locator(".domains-table"), dns, 16);
   await dns.click();

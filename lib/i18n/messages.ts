@@ -1006,6 +1006,7 @@ export const zhCN = {
   "Current address": "当前地址",
   "Save route": "保存路由",
   "Custom domains": "自定义域名",
+  "DNS target": "DNS 目标",
   "No custom domains yet": "还没有自定义域名",
   Status: "状态",
   Verified: "已验证",

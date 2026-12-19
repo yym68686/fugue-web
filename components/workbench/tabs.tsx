@@ -221,6 +221,12 @@ export function RouteTab({ app, runtime = app, observedNow }: { app: ConsoleAppD
                     <tr key={d.hostname} className="intent-row">
                       <td>
                         <CopyValue value={d.hostname} label={t("Hostname")} />
+                        {d.route_target && (
+                          <div className="domain-dns-target">
+                            <span>{t("DNS target")}</span>
+                            <CopyValue value={d.route_target} label={t("DNS target")} />
+                          </div>
+                        )}
                         {d.verification_txt_name && d.verification_txt_value && <DetailButton label="DNS TXT" title={`DNS TXT · ${d.hostname}`}>
                           <CopyValue value={d.verification_txt_name} label="TXT hostname" />
                           <CopyValue value={d.verification_txt_value} label="TXT value" />

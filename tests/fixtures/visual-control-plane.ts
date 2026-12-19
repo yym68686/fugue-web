@@ -302,7 +302,13 @@ createServer(async (req, res) => {
         requested_by_id: "fugue-controller/postgres-memory-request/new-pod/512",
         created_at: "2026-11-26T00:00:00Z", completed_at: "2026-11-26T00:01:00Z",
       }] : [] }; break;
-    case "/v1/apps/fixture-app/domains": body = { domains: [{ hostname: "verify-this-long-domain-for-visual-regression.example.invalid", tls_status: "pending", verification_txt_name: "_fugue.example.invalid", verification_txt_value: "synthetic-txt-value" }] }; break;
+    case "/v1/apps/fixture-app/domains": body = { domains: [{
+      hostname: "verify-this-long-domain-for-visual-regression.example.invalid",
+      route_target: "d-0123456789abcdef0123.dns.fugue.pro",
+      tls_status: "pending",
+      verification_txt_name: "_fugue.example.invalid",
+      verification_txt_value: "synthetic-txt-value",
+    }] }; break;
     case "/v1/apps/fixture-app/env": body = { env: { DEMO_CREDENTIAL: "fake-example", LONG_CONFIGURATION_NAME: "long-example" } }; break;
     case "/v1/apps/fixture-app/runtime-logs": body = { logs: "Synthetic runtime log: " + "line-without-breaks-".repeat(16), pods: [worktree.pod] }; break;
     case "/v1/apps/fixture-app/build-logs": body = { available: true, logs: "Synthetic build log" }; break;
