@@ -136,10 +136,15 @@ export interface paths {
      * Query credentials and Pod identities are not accepted. The control plane
      * verifies the signed release, route and TLS artifacts before returning them
      * over the authenticated bootstrap channel. No signing key is exported.
-     * The two-minute credential only permits serving assignment rechecks and
-     * trusted heartbeats from this incarnation. The host must still verify the
-     * applied signed group bundle, durable state and listener. This request
-     * neither changes selection nor records a successful observation.
+     * The two-minute serving credential permits only serving assignment
+     * rechecks and trusted heartbeats from this incarnation. The host must
+     * verify the applied signed group bundle, durable state and listener.
+     * With accept_shadow=true and no serving assignment, a confirmed receiver
+     * may instead receive its exact shadow route and TLS pair. The shadow
+     * channel in traffic_release identifies this response. Its credential
+     * permits only shadow heartbeats for that publication. The candidate
+     * must be validated in isolation and cannot be used to serve traffic.
+     * This exchange neither changes selection nor records an observation.
      */
     post: operations["beginEdgeHostServingObservation"];
   };
@@ -656,7 +661,7 @@ export interface paths {
   "/v1/platform-state/consumers/shadow-heartbeat": {
     /**
      * Report Isolated Traffic Shadow Observation
-     * @description Validates an explicitly assigned edge route/TLS or cell-dns shadow with the same component identity, signed ReleaseSet membership, exact expectation, fence, freshness, replay and capability checks as trusted heartbeats. DNS retains its live Pod and declared backend checks. Global Worker nodes use the same active/staged physical reporter binding as trusted heartbeats; shadow validation still cannot change serving state. Edge shadow reports must leave actual_generation and lkg_generation empty and must not claim serving_lkg or lkg_expired. A staged candidate does not establish an applied or recoverable generation. Only staged and shadow_validated observations are accepted. Stores one bounded latest shadow observation and an independent monotonic cursor per consumer, artifact kind and authority scope. It never changes serving observations, serving cursors, configuration or positive LKG. Release selection and latest expectation are rechecked under the publication lock before commit. The normal convergence endpoint selects these observations only for their exact shadow release; serving convergence never reads them. Candidate capability admission can use only the exact currently selected shadow. Serving edge reports use the verified route or TLS member generation in the reported artifact kind and scope, never the enclosing group bundle generation. Existing serving registrations are not rewritten by shadow observations, including their retained LKG roots. PostgreSQL acceptance additionally rechecks the complete signed input closure and current durable verified local pins before committing the shadow observation and audit event. Cold or changed dependencies refuse the observation; this endpoint never restores inputs. A bounded admission lock refusal returns retryable HTTP 503 with Retry-After: 1 without committing the observation or audit event.
+     * @description Validates an explicitly assigned edge route/TLS or cell-dns shadow with the same component identity, signed ReleaseSet membership, exact expectation, fence, freshness, replay and capability checks as trusted heartbeats. DNS retains its live Pod and declared backend checks. Global Worker nodes use the same active/staged physical reporter binding as trusted heartbeats. A standalone receiver must supply a shadow-only credential scoped to this selected host incarnation and release. Shadow validation cannot change serving state. Edge shadow reports must leave actual_generation and lkg_generation empty and must not claim serving_lkg or lkg_expired. A staged candidate does not establish an applied or recoverable generation. Only staged and shadow_validated observations are accepted. Stores one bounded latest shadow observation and an independent monotonic cursor per consumer, artifact kind and authority scope. It never changes serving observations, serving cursors, configuration or positive LKG. Release selection and latest expectation are rechecked under the publication lock before commit. The normal convergence endpoint selects these observations only for their exact shadow release; serving convergence never reads them. Candidate capability admission can use only the exact currently selected shadow. Serving edge reports use the verified route or TLS member generation in the reported artifact kind and scope, never the enclosing group bundle generation. Existing serving registrations are not rewritten by shadow observations, including their retained LKG roots. PostgreSQL acceptance additionally rechecks the complete signed input closure and current durable verified local pins before committing the shadow observation and audit event. Cold or changed dependencies refuse the observation; this endpoint never restores inputs. A bounded admission lock refusal returns retryable HTTP 503 with Retry-After: 1 without committing the observation or audit event.
      */
     post: operations["shadowPlatformConsumerHeartbeat"];
   };
@@ -17240,7 +17245,7 @@ export interface components {
        * @default placement
        * @enum {string}
        */
-      operation?: "placement" | "placement_constraints" | "dns_source" | "activate_serving" | "refresh_serving" | "continuous_serving" | "expand_membership" | "shrink_membership" | "physical_dns" | "retire_dns_selector" | "dynamic_quality" | "edge_offline" | "business_exploration" | "dns_availability" | "dns_availability_recovery" | "runtime_input" | "pause_cell" | "resume_cell";
+      operation?: "placement" | "placement_constraints" | "dns_source" | "activate_serving" | "refresh_serving" | "continuous_serving" | "expand_membership" | "shrink_membership" | "physical_dns" | "retire_dns_selector" | "dynamic_quality" | "edge_offline" | "edge_maintenance_recovery" | "business_exploration" | "dns_availability" | "dns_availability_recovery" | "runtime_input" | "pause_cell" | "resume_cell";
       previous_policy: components["schemas"]["PlatformPublicationPrecondition"];
       serving_full: components["schemas"]["PlatformPublicationPrecondition"];
       verification_evidence_hash: string;
@@ -17466,6 +17471,16 @@ export interface components {
     PlatformConsumerHeartbeatResponse: {
       consumer: components["schemas"]["PlatformConsumerInstance"];
       drift: boolean;
+    };
+    EdgeHostObservationRequest: {
+      instance_uid: components["schemas"]["EdgeHostServingReceiver"]["instance_uid"];
+      release_epoch: components["schemas"]["EdgeHostServingReceiver"]["release_epoch"];
+      invocation: components["schemas"]["EdgeHostServingReceiver"]["invocation"];
+      /**
+       * @description Request a shadow pair only when the selected process has no serving assignment.
+       * @default false
+       */
+      accept_shadow?: boolean;
     };
     EdgeHostServingReceiver: {
       instance_uid: string;
@@ -18515,10 +18530,15 @@ export interface operations {
    * Query credentials and Pod identities are not accepted. The control plane
    * verifies the signed release, route and TLS artifacts before returning them
    * over the authenticated bootstrap channel. No signing key is exported.
-   * The two-minute credential only permits serving assignment rechecks and
-   * trusted heartbeats from this incarnation. The host must still verify the
-   * applied signed group bundle, durable state and listener. This request
-   * neither changes selection nor records a successful observation.
+   * The two-minute serving credential permits only serving assignment
+   * rechecks and trusted heartbeats from this incarnation. The host must
+   * verify the applied signed group bundle, durable state and listener.
+   * With accept_shadow=true and no serving assignment, a confirmed receiver
+   * may instead receive its exact shadow route and TLS pair. The shadow
+   * channel in traffic_release identifies this response. Its credential
+   * permits only shadow heartbeats for that publication. The candidate
+   * must be validated in isolation and cannot be used to serve traffic.
+   * This exchange neither changes selection nor records an observation.
    */
   beginEdgeHostServingObservation: {
     parameters: {
@@ -18528,11 +18548,11 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["EdgeHostServingReceiver"];
+        "application/json": components["schemas"]["EdgeHostObservationRequest"];
       };
     };
     responses: {
-      /** @description Selected and verified release for this serving observation */
+      /** @description Verified serving assignment or explicitly requested shadow candidate */
       200: {
         content: {
           "application/json": components["schemas"]["EdgeHostServingObservation"];
@@ -20722,7 +20742,7 @@ export interface operations {
   };
   /**
    * Report Isolated Traffic Shadow Observation
-   * @description Validates an explicitly assigned edge route/TLS or cell-dns shadow with the same component identity, signed ReleaseSet membership, exact expectation, fence, freshness, replay and capability checks as trusted heartbeats. DNS retains its live Pod and declared backend checks. Global Worker nodes use the same active/staged physical reporter binding as trusted heartbeats; shadow validation still cannot change serving state. Edge shadow reports must leave actual_generation and lkg_generation empty and must not claim serving_lkg or lkg_expired. A staged candidate does not establish an applied or recoverable generation. Only staged and shadow_validated observations are accepted. Stores one bounded latest shadow observation and an independent monotonic cursor per consumer, artifact kind and authority scope. It never changes serving observations, serving cursors, configuration or positive LKG. Release selection and latest expectation are rechecked under the publication lock before commit. The normal convergence endpoint selects these observations only for their exact shadow release; serving convergence never reads them. Candidate capability admission can use only the exact currently selected shadow. Serving edge reports use the verified route or TLS member generation in the reported artifact kind and scope, never the enclosing group bundle generation. Existing serving registrations are not rewritten by shadow observations, including their retained LKG roots. PostgreSQL acceptance additionally rechecks the complete signed input closure and current durable verified local pins before committing the shadow observation and audit event. Cold or changed dependencies refuse the observation; this endpoint never restores inputs. A bounded admission lock refusal returns retryable HTTP 503 with Retry-After: 1 without committing the observation or audit event.
+   * @description Validates an explicitly assigned edge route/TLS or cell-dns shadow with the same component identity, signed ReleaseSet membership, exact expectation, fence, freshness, replay and capability checks as trusted heartbeats. DNS retains its live Pod and declared backend checks. Global Worker nodes use the same active/staged physical reporter binding as trusted heartbeats. A standalone receiver must supply a shadow-only credential scoped to this selected host incarnation and release. Shadow validation cannot change serving state. Edge shadow reports must leave actual_generation and lkg_generation empty and must not claim serving_lkg or lkg_expired. A staged candidate does not establish an applied or recoverable generation. Only staged and shadow_validated observations are accepted. Stores one bounded latest shadow observation and an independent monotonic cursor per consumer, artifact kind and authority scope. It never changes serving observations, serving cursors, configuration or positive LKG. Release selection and latest expectation are rechecked under the publication lock before commit. The normal convergence endpoint selects these observations only for their exact shadow release; serving convergence never reads them. Candidate capability admission can use only the exact currently selected shadow. Serving edge reports use the verified route or TLS member generation in the reported artifact kind and scope, never the enclosing group bundle generation. Existing serving registrations are not rewritten by shadow observations, including their retained LKG roots. PostgreSQL acceptance additionally rechecks the complete signed input closure and current durable verified local pins before committing the shadow observation and audit event. Cold or changed dependencies refuse the observation; this endpoint never restores inputs. A bounded admission lock refusal returns retryable HTTP 503 with Retry-After: 1 without committing the observation or audit event.
    */
   shadowPlatformConsumerHeartbeat: {
     requestBody: {
