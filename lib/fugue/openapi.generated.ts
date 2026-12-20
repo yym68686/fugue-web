@@ -12125,6 +12125,17 @@ export interface components {
       contact: string;
       renew_before_hours: number;
       retry_base_seconds: number;
+      /**
+       * @description Opt into HTTP-01 issuance and renewal for verified, DNS-ready external CNAMEs
+       * pointing to the owner's dedicated target under target_base. Explicit domains
+       * take precedence, including external issuers. GET returns the declaration.
+       */
+      verified_external_cname?: {
+        /** Format: hostname */
+        target_base: string;
+        /** @description Public entry IPs required in addition to every resolved address. */
+        validation_targets: string[];
+      };
       domains: components["schemas"]["TLSIssuanceDomainPolicy"][];
     };
     TLSIssuanceDomainPolicy: {
