@@ -208,6 +208,63 @@ createServer(async (req, res) => {
       return res.writeHead(400).end('{"error":"Invalid fixture write"}');
     }
   }
+  // Exercise the console proxy with synthetic metadata only. No replica or
+  // remote target is ever contacted, even when the user clicks confirm.
+  if (path.startsWith("/v1/apps/fixture-app/backups/") || path.startsWith("/v1/backups/restore-") || path === "/v1/backups/policies/policy_files/retention-preview") {
+    if (platform || !req.headers.authorization) return res.writeHead(403).end("{}");
+    const target = { type: "persistent-storage", app_id: app.id };
+    const active = process.env.FUGUE_TEST_BACKUP_WRITES === "1" && tenant === 1;
+    if (req.method === "GET" && path === "/v1/apps/fixture-app/backups/status") {
+      return res.end(JSON.stringify({ app, policies: [{
+        id: "policy_files", app_id: app.id, target, enabled: true, schedule: "0 2 * * *",
+        protection_requirement: "online_snapshot", retention: { mode: "days", retain_days: 7, protect_latest: 1 },
+      }], posture: [{
+        target, policy_id: "policy_files", status: "active", approved_backend_id: "store_files",
+        effective_engine: "longhorn-snapshot", capabilities: ["online_snapshot"], protection_state: "protected",
+        actions: active ? ["backup", "preview_clone", "execute_clone", "configure"] : [],
+        recovery_point_at: "2026-12-10T02:00:00Z", remote_verified_at: "2026-12-10T02:02:30Z",
+        consistency: "crash_consistent", recovery_artifact_id: "files_12",
+        metering_scope: "shared_repository", recovery_logical_bytes: "2147483648", recovery_uploaded_bytes: "0",
+        restore_drill_status: "succeeded", drill_artifact_id: "files_11", drill_at: "2026-12-09T03:00:00Z",
+        latest_error_code: "backup_source_changed",
+      }, { target: { ...target, type: "app-database" }, protection_state: "disabled" }],
+      artifacts: [{ object_key: "private-backup-object", manifest: { metadata: { url: "private-backup-location" } } }] }));
+    }
+    if (!active) return res.writeHead(403).end("{}");
+    const receipt = { id: "drill_files", app_id: app.id, mode: "clone", execution_version: 2 };
+    if (path === "/v1/backups/restore-runs/drill_files" && req.method === "GET") {
+      return res.end(JSON.stringify({ run: { ...receipt, status: "succeeded", verified_at: new Date().toISOString(),
+        verification: "remote_block_map_verified" } }));
+    }
+    if (req.method !== "POST") return res.writeHead(405).end("{}");
+    let payload = "";
+    for await (const chunk of req) payload += chunk;
+    const input = JSON.parse(payload);
+    if (path === "/v1/backups/policies/policy_files/retention-preview" && input.mode === "days") {
+      const affected = input.retain_days < 7 ? ["older_file_1", "older_file_2"] : [];
+      return res.end(JSON.stringify({ policy_id: "policy_files", retention: input, newly_expiring: affected.length,
+        artifact_ids: affected, retention_digest: "b".repeat(64), billing_effect: "unchanged_until_verified_cleanup" }));
+    }
+    if (path === "/v1/apps/fixture-app/backups/policies" && input.id === "policy_files" &&
+        input.retention?.mode === "days" && (input.retention?.retain_days === 10 || input.retention?.retain_days === 4 && input.retention_digest === "b".repeat(64)) && input.retain_count == null &&
+        input.protection_requirement === "online_snapshot" && input.target?.type === target.type) {
+      return res.end(JSON.stringify({ policy: { id: "policy_files", app_id: app.id } }));
+    }
+    if (path === "/v1/apps/fixture-app/backups/runs" && input.policy_id === "policy_files" && req.headers["idempotency-key"]) {
+      return res.end(JSON.stringify({ run: { id: "run_files", app_id: app.id, status: "pending" } }));
+    }
+    if (input.app_id !== app.id || input.mode !== "clone" || input.execution_version !== 2) return res.writeHead(400).end("{}");
+    if (path === "/v1/backups/restore-plans" && input.artifact_id === "files_12") {
+      return res.end(JSON.stringify({ plan: { ...receipt, id: "plan_files", target, artifact_id: input.artifact_id,
+        plan_digest: "a".repeat(64), temporary_bytes: "2147483648", expires_at: new Date(Date.now() + 60_000).toISOString(),
+        executable: true, blockers: [] } }));
+    }
+    if (path === "/v1/backups/restore-runs" && input.plan_id === "plan_files" && input.plan_digest === "a".repeat(64)
+        && req.headers["idempotency-key"]) {
+      return res.end(JSON.stringify({ run: { ...receipt, status: "running", stage: "verify_remote" } }));
+    }
+    return res.writeHead(409).end("{}");
+  }
   const syntheticCopy = req.method === "POST" && path === "/v1/apps/fixture-app/storage/capacity";
   if (req.method !== "GET" && !syntheticCopy) return res.writeHead(405).end('{"error":"Synthetic test data are read-only"}');
   switch (path) {

@@ -2410,31 +2410,31 @@ export interface paths {
   "/v1/backups/backends": {
     /**
      * List Backup Backends
-     * @description Tenant callers receive their tenant-owned backends and shared platform backends. Shared platform backends are read-only to tenant callers.
+     * @description Workspace scope is required. Project credentials cannot manage or inspect repositories. Tenant callers receive their tenant-owned backends and shared platform backends. Shared platform backends are read-only to tenant callers.
      */
     get: operations["listBackupBackends"];
     /**
      * Create Backup Backend
-     * @description Creates a tenant-owned backend or, when rotate_only is true, rotates credentials for a backend owned by the caller's tenant. Creating or rotating a shared platform backend requires platform administrator access.
+     * @description Workspace scope is required. Project credentials cannot manage or inspect repositories. Creates a tenant-owned backend or, when rotate_only is true, rotates credentials for a backend owned by the caller's tenant. Creating or rotating a shared platform backend requires platform administrator access.
      */
     post: operations["createBackupBackend"];
   };
   "/v1/backups/backends/{id}": {
     /**
      * Get Backup Backend
-     * @description Tenant callers can read backends owned by their tenant and shared platform backends. Shared platform backends are read-only to tenant callers.
+     * @description Workspace scope is required. Project credentials cannot manage or inspect repositories. Tenant callers can read backends owned by their tenant and shared platform backends. Shared platform backends are read-only to tenant callers.
      */
     get: operations["getBackupBackend"];
     /**
      * Delete Backup Backend
-     * @description Tenant callers may delete only backends owned by their tenant; deleting shared platform backends requires platform administrator access.
+     * @description Workspace scope is required. Project credentials cannot manage or inspect repositories. Tenant callers may delete only backends owned by their tenant; deleting shared platform backends requires platform administrator access.
      */
     delete: operations["deleteBackupBackend"];
   };
   "/v1/backups/backends/{id}/test": {
     /**
      * Test Backup Backend
-     * @description Tests a tenant-owned backend and records the result. Testing shared platform backends requires platform administrator access because it mutates backend health metadata.
+     * @description Workspace scope is required. Project credentials cannot manage or inspect repositories. Tests a tenant-owned backend and records the result. Testing shared platform backends requires platform administrator access because it mutates backend health metadata.
      */
     post: operations["testBackupBackend"];
   };
@@ -2461,6 +2461,13 @@ export interface paths {
      * @description Updates a backup policy, including enabled-only changes. Non-platform callers may modify only tenant-owned policies whose referenced resources belong to their tenant; platform policies require platform administrator access.
      */
     patch: operations["patchBackupPolicy"];
+  };
+  "/v1/backups/policies/{id}/retention-preview": {
+    /**
+     * Preview earlier expiration of existing recovery points
+     * @description Requires backup.write. Compare a proposed explicit retention boundary with the current policy without writing any data. Review the result before sending its digest on the policy update.
+     */
+    post: operations["previewBackupRetention"];
   };
   "/v1/backups/runs": {
     /**
@@ -2528,8 +2535,15 @@ export interface paths {
     /** Create Backup Restore Run */
     post: operations["createBackupRestoreRun"];
   };
+  "/v1/backups/restore-runs/{id}": {
+    /** Read an authorized restore run and its verification phases */
+    get: operations["getBackupRestoreRun"];
+  };
   "/v1/backups/usage": {
-    /** Get Backup Usage */
+    /**
+     * Get Backup Usage
+     * @description Workspace scope is required to read backup usage across projects.
+     */
     get: operations["getBackupUsage"];
   };
   "/v1/admin/backups/status": {
@@ -3270,10 +3284,33 @@ export interface components {
       database?: string;
       component?: string;
       /** @enum {string} */
-      engine?: "logical-pgdump" | "longhorn-snapshot";
+      protection_requirement?: "online_snapshot" | "offline_files";
+      /** @description Opaque identity of an authorized logical volume. */
+      source_id?: string;
+      /** @description Opaque enrolled source incarnation. */
+      source_revision?: string;
+      /** @description Server-owned protection authorization. A policy edit invalidates queued tasks from earlier revisions. */
+      policy_revision?: string;
+      /** @enum {string} */
+      engine?: "logical-pgdump" | "longhorn-snapshot" | "file-archive";
       remote_snapshot_required?: boolean;
     };
+    BackupRetentionReview: {
+      policy_id: string;
+      retention: components["schemas"]["BackupRetentionPolicy"];
+      newly_expiring: number;
+      /** @description First 25 newly expiring artifact identifiers in descending creation order. The digest covers the full set. */
+      artifact_ids: string[];
+      retention_digest: string;
+      /** @enum {string} */
+      billing_effect: "unchanged_until_verified_cleanup";
+    };
     BackupRetentionPolicy: {
+      /**
+       * @description Choose exactly one positive retention boundary. Omission preserves legacy combined limits.
+       * @enum {string}
+       */
+      mode?: "days" | "count";
       retain_count?: number;
       retain_days?: number;
       protect_latest?: number;
@@ -3289,11 +3326,13 @@ export interface components {
       scope?: "platform" | "tenant" | "project" | "app";
       target?: components["schemas"]["BackupTarget"];
       backend_id?: string;
+      /** @enum {string} */
+      protection_requirement?: "online_snapshot" | "offline_files";
       /**
-       * @description Database backup engine. longhorn-snapshot requires a Longhorn CSI volume and configured remote R2 backup target; it fails closed and never falls back to pg_dump.
+       * @description Resolved backup engine. Longhorn requires an authorized dedicated volume and the configured R2 target. No fallback is performed.
        * @enum {string}
        */
-      engine?: "logical-pgdump" | "longhorn-snapshot";
+      engine?: "logical-pgdump" | "longhorn-snapshot" | "file-archive";
       /** @description Require a remote storage snapshot and reject local staging or logical dump fallback. */
       remote_snapshot_required?: boolean;
       enabled?: boolean;
@@ -3321,6 +3360,8 @@ export interface components {
       [key: string]: unknown;
     };
     BackupPolicyRequest: {
+      /** @description Required for explicit retention changes that make existing recovery points eligible for immediate expiration. */
+      retention_digest?: string;
       /** @description Existing policy id to update. The id must already be visible and authorized to the caller; omit it to create or upsert by the scope-local slug. */
       id?: string;
       tenant_id?: string;
@@ -3330,7 +3371,9 @@ export interface components {
       target?: components["schemas"]["BackupTarget"];
       backend_id?: string;
       /** @enum {string} */
-      engine?: "logical-pgdump" | "longhorn-snapshot";
+      protection_requirement?: "online_snapshot" | "offline_files";
+      /** @enum {string} */
+      engine?: "logical-pgdump" | "longhorn-snapshot" | "file-archive";
       remote_snapshot_required?: boolean;
       enabled?: boolean;
       /** @description Numeric five-field cron expression evaluated in UTC. The @hourly shortcut is also accepted. */
@@ -3378,6 +3421,16 @@ export interface components {
       [key: string]: unknown;
     };
     BackupArtifact: {
+      /**
+       * Format: int64
+       * @description Bytes newly uploaded. Missing when unknown.
+       */
+      uploaded_bytes?: number;
+      /** Format: date-time */
+      recovery_point_at?: string;
+      /** Format: date-time */
+      remote_verified_at?: string;
+      consistency?: string;
       id?: string;
       run_id?: string;
       policy_id?: string;
@@ -3405,6 +3458,14 @@ export interface components {
       [key: string]: unknown;
     };
     BackupRestorePlan: {
+      execution_version?: number;
+      plan_digest?: string;
+      /** Format: date-time */
+      expires_at?: string;
+      executable?: boolean;
+      expected_revision?: string;
+      temporary_bytes?: string;
+      blockers?: components["schemas"]["BackupBlocker"][];
       id?: string;
       artifact_id?: string;
       target?: components["schemas"]["BackupTarget"];
@@ -3421,11 +3482,25 @@ export interface components {
       [key: string]: unknown;
     };
     BackupRestorePlanRequest: {
+      /** @description Expected service for this recovery point. */
+      app_id?: string;
+      /**
+       * @description Preview the isolated restore protocol. Omit to retain the legacy planning behavior.
+       * @enum {integer}
+       */
+      execution_version?: 2;
       artifact_id: string;
       target?: components["schemas"]["BackupTarget"];
       mode?: string;
     };
     BackupRestoreRun: {
+      execution_version?: number;
+      app_id?: string;
+      project_id?: string;
+      stage?: string;
+      /** Format: date-time */
+      verified_at?: string;
+      verification?: string;
       id?: string;
       plan_id?: string;
       artifact_id?: string;
@@ -3443,6 +3518,16 @@ export interface components {
       [key: string]: unknown;
     };
     BackupRestoreRunRequest: {
+      /**
+       * @description Requires an Idempotency-Key and the digest of a current executable plan. Older requests only record intent.
+       * @enum {integer}
+       */
+      execution_version?: 2;
+      /** @description Expected service for the isolated drill. */
+      app_id?: string;
+      plan_digest?: string;
+      /** @description Explicit consent is mandatory for replacement and never changes the mode of a plan. */
+      confirm_replace?: boolean;
       plan_id: string;
       mode?: string;
     };
@@ -3543,7 +3628,39 @@ export interface components {
       updated_at?: string;
       reconciliation?: components["schemas"]["BackupUsageReconciliation"];
     };
+    BackupBlocker: {
+      code: string;
+      message: string;
+      next_step: string;
+      /** Format: date-time */
+      observed_at?: string;
+    };
     BackupPosture: {
+      /** @description Authorized destination for this service when online snapshots are available. */
+      approved_backend_id?: string;
+      effective_engine?: string;
+      recovery_artifact_id?: string;
+      /** @enum {string} */
+      metering_scope?: "exclusive_objects" | "shared_repository";
+      /** @description Logical bytes in this recovery point. */
+      recovery_logical_bytes?: string;
+      /** @description Bytes uploaded for this recovery point. An absent value is unknown. */
+      recovery_uploaded_bytes?: string;
+      actions?: ("backup" | "preview_clone" | "execute_clone" | "replace" | "configure")[];
+      /** @enum {string} */
+      protection_state?: "disabled" | "waiting" | "protected" | "stale" | "blocked" | "unknown";
+      source_scope?: string;
+      capabilities?: string[];
+      blocker?: components["schemas"]["BackupBlocker"];
+      /** Format: date-time */
+      recovery_point_at?: string;
+      /** Format: date-time */
+      remote_verified_at?: string;
+      drill_artifact_id?: string;
+      /** Format: date-time */
+      drill_at?: string;
+      consistency?: string;
+      latest_error_code?: string;
       target?: components["schemas"]["BackupTarget"];
       status?: string;
       message?: string;
@@ -3646,6 +3763,7 @@ export interface components {
       };
       policies?: components["schemas"]["BackupPolicy"][];
       artifacts?: components["schemas"]["BackupArtifact"][];
+      /** @description The preferred database and file policies come first. Additional enabled database policies have separate rows identified by policy_id. Metering is reported once per target. */
       posture?: components["schemas"]["BackupPosture"][];
       [key: string]: unknown;
     };
@@ -7716,6 +7834,9 @@ export interface components {
     /** @description Exact nonnegative byte count as a decimal string. */
     AccountByteCount: string;
     AccountStorageCapacity: {
+      /** @description Resource coverage of the delivered application capacity. */
+      usage_scope?: string;
+      independent_commitments_bytes?: components["schemas"]["AccountByteCount"];
       /** @enum {string} */
       state: "unconfigured" | "provisioning" | "ready" | "full" | "files_full" | "stale" | "unavailable" | "verifying";
       /** Format: int64 */
@@ -28854,7 +28975,7 @@ export interface operations {
   };
   /**
    * List Backup Backends
-   * @description Tenant callers receive their tenant-owned backends and shared platform backends. Shared platform backends are read-only to tenant callers.
+   * @description Workspace scope is required. Project credentials cannot manage or inspect repositories. Tenant callers receive their tenant-owned backends and shared platform backends. Shared platform backends are read-only to tenant callers.
    */
   listBackupBackends: {
     responses: {
@@ -28869,7 +28990,7 @@ export interface operations {
   };
   /**
    * Create Backup Backend
-   * @description Creates a tenant-owned backend or, when rotate_only is true, rotates credentials for a backend owned by the caller's tenant. Creating or rotating a shared platform backend requires platform administrator access.
+   * @description Workspace scope is required. Project credentials cannot manage or inspect repositories. Creates a tenant-owned backend or, when rotate_only is true, rotates credentials for a backend owned by the caller's tenant. Creating or rotating a shared platform backend requires platform administrator access.
    */
   createBackupBackend: {
     requestBody: {
@@ -28889,7 +29010,7 @@ export interface operations {
   };
   /**
    * Get Backup Backend
-   * @description Tenant callers can read backends owned by their tenant and shared platform backends. Shared platform backends are read-only to tenant callers.
+   * @description Workspace scope is required. Project credentials cannot manage or inspect repositories. Tenant callers can read backends owned by their tenant and shared platform backends. Shared platform backends are read-only to tenant callers.
    */
   getBackupBackend: {
     parameters: {
@@ -28909,7 +29030,7 @@ export interface operations {
   };
   /**
    * Delete Backup Backend
-   * @description Tenant callers may delete only backends owned by their tenant; deleting shared platform backends requires platform administrator access.
+   * @description Workspace scope is required. Project credentials cannot manage or inspect repositories. Tenant callers may delete only backends owned by their tenant; deleting shared platform backends requires platform administrator access.
    */
   deleteBackupBackend: {
     parameters: {
@@ -28929,7 +29050,7 @@ export interface operations {
   };
   /**
    * Test Backup Backend
-   * @description Tests a tenant-owned backend and records the result. Testing shared platform backends requires platform administrator access because it mutates backend health metadata.
+   * @description Workspace scope is required. Project credentials cannot manage or inspect repositories. Tests a tenant-owned backend and records the result. Testing shared platform backends requires platform administrator access because it mutates backend health metadata.
    */
   testBackupBackend: {
     parameters: {
@@ -29049,6 +29170,31 @@ export interface operations {
     };
   };
   /**
+   * Preview earlier expiration of existing recovery points
+   * @description Requires backup.write. Compare a proposed explicit retention boundary with the current policy without writing any data. Review the result before sending its digest on the policy update.
+   */
+  previewBackupRetention: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BackupRetentionPolicy"];
+      };
+    };
+    responses: {
+      /** @description Recovery points which become eligible for expiry now */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BackupRetentionReview"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
    * List Backup Runs
    * @description Tenant callers receive only runs owned by their tenant; platform runs require platform administrator access.
    */
@@ -29081,6 +29227,11 @@ export interface operations {
    * @description Starts a direct or policy-backed backup. Non-platform callers may use only policies and target resources owned by their tenant; platform targets require platform administrator access.
    */
   createBackupRun: {
+    parameters: {
+      header?: {
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKeyHeader"];
+      };
+    };
     requestBody?: {
       content: {
         "application/json": components["schemas"]["BackupRunRequest"];
@@ -29284,6 +29435,11 @@ export interface operations {
   };
   /** Create Backup Restore Run */
   createBackupRestoreRun: {
+    parameters: {
+      header?: {
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKeyHeader"];
+      };
+    };
     requestBody: {
       content: {
         "application/json": components["schemas"]["BackupRestoreRunRequest"];
@@ -29299,7 +29455,27 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Get Backup Usage */
+  /** Read an authorized restore run and its verification phases */
+  getBackupRestoreRun: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    responses: {
+      /** @description Current restore progress. Acceptance does not prove successful recovery. */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BackupRestoreRunResponse"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Get Backup Usage
+   * @description Workspace scope is required to read backup usage across projects.
+   */
   getBackupUsage: {
     responses: {
       /** @description Successful response */
@@ -29365,6 +29541,9 @@ export interface operations {
   /** Create App Backup Run */
   createAppBackupRun: {
     parameters: {
+      header?: {
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKeyHeader"];
+      };
       path: {
         id: components["parameters"]["IdPathParam"];
       };

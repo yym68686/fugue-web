@@ -1473,3 +1473,108 @@ test("passkeys bind on profile, sign in without an email, reject replay and can 
     await db.end();
   }
 });
+
+test("service backups require confirmation and keep the isolated drill separate from live data", async ({ page }, info) => {
+  test.skip(!hasFixture || process.env.FUGUE_TEST_BACKUP_WRITES !== "1", "Requires synthetic backup responses");
+  await signIn(page, false, "zh-CN", "light");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const endpoint = "/api/console/apps/fixture-app/backups";
+  const requests: { action: string; key: string }[] = [];
+  page.on("request", request => {
+    if (request.method() === "POST" && request.url().endsWith(endpoint)) {
+      requests.push({ action: request.postDataJSON().action, key: request.headers()["idempotency-key"] });
+    }
+  });
+  await page.goto("/projects/fixture-project?service=fixture-app");
+  await page.getByRole("tab", { name: "设置", exact: true }).click();
+  const panel = page.getByRole("region", { name: "备份与恢复" });
+  await expect(panel).toContainText("远端恢复点已核验");
+  await expect(panel).toContainText("7 天");
+  await expect(panel).toContainText("2 GiB / 0 GiB");
+  await expect(panel).toContainText("此恢复点尚未演练");
+  await expect(panel).toContainText("最近一次备份失败");
+  await expect(panel).toContainText("文件与 PostgreSQL 分别备份");
+  await expect(panel).not.toContainText("替换当前数据");
+  await noPageOverflow(page);
+  const publicStatus = await (await page.request.get(endpoint)).text();
+  expect(publicStatus).not.toContain("private-backup-");
+  await panel.screenshot({ path: info.outputPath("service-backups-mobile.png") });
+  const modal = page.getByRole("dialog");
+  await panel.getByRole("button", { name: "立即备份" }).click();
+  await modal.getByRole("button", { name: "取消" }).click();
+  expect(requests).toHaveLength(0);
+  await panel.getByRole("button", { name: "编辑每日备份" }).click();
+  await modal.getByLabel("保留天数").fill("10");
+  await modal.getByRole("button", { name: "保存每日备份" }).click();
+  await expect(panel).toContainText("备份计划已保存");
+  await panel.getByRole("button", { name: "立即备份" }).click();
+  await modal.getByRole("button", { name: "开始备份" }).click();
+  await expect(panel).toContainText("备份请求已受理");
+  await page.setViewportSize({ width: 1200, height: 840 });
+  await panel.getByRole("button", { name: "恢复到隔离副本" }).click();
+  await expect(modal).toContainText("2026-12-10 02:00:00 UTC");
+  await expect(modal).toContainText("2 GiB");
+  await expect(modal).toContainText("服务不停机");
+  await expect(modal).toContainText("其他服务和数据库保持不变");
+  await modal.screenshot({ path: info.outputPath("isolated-recovery.png") });
+  expect(requests.map(r => r.action)).toEqual(["configure", "backup", "preview"]);
+  await modal.getByRole("button", { name: "开始恢复演练" }).evaluate(button => {
+    (button as HTMLButtonElement).click();
+    (button as HTMLButtonElement).click();
+  });
+  await expect(panel).toContainText("隔离副本已核验并移除", { timeout: 12000 });
+  expect(requests.map(r => r.action)).toEqual(["configure", "backup", "preview", "execute"]);
+  expect(new Set(requests.map(r => r.key)).size).toBe(4);
+  const rejected = await page.request.post(endpoint, { data: { action: "execute", plan: "plan_files",
+    digest: "a".repeat(64), mode: "replace" }, headers: { "Idempotency-Key": randomUUID(), Origin: url } });
+  expect(rejected.status()).toBe(400);
+});
+
+test("read-only backup status does not offer backup writes or restore execution", async ({ page }) => {
+  test.skip(!hasFixture, "Requires the local fixture");
+  await signIn(page, true, "en", "dark");
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/projects/fixture-project?service=fixture-app");
+  await page.getByRole("tab", { name: "Settings", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Backups and recovery" });
+  await expect(panel).toContainText("Remote point verified");
+  await expect(panel).toContainText("Not tested for this point");
+  await expect(panel.getByRole("button")).toHaveCount(1);
+  await expect(panel.getByRole("button", { name: "Refresh" })).toBeVisible();
+  await noPageOverflow(page);
+});
+
+test("shortening retention reviews the affected points before confirmation", async ({ page }, info) => {
+  test.skip(!hasFixture || process.env.FUGUE_TEST_BACKUP_WRITES !== "1", "Requires synthetic backup responses");
+  await signIn(page, false, "zh-CN", "light");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const digests: (string | undefined)[] = [];
+  page.on("request", request => {
+    if (request.method() === "POST" && request.url().endsWith("/api/console/apps/fixture-app/backups")) {
+      digests.push(request.postDataJSON().digest);
+    }
+  });
+  await page.goto("/projects/fixture-project?service=fixture-app");
+  await page.getByRole("tab", { name: "设置", exact: true }).click();
+  const panel = page.getByRole("region", { name: "备份与恢复" });
+  const modal = page.getByRole("dialog");
+  for (const confirm of [false, true]) {
+    await panel.getByRole("button", { name: "编辑每日备份" }).click();
+    await modal.getByLabel("保留天数").fill("4");
+    await modal.getByRole("button", { name: "保存每日备份" }).click();
+    await expect(modal).toContainText("另外 2 个恢复点");
+    await expect(modal).toContainText("older_file_2");
+    await expect(modal).toContainText("费用在确认清理完成后才会变化");
+    await expect(panel).not.toContainText("备份计划已保存");
+    await noPageOverflow(page);
+    if (!confirm) {
+      await modal.screenshot({ path: info.outputPath("retention-review.png") });
+      await modal.getByRole("button", { name: "取消" }).click();
+      expect(digests).toEqual([undefined]);
+      continue;
+    }
+    await modal.getByRole("button", { name: "确认缩短保留期" }).click();
+    await expect(panel).toContainText("备份计划已保存");
+    expect(digests).toEqual([undefined, undefined, "b".repeat(64)]);
+  }
+});

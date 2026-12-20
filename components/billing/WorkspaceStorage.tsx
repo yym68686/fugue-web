@@ -112,6 +112,9 @@ export function WorkspaceStorage({ capacity }: { capacity: WorkspaceCapacity }) 
               </>
             ) : <p className="sub" role="status">{t(capacity.state === "unavailable" ? "Storage service unavailable." : "Updating storage usage…")}</p>}
             <p className="sub">{t("Retained data continues to use space. Deleting the last service does not stop billing.")}</p>
+            {capacity.independent_commitments_bytes !== undefined && (
+              <p className="sub">{t("Other storage commitments")} · {storageGiB(capacity.independent_commitments_bytes)}</p>
+            )}
             {capacity.file_limit && <p className="sub">{t("Files and directories")} · {capacity.files_used ?? "—"} / {capacity.file_limit}</p>}
             {capacity.observed_at && <p className="sub">{t("Last verified")} · <StorageTime iso={capacity.observed_at} /></p>}
           </>
@@ -122,7 +125,7 @@ export function WorkspaceStorage({ capacity }: { capacity: WorkspaceCapacity }) 
           <p role="status">{t("Awaiting confirmation of {capacity}", { capacity: storageGiB(pendingTarget) })}</p>
         ) : !blocked && (
           <>
-            <p className="sub">{t("Services share this capacity and keep their files separate. Each service can use all remaining space.")}</p>
+            <p className="sub">{t("Eligible applications share this capacity and keep their files separate. Independent volumes are counted separately.")}</p>
             <div className="form-row">
               <label htmlFor="application-gib">{t("Application storage (GiB)")}</label>
               <input className="input mono" id="application-gib" type="number" min={current + 1} max={1073741824} step={1}
