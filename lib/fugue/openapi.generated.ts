@@ -2562,6 +2562,33 @@ export interface paths {
     /** Create App Backup Run */
     post: operations["createAppBackupRun"];
   };
+  "/v1/admin/storage/delegations/{updater_id}": {
+    /**
+     * Bind or revoke one owner-authorized internal shared quota device
+     * @description Requires platform administration and explicit storage.configure. Binds one active internal cluster attachment and an exact device. It never authorizes private machines or enables deployment.
+     */
+    put: operations["adminSetStorageDelegation"];
+  };
+  "/v1/admin/storage/adoptions/{operation_id}/settlement": {
+    /**
+     * Record a pre-release baseline or verify a subsequent LocalPV inventory
+     * @description Requires platform administration and explicit storage.configure. Never deletes or formats media. Baseline requires a retained source and a separate recovery and business review. Two later independent matching measurements and exact clearance are required to release only the old budget hold.
+     */
+    post: operations["adminSettleStorageAdoption"];
+  };
+  "/v1/admin/storage/elastic-readiness": {
+    /** Inspect node quota eligibility and Longhorn replica budgets without provisioning */
+    get: operations["adminGetElasticReadiness"];
+  };
+  "/v1/admin/storage/apps/{id}/adoption": {
+    /** Inspect one legacy LocalPV and price a stopped same-node migration */
+    get: operations["adminPreviewStorageAdoption"];
+    /**
+     * Submit one reviewed offline copy to an existing project-quota pool and retain its source
+     * @description Requires platform administration and explicit storage.configure. The evidence references must identify independent operator reviews of the exact plan.
+     */
+    post: operations["adminExecuteStorageAdoption"];
+  };
   "/v1/admin/storage/node-pools": {
     /** List device candidates and approved pools without volume data */
     get: operations["adminListStorageNodePools"];
@@ -8095,6 +8122,190 @@ export interface components {
       device_digest: string;
       limits: components["schemas"]["StoragePoolLimits"];
       evidence_reference: string;
+    };
+    StorageDelegation: {
+      tenant_id: string;
+      machine_id: string;
+      node_key_id: string;
+      owner_runtime_id: string;
+      device: components["schemas"]["StorageDevice"];
+      owner_evidence: string;
+      /** @enum {string} */
+      state: "approved" | "revoked";
+      /** Format: int64 */
+      expected_revision: number;
+    };
+    StorageDelegationReceipt: {
+      updater_id: string;
+      device_digest: string;
+      state: string;
+      /** Format: int64 */
+      revision: number;
+    };
+    StorageAdoptionSettlement: {
+      /** @enum {string} */
+      stage: "baseline" | "observe";
+      plan_digest: string;
+      source_pvc_uid: string;
+      source_pv_uid: string;
+      evidence_reference: string;
+      /** Format: int64 */
+      expected_reclaimed_bytes: number;
+      /** Format: int64 */
+      other_allocations_bytes?: number;
+      /** Format: int64 */
+      other_releases_bytes?: number;
+      confirm_release?: boolean;
+    };
+    StorageAdoptionReceipt: {
+      operation_id: string;
+      /** @enum {string} */
+      state: "retained" | "observing" | "released";
+      /** Format: date-time */
+      baseline_at: string;
+      /** Format: int64 */
+      baseline_free_bytes: number;
+      /** Format: date-time */
+      observed_at?: string;
+      /** Format: int64 */
+      observed_free_bytes?: number;
+      independent_observations: number;
+      /** Format: int64 */
+      reclaimed_bytes?: number;
+    };
+    StorageLonghornClass: {
+      name: string;
+      data_engine?: string;
+      replicas?: number;
+      reclaim_policy?: string;
+      binding_mode?: string;
+    };
+    StorageLonghornVolume: {
+      name: string;
+      data_engine?: string;
+      access_mode?: string;
+      replicas?: number;
+      node_name?: string;
+      state?: string;
+      robustness?: string;
+      /** Format: int64 */
+      actual_bytes?: number;
+      /** Format: int64 */
+      logical_bytes?: number;
+      snapshots?: number;
+    };
+    StorageReplicaDisk: {
+      node_name: string;
+      zone?: string;
+      disk_name: string;
+      disk_uuid?: string;
+      schedulable: boolean;
+      /** Format: int64 */
+      maximum_bytes?: number;
+      /** Format: int64 */
+      available_bytes?: number;
+      /** Format: int64 */
+      reserved_bytes?: number;
+      /** Format: int64 */
+      scheduled_bytes?: number;
+      /** Format: int64 */
+      physical_headroom_bytes?: number;
+      /** Format: int64 */
+      logical_headroom_bytes?: number;
+      /** Format: int64 */
+      scheduled_replicas?: number;
+      blockers: string[];
+    };
+    StorageElasticReadiness: {
+      /** Format: date-time */
+      observed_at: string;
+      node_name: string;
+      node_uid?: string;
+      runtime_id: string;
+      policy: components["schemas"]["StoragePolicyReview"];
+      local_pools: components["schemas"]["StorageNodePool"][];
+      quota_class_verified?: boolean;
+      /** Format: date-time */
+      localpv_observed_at?: string;
+      /** Format: int64 */
+      localpv_size_bytes?: number;
+      /** Format: int64 */
+      localpv_free_bytes?: number;
+      /** Format: int64 */
+      localpv_required_free_bytes?: number;
+      longhorn_node_ready?: boolean;
+      longhorn_csi_registered?: boolean;
+      /** Format: int64 */
+      minimal_available_percent?: number;
+      /** Format: int64 */
+      over_provisioning_percent?: number;
+      longhorn_classes?: components["schemas"]["StorageLonghornClass"][];
+      longhorn_volumes?: components["schemas"]["StorageLonghornVolume"][];
+      replica_disks: components["schemas"]["StorageReplicaDisk"][];
+      longhorn_blockers: string[];
+      blockers: components["schemas"]["StorageCapacityBlocker"][];
+    };
+    StorageLegacySource: {
+      namespace: string;
+      claim_name: string;
+      pvc_uid?: string;
+      pv_name?: string;
+      pv_uid?: string;
+      storage_class: string;
+      driver?: string;
+      volume_handle?: string;
+      filesystem?: string;
+      node_name?: string;
+      node_uid?: string;
+      reclaim_policy?: string;
+      /** Format: int64 */
+      limit_bytes: number;
+      pod_references?: number;
+      attachment_references?: number;
+    };
+    StorageAdoptionPlan: {
+      /** Format: date-time */
+      observed_at: string;
+      tenant_id: string;
+      app_id: string;
+      runtime_id: string;
+      spec_hash: string;
+      source: components["schemas"]["StorageLegacySource"];
+      target_pool_id?: string;
+      target_class: string;
+      requires_zero_cost_review: boolean;
+      requires_recovery_drill: boolean;
+      device_digest?: string;
+      /** Format: int64 */
+      policy_revision?: number;
+      /** Format: int64 */
+      pool_revision?: number;
+      /** Format: int64 */
+      copy_peak_bytes?: number;
+      /** Format: int64 */
+      grant_bytes?: number;
+      /** Format: int64 */
+      budget_available_bytes?: number;
+      executable: boolean;
+      requires_downtime: boolean;
+      retain_source: boolean;
+      plan_digest?: string;
+      blockers: components["schemas"]["StorageCapacityBlocker"][];
+    };
+    StorageAdoptionConfirmation: {
+      plan_digest: string;
+      target_pool_id: string;
+      /** Format: int64 */
+      copy_peak_bytes: number;
+      /** @enum {boolean} */
+      allow_downtime: true;
+      /** @enum {boolean} */
+      retain_source: true;
+      recovery_evidence: string;
+      zero_cost_evidence: string;
+      isolation_evidence: string;
+      /** Format: date-time */
+      maintenance_ends_at: string;
     };
     StorageNodePool: {
       pool_id: string;
@@ -29589,6 +29800,125 @@ export interface operations {
       409: {
         content: {
           "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Bind or revoke one owner-authorized internal shared quota device
+   * @description Requires platform administration and explicit storage.configure. Binds one active internal cluster attachment and an exact device. It never authorizes private machines or enables deployment.
+   */
+  adminSetStorageDelegation: {
+    parameters: {
+      path: {
+        updater_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StorageDelegation"];
+      };
+    };
+    responses: {
+      /** @description Current evidence after the guarded update */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StorageDelegationReceipt"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Record a pre-release baseline or verify a subsequent LocalPV inventory
+   * @description Requires platform administration and explicit storage.configure. Never deletes or formats media. Baseline requires a retained source and a separate recovery and business review. Two later independent matching measurements and exact clearance are required to release only the old budget hold.
+   */
+  adminSettleStorageAdoption: {
+    parameters: {
+      path: {
+        operation_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StorageAdoptionSettlement"];
+      };
+    };
+    responses: {
+      /** @description Current evidence after the guarded update */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StorageAdoptionReceipt"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Inspect node quota eligibility and Longhorn replica budgets without provisioning */
+  adminGetElasticReadiness: {
+    parameters: {
+      query: {
+        node_name: string;
+        runtime_id: string;
+      };
+    };
+    responses: {
+      /** @description Read-only evidence. Missing measurements are unknown. Replica headroom is never a placement approval. */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StorageElasticReadiness"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Inspect one legacy LocalPV and price a stopped same-node migration */
+  adminPreviewStorageAdoption: {
+    parameters: {
+      query?: {
+        target_pool_id?: string;
+        /** @description Reviewed physical peak including metadata, sparse allocation and growth. Defaults to the full volume limit. */
+        copy_peak_bytes?: number;
+      };
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    responses: {
+      /** @description Source identity and blocking reasons. The operation never stops, starts or removes the source. */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StorageAdoptionPlan"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Submit one reviewed offline copy to an existing project-quota pool and retain its source
+   * @description Requires platform administration and explicit storage.configure. The evidence references must identify independent operator reviews of the exact plan.
+   */
+  adminExecuteStorageAdoption: {
+    parameters: {
+      header: {
+        "If-Match": string;
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StorageAdoptionConfirmation"];
+      };
+    };
+    responses: {
+      /** @description Existing or newly accepted capacity operation. Completion leaves the application stopped. */
+      202: {
+        content: {
+          "application/json": components["schemas"]["OperationResponse"];
         };
       };
       default: components["responses"]["ErrorResponse"];
