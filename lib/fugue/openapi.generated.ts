@@ -7995,7 +7995,10 @@ export interface components {
       revision: number;
       /** @enum {string} */
       stage: "disabled" | "observe" | "explicit" | "default";
-      /** Format: int64 */
+      /**
+       * Format: int64
+       * @description Stable percentage of workspaces. Use zero with included_tenants so earlier readers cannot expand a pilot.
+       */
       rollout_percent: number;
       /** @enum {string} */
       contract_eligibility: "legacy" | "shared_ceiling" | "account";
@@ -8012,6 +8015,8 @@ export interface components {
       trigger_bytes: number;
       /** Format: int64 */
       logical_bytes: number;
+      /** @description Exact workspace IDs in a pilot. Requires rollout_percent zero. An empty array selects nobody. Omit to use percentage selection. Exclusions, stage and freeze still apply. This never buys storage. */
+      included_tenants?: string[];
       excluded_tenants?: string[];
       required_node_capabilities?: string[];
     };
@@ -8028,8 +8033,28 @@ export interface components {
       eligible_tenants: number;
       /** Format: int64 */
       changed_tenants: number;
-      /** Format: int64 */
+      /**
+       * Format: int64
+       * @description Pools with a current platform attachment, fresh inventory and headroom for the minimum initial assignment under this policy. Rechecked for the requested capacity at admission.
+       */
       ready_pools: number;
+      /**
+       * Format: int64
+       * @description All registered pools for this runtime including unavailable pools.
+       */
+      registered_pools?: number;
+      /**
+       * @description Placement constraint for the reviewed contract. Both node layouts require local mounts. An account_node pool requires all members on the same storage node.
+       * @enum {string}
+       */
+      placement_scope?: "legacy" | "volume_node" | "account_node";
+      /**
+       * Format: date-time
+       * @description UTC time of this review. This is not a reservation.
+       */
+      evaluated_at?: string;
+      /** @description Runtime-level constraints on new placements for the reviewed policy. An empty list is not a per-tenant grant, a writer fence or approval for cross-node sharing. */
+      admission_blockers?: components["schemas"]["StorageCapacityBlocker"][];
     };
     StorageDevice: {
       runtime_id: string;
