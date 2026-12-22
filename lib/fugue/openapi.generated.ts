@@ -8046,6 +8046,8 @@ export interface components {
       included_tenants?: string[];
       excluded_tenants?: string[];
       required_node_capabilities?: string[];
+      /** @description Immutable Kubernetes node UID for a single-workspace root_project_v1 pilot. Requires zero rollout percent and shared_ceiling without reservations or replacements. Omit on dedicated media. */
+      root_node_uid?: string;
     };
     StoragePolicyUpdate: {
       policy: components["schemas"]["StorageRuntimePolicy"];
@@ -8083,7 +8085,37 @@ export interface components {
       /** @description Runtime-level constraints on new placements for the reviewed policy. An empty list is not a per-tenant grant, a writer fence or approval for cross-node sharing. */
       admission_blockers?: components["schemas"]["StorageCapacityBlocker"][];
     };
+    /** @description Explicitly delegated ext4 directory on a worker root filesystem. The physical identity includes the root UUID and directory inode. Only one independent project is supported. No LV, full reservation, account quota or adoption is permitted. The host reserve includes platform and recovery space, separately from remaining loop growth. */
+    StorageRootDirectory: {
+      /** @description SHA-256 of the lowercase canonical system UUID without a trailing newline. Must match the Kubernetes node and the host firmware. */
+      system_uuid_sha256: string;
+      /** Format: int64 */
+      directory_inode: number;
+      /** Format: int64 */
+      host_reserve_bytes: number;
+      /** Format: int64 */
+      budget_bytes: number;
+      /** Format: int64 */
+      inode_limit: number;
+      /** Format: int64 */
+      legacy_image_inode: number;
+      /** Format: int64 */
+      legacy_image_bytes: number;
+    };
+    StorageRootUsage: {
+      /**
+       * Format: int64
+       * @description Remaining unallocated blocks of the existing local volume image.
+       */
+      legacy_growth_bytes: number;
+      /** Format: int64 */
+      used_bytes: number;
+      /** Format: int64 */
+      used_inodes: number;
+    };
+    /** @description A dedicated linear LV unless root_directory is present. Directory devices require root_project_v1 and ext4_nodelalloc capabilities, a verified rw,prjquota,nodelalloc mount, an empty pv_uuids array and empty vg_uuid and lv_uuid strings. No LVM identity is synthesized. */
     StorageDevice: {
+      root_directory?: components["schemas"]["StorageRootDirectory"];
       runtime_id: string;
       cluster_id: string;
       node_name: string;
@@ -8097,6 +8129,7 @@ export interface components {
       driver_version: string;
       capabilities: string[];
     };
+    /** @description For root_directory, elastic_device_bytes equals measured filesystem bytes, logical_bytes is bounded by the delegated budget, max_volumes is one and inode_limit must match the approved directory. */
     StoragePoolLimits: {
       /** Format: int64 */
       logical_bytes: number;
@@ -8538,7 +8571,9 @@ export interface components {
       /** Format: int64 */
       filesystem_capacity_bytes?: number;
     };
+    /** @description Root directory observations require root_usage, quota enforcement, no thick backing, zero LVM counters and the actual root filesystem capacity and available space. Other devices omit root_usage. */
     StoragePoolObservation: {
+      root_usage?: components["schemas"]["StorageRootUsage"];
       node_uid: string;
       filesystem_uuid: string;
       vg_uuid: string;
