@@ -1069,7 +1069,7 @@ export interface paths {
   "/v1/admin/cluster/network": {
     /**
      * Read cluster network observations
-     * @description Platform administrators only. Returns a bounded read-only snapshot for all nodes or a single node with diagnostic series. Does not change DNS, routes, policies or admission. Missing measurements are unknown. Times are UTC, rates are fractions, throughputs are bytes per second and interface bandwidth is bits per second.
+     * @description Platform administrators only. Returns a bounded read-only snapshot for all nodes or a single node with diagnostic series. Does not change DNS, routes, policies or admission. Missing measurements are unknown. Times are UTC, rates are fractions, throughputs are bytes per second and interface bandwidth is bits per second. For incomplete buffered uploads with a known length, the longest read gap includes the wait from the last byte (or the start of buffering) to the failed read. On older workers this interval is estimated conservatively from buffering, read and last-byte times. Completed uploads exclude any subsequent wait for the origin or response.
      */
     get: operations["getClusterNetworkQuality"];
   };
@@ -12832,6 +12832,7 @@ export interface components {
       id: string;
       duration_ms: number;
       read_ms?: number;
+      /** @description Longest upload read gap including any eligible final wait. */
       gap_ms?: number;
       write_ms?: number;
       dispatch_ms?: number;
@@ -23026,14 +23027,14 @@ export interface operations {
   };
   /**
    * Read cluster network observations
-   * @description Platform administrators only. Returns a bounded read-only snapshot for all nodes or a single node with diagnostic series. Does not change DNS, routes, policies or admission. Missing measurements are unknown. Times are UTC, rates are fractions, throughputs are bytes per second and interface bandwidth is bits per second.
+   * @description Platform administrators only. Returns a bounded read-only snapshot for all nodes or a single node with diagnostic series. Does not change DNS, routes, policies or admission. Missing measurements are unknown. Times are UTC, rates are fractions, throughputs are bytes per second and interface bandwidth is bits per second. For incomplete buffered uploads with a known length, the longest read gap includes the wait from the last byte (or the start of buffering) to the failed read. On older workers this interval is estimated conservatively from buffering, read and last-byte times. Completed uploads exclude any subsequent wait for the origin or response.
    */
   getClusterNetworkQuality: {
     parameters: {
       query?: {
         window?: "15m" | "1h" | "6h" | "24h" | "7d";
         node?: string;
-        /** @description A measured maximum read gap strictly above this value counts as stalled. */
+        /** @description An upload counts as stalled when its longest read gap, including any eligible final wait, strictly exceeds this value. */
         stall_ms?: number;
       };
     };
