@@ -2581,7 +2581,10 @@ export interface paths {
     get: operations["adminGetElasticReadiness"];
   };
   "/v1/admin/storage/apps/{id}/adoption": {
-    /** Inspect one legacy LocalPV and price a stopped same-node migration */
+    /**
+     * Inspect a local RWO claim and price a stopped same-node migration
+     * @description A dedicated managed workspace with a verified owner may be quoted with a Delete reclaim policy. The approved operation first protects the same PV with Retain and verifies it before preparing a destination.
+     */
     get: operations["adminPreviewStorageAdoption"];
     /**
      * Submit one reviewed offline copy to an existing project-quota pool and retain its source
@@ -8033,6 +8036,11 @@ export interface components {
       default_mode: "elastic" | "account";
       allow_full_reservation: boolean;
       allow_replacement: boolean;
+      /**
+       * @description Allow individually reviewed offline imports to the approved shared directory node. Does not enable ordinary volume replacements.
+       * @default false
+       */
+      allow_legacy_adoption?: boolean;
       freeze_new_allocations: boolean;
       /** Format: int64 */
       startup_bytes: number;
@@ -8309,6 +8317,13 @@ export interface components {
       node_name?: string;
       node_uid?: string;
       reclaim_policy?: string;
+      /** @description UID of the verified owner of a managed source claim. */
+      owner_uid?: string;
+      postgres_service_id?: string;
+      cluster_name?: string;
+      system_identifier?: string;
+      endpoint_uid?: string;
+      service_fingerprint?: string;
       /** Format: int64 */
       limit_bytes: number;
       pod_references?: number;
@@ -8344,6 +8359,11 @@ export interface components {
       blockers: components["schemas"]["StorageCapacityBlocker"][];
     };
     StorageAdoptionConfirmation: {
+      postgres_service_id?: string;
+      /** @description Required with postgres_service_id. Record it before suspension and supply the same value used in the stopped preview. */
+      postgres_system_id?: string;
+      /** @description Required for a database handoff. The verified primary will start behind the original endpoint. The consumer remains stopped. */
+      resume_database?: boolean;
       plan_digest: string;
       target_pool_id: string;
       /** Format: int64 */
@@ -12665,6 +12685,17 @@ export interface components {
      * An updater declaring standalone-host can accept only this capability
      * when also advertised. Cluster operations remain fenced, including
      * pending tasks from before retirement.
+     * reconcile-root-storage requires platform-admin, one pinned updater ID,
+     * and a currently delegated shared directory. The payload must include
+     * dry_run (true or false) and policy_json with action, pool_id, node_uid,
+     * epoch, and boot_id. The expand action also requires budget_bytes,
+     * max_volumes, previous_budget_bytes and previous_max_volumes. An
+     * expansion applies only the verified delegated profile and restarts
+     * the quota monitor and node agent together. The archive action requires
+     * the exact set of retired local PV handles in handles, with all writers
+     * stopped. It protects the existing sparse image against further writes
+     * without removing volumes. No path, arbitrary command, or new device is
+     * accepted. The task expires 15 minutes after creation.
      * reconcile-k3s-agent-memory requires platform-admin, a task claimed
      * within 15 minutes, and an updater advertising this capability. Supply
      * only node_updater_id as selector and payload.policy_json with schema
@@ -29932,11 +29963,18 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Inspect one legacy LocalPV and price a stopped same-node migration */
+  /**
+   * Inspect a local RWO claim and price a stopped same-node migration
+   * @description A dedicated managed workspace with a verified owner may be quoted with a Delete reclaim policy. The approved operation first protects the same PV with Retain and verifies it before preparing a destination.
+   */
   adminPreviewStorageAdoption: {
     parameters: {
       query?: {
         target_pool_id?: string;
+        /** @description Select the single managed PostgreSQL service bound to this application. A running preview reports its system identifier. Execution requires a hibernated primary on the same node. */
+        postgres_service_id?: string;
+        /** @description System identifier recorded before hibernation. Required to quote a stopped primary. The offline control file and the new primary must both match it. */
+        postgres_system_id?: string;
         /** @description Reviewed physical peak including metadata, sparse allocation and growth. Defaults to the full volume limit. */
         copy_peak_bytes?: number;
       };
