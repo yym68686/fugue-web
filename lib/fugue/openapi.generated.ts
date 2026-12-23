@@ -2565,7 +2565,7 @@ export interface paths {
   "/v1/admin/storage/delegations/{updater_id}": {
     /**
      * Bind or revoke one owner-authorized internal shared quota device
-     * @description Requires platform administration and explicit storage.configure. Binds one active internal cluster attachment and an exact device. It never authorizes private machines or enables deployment.
+     * @description Requires platform administration and explicit storage.configure. Binds one active internal cluster attachment and an exact device. A draining single-project root pool may be extended once with new owner evidence, the same physical identity, a protected incumbent project and an approved shared budget. The transition invalidates old scans and requires a new matching inventory and explicit pool approval. It never enables deployment.
      */
     put: operations["adminSetStorageDelegation"];
   };
@@ -8046,7 +8046,7 @@ export interface components {
       included_tenants?: string[];
       excluded_tenants?: string[];
       required_node_capabilities?: string[];
-      /** @description Immutable Kubernetes node UID for a single-workspace root_project_v1 pilot. Requires zero rollout percent and shared_ceiling without reservations or replacements. Omit on dedicated media. */
+      /** @description Immutable Kubernetes node UID for root_project_v1. A single-workspace pilot uses zero rollout percent. Wider cohorts require root_shared_v2 on this same node. Both use shared_ceiling without full reservations or replacements. Omit on dedicated media. */
       root_node_uid?: string;
     };
     StoragePolicyUpdate: {
@@ -8085,7 +8085,21 @@ export interface components {
       /** @description Runtime-level constraints on new placements for the reviewed policy. An empty list is not a per-tenant grant, a writer fence or approval for cross-node sharing. */
       admission_blockers?: components["schemas"]["StorageCapacityBlocker"][];
     };
-    /** @description Explicitly delegated ext4 directory on a worker root filesystem. The physical identity includes the root UUID and directory inode. Only one independent project is supported. No LV, full reservation, account quota or adoption is permitted. The host reserve includes platform and recovery space, separately from remaining loop growth. */
+    /** @description Explicit opt-in to several independent projects. The node enforces the sum of confirmed and in-flight write ceilings within budget_bytes. Protected bytes remain available to the original project and do not allocate disk blocks. Set both protected fields to zero on a new pool. */
+    StorageRootSharing: {
+      /** Format: int64 */
+      max_volumes: number;
+      /**
+       * Format: int64
+       * @description Maximum logical limit per new service. The writable grant can be lower.
+       */
+      volume_limit_bytes: number;
+      /** Format: int64 */
+      protected_project_id: number;
+      /** Format: int64 */
+      protected_bytes: number;
+    };
+    /** @description Explicitly delegated ext4 directory on a worker root filesystem. The physical identity includes the root UUID and directory inode. A single project is the default. No LV, full reservation, account quota or adoption is permitted. The host reserve includes platform and recovery space, separately from remaining loop growth. */
     StorageRootDirectory: {
       /** @description SHA-256 of the lowercase canonical system UUID without a trailing newline. Must match the Kubernetes node and the host firmware. */
       system_uuid_sha256: string;
@@ -8093,8 +8107,12 @@ export interface components {
       directory_inode: number;
       /** Format: int64 */
       host_reserve_bytes: number;
-      /** Format: int64 */
+      /**
+       * Format: int64
+       * @description Hard aggregate write authorization including any protected project.
+       */
       budget_bytes: number;
+      sharing?: components["schemas"]["StorageRootSharing"];
       /** Format: int64 */
       inode_limit: number;
       /** Format: int64 */
@@ -8113,7 +8131,7 @@ export interface components {
       /** Format: int64 */
       used_inodes: number;
     };
-    /** @description A dedicated linear LV unless root_directory is present. Directory devices require root_project_v1 and ext4_nodelalloc capabilities, a verified rw,prjquota,nodelalloc mount, an empty pv_uuids array and empty vg_uuid and lv_uuid strings. No LVM identity is synthesized. */
+    /** @description A dedicated linear LV unless root_directory is present. Directory devices require root_project_v1 and ext4_nodelalloc capabilities (also root_shared_v2 if and only if sharing is approved), a verified rw,prjquota,nodelalloc mount, an empty pv_uuids array and empty vg_uuid and lv_uuid strings. No LVM identity is synthesized. */
     StorageDevice: {
       root_directory?: components["schemas"]["StorageRootDirectory"];
       runtime_id: string;
@@ -8129,7 +8147,7 @@ export interface components {
       driver_version: string;
       capabilities: string[];
     };
-    /** @description For root_directory, elastic_device_bytes equals measured filesystem bytes, logical_bytes is bounded by the delegated budget, max_volumes is one and inode_limit must match the approved directory. */
+    /** @description For root_directory, elastic_device_bytes equals measured filesystem bytes. Without sharing, logical_bytes is bounded by the delegated budget and max_volumes is one. With approved sharing, the logical ceiling is independent of the aggregate write budget. The inode limit is per project and must match the approved directory. */
     StoragePoolLimits: {
       /** Format: int64 */
       logical_bytes: number;
@@ -8358,6 +8376,11 @@ export interface components {
       shared_pressure: string;
       /** Format: int64 */
       logical_used_bytes: number;
+      /**
+       * Format: int64
+       * @description Shared root pools only. Sum of the larger of confirmed and pending grants per non-protected project, including retained volumes. Subtract this and protected_bytes from budget_bytes for the remaining shared authorization.
+       */
+      shared_granted_bytes?: number;
       /** Format: int64 */
       volume_count: number;
       /** Format: int64 */
@@ -29842,7 +29865,7 @@ export interface operations {
   };
   /**
    * Bind or revoke one owner-authorized internal shared quota device
-   * @description Requires platform administration and explicit storage.configure. Binds one active internal cluster attachment and an exact device. It never authorizes private machines or enables deployment.
+   * @description Requires platform administration and explicit storage.configure. Binds one active internal cluster attachment and an exact device. A draining single-project root pool may be extended once with new owner evidence, the same physical identity, a protected incumbent project and an approved shared budget. The transition invalidates old scans and requires a new matching inventory and explicit pool approval. It never enables deployment.
    */
   adminSetStorageDelegation: {
     parameters: {
