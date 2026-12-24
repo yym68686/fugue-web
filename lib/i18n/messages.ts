@@ -1447,6 +1447,7 @@ export const zhCN = {
   "Read P99": "读体 P99",
   "Longest read gap P95": "最大读取间隔 P95",
   "Longest write P95": "最慢单次响应写入 P95",
+  "Nonstandard": "非标准",
   "Incomplete uploads": "请求体未完整接收率",
   "Downstream interruptions": "下游中断率",
   "The Edge records an interruption if the client disconnects or a proxy times out. This can happen after response headers are sent.": "客户端断开连接或代理超时都可能被入口记为中断。发出响应头后也可能发生中断。",

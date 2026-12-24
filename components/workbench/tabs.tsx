@@ -486,6 +486,23 @@ const WINDOWS = [
   { label: "24 hours", value: "24h" },
 ];
 
+function RequestStatus({ code }: { code?: number }) {
+  const t = useT();
+  if (code == null || !Number.isInteger(code) || code < 100 || code > 999) {
+    return <span className="chip idle">—</span>;
+  }
+  if (code >= 600) {
+    return (
+      <>
+        <span className="chip idle">{code}</span>
+        <small className="block wrap-anywhere">{t("Nonstandard")}</small>
+      </>
+    );
+  }
+  const tone = code >= 500 ? "err" : code >= 400 ? "warn" : "ok";
+  return <span className={`chip ${tone}`}>{code}</span>;
+}
+
 export function ObservabilityTab({ app }: { app: ConsoleAppDetail }) {
   const t = useT();
   const [since, setSince] = useState("1h");
@@ -582,11 +599,7 @@ export function ObservabilityTab({ app }: { app: ConsoleAppDetail }) {
                       </DetailButton>}
                     </td>
                     <td>
-                      <span
-                        className={`chip ${r.status_code == null ? "idle" : r.status_code >= 500 ? "err" : r.status_code >= 400 ? "warn" : "ok"}`}
-                      >
-                        {r.status_code ?? "—"}
-                      </span>
+                      <RequestStatus code={r.status_code} />
                     </td>
                     <td>{r.duration_ms != null ? `${r.duration_ms} ms` : "—"}</td>
                   </tr>

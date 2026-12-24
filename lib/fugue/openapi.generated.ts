@@ -1766,15 +1766,24 @@ export interface paths {
     get: operations["getPlatformDiagnosticReport"];
   };
   "/v1/apps/{id}/observability/metrics/summary": {
-    /** Get App Observability Metrics Summary */
+    /**
+     * Get App Observability Metrics Summary
+     * @description The error_rate numerator counts HTTP responses from 400 through 599. Other recorded statuses, including 600 through 999, contribute only to the request count for the selected source.
+     */
     get: operations["getAppObservabilityMetricsSummary"];
   };
   "/v1/apps/{id}/observability/metrics/timeseries": {
-    /** Get app metric history with explicit source and sampling interval */
+    /**
+     * Get app metric history with explicit source and sampling interval
+     * @description The error_rate numerator counts HTTP responses from 400 through 599. Other recorded statuses, including 600 through 999, contribute only to the request count for the selected source.
+     */
     get: operations["getAppObservabilityMetricsTimeseries"];
   };
   "/v1/apps/{id}/observability/metrics/query": {
-    /** Query App Observability Metrics */
+    /**
+     * Query App Observability Metrics
+     * @description The error_rate numerator counts HTTP responses from 400 through 599. Other recorded statuses, including 600 through 999, contribute only to the request count for the selected source.
+     */
     get: operations["queryAppObservabilityMetrics"];
   };
   "/v1/apps/{id}/observability/logs/query": {
@@ -1800,7 +1809,7 @@ export interface paths {
   "/v1/apps/{id}/observability/diagnosis": {
     /**
      * Get App Observability Diagnosis
-     * @description Request diagnosis counts 400 through 499 as client errors and 500 through 599 as server errors. Both rates use all observed requests in the selected application window.
+     * @description Request diagnosis counts 400 through 499 as client errors and 500 through 599 as server errors. Both rates use all observed requests in the selected application window. A span counts as an error when it has a status from 500 through 599 or an explicit error type.
      */
     get: operations["getAppObservabilityDiagnosis"];
   };
@@ -14315,7 +14324,10 @@ export interface components {
       /** @description Redacted HTTP request path without query string or fragment when the producer supplied one. */
       path?: string;
       method?: string;
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description Raw observed code. Values from 600 through 999 have no HTTP status class. Zero indicates missing data.
+       */
       status_code?: number;
       /** Format: int64 */
       duration_ms?: number;
@@ -15422,7 +15434,10 @@ export interface components {
       method?: string;
       traffic_class?: string;
       route_generation?: string;
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description Raw observed code, omitted for missing or invalid measurements. Values from 600 through 999 yield http.nonstandard_status with unknown failure plane unless separate request body evidence identifies a read failure or incomplete upload.
+       */
       status_code?: number;
       timing_analysis?: components["schemas"]["RequestTimingAnalysis"];
       /** Format: int64 */
@@ -18530,12 +18545,13 @@ export interface components {
     /** @description Exact redacted HTTP request path. Query strings and fragments are not accepted or returned. */
     ObservabilityRequestPathQueryParam?: string;
     StatusClassQueryParam?: "1xx" | "2xx" | "3xx" | "4xx" | "5xx";
+    /** @description Exact observed response code. Values from 600 through 999 have no HTTP status class. */
     StatusCodeQueryParam?: number;
     /** @description Maximum request summaries returned per query or stream batch. */
     ObservabilityRequestLimitQueryParam?: number;
     /** @description Restrict results to requests with duration of at least one second. */
     SlowRequestsQueryParam?: boolean;
-    /** @description Restrict results to HTTP error responses or requests with an error type. */
+    /** @description Restrict results to responses from 400 through 599 or requests with an explicit error type. This includes a recorded nonstandard_status error even though its code has no HTTP status class. */
     ErrorRequestsQueryParam?: boolean;
     TraceIdPathParam: string;
     NamespaceQueryParam?: string;
@@ -26305,7 +26321,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Get App Observability Metrics Summary */
+  /**
+   * Get App Observability Metrics Summary
+   * @description The error_rate numerator counts HTTP responses from 400 through 599. Other recorded statuses, including 600 through 999, contribute only to the request count for the selected source.
+   */
   getAppObservabilityMetricsSummary: {
     parameters: {
       query?: {
@@ -26326,7 +26345,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Get app metric history with explicit source and sampling interval */
+  /**
+   * Get app metric history with explicit source and sampling interval
+   * @description The error_rate numerator counts HTTP responses from 400 through 599. Other recorded statuses, including 600 through 999, contribute only to the request count for the selected source.
+   */
   getAppObservabilityMetricsTimeseries: {
     parameters: {
       query?: {
@@ -26365,7 +26387,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Query App Observability Metrics */
+  /**
+   * Query App Observability Metrics
+   * @description The error_rate numerator counts HTTP responses from 400 through 599. Other recorded statuses, including 600 through 999, contribute only to the request count for the selected source.
+   */
   queryAppObservabilityMetrics: {
     parameters: {
       query: {
@@ -26520,7 +26545,7 @@ export interface operations {
   };
   /**
    * Get App Observability Diagnosis
-   * @description Request diagnosis counts 400 through 499 as client errors and 500 through 599 as server errors. Both rates use all observed requests in the selected application window.
+   * @description Request diagnosis counts 400 through 499 as client errors and 500 through 599 as server errors. Both rates use all observed requests in the selected application window. A span counts as an error when it has a status from 500 through 599 or an explicit error type.
    */
   getAppObservabilityDiagnosis: {
     parameters: {
