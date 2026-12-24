@@ -167,6 +167,9 @@ export default async function ProjectDetailPage({
             </div>
           </div>
           <div className="actions">
+            <Link href={`/projects/${encodeURIComponent(detail.project_id)}/releases`} className="btn">
+              {t("Builds and releases")}
+            </Link>
             <Link href="/projects" className="btn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M15 18l-6-6 6-6" />

@@ -928,6 +928,16 @@ export interface paths {
     /** Patch Project */
     patch: operations["patchProject"];
   };
+  "/v1/projects/{id}/package-releases": {
+    /** List the latest 30 project software releases */
+    get: operations["listPackageReleases"];
+    /** Queue or manage an immutable software version */
+    post: operations["managePackageRelease"];
+  };
+  "/v1/projects/{id}/package-releases/worker": {
+    /** Claim or report a project and target scoped build or publication job */
+    post: operations["runPackageJob"];
+  };
   "/v1/projects/{id}/routes": {
     /** Get Project Route Table */
     get: operations["getProjectRoutes"];
@@ -10786,6 +10796,73 @@ export interface components {
       tls?: string;
       strip_prefix?: boolean;
       rewrite?: string;
+    };
+    PackageArtifact: {
+      name: string;
+      /** Format: int64 */
+      size: number;
+      sha256: string;
+      /** Format: uri */
+      url: string;
+    };
+    PackageJob: {
+      target: string;
+      /** @enum {string} */
+      state: "queued" | "running" | "expired" | "failed" | "succeeded" | "cancelled";
+      attempt: number;
+      /** Format: date-time */
+      expires_at?: string;
+      artifacts?: components["schemas"]["PackageArtifact"][];
+    };
+    PackageEvent: {
+      /** Format: date-time */
+      at: string;
+      event: string;
+      target?: string;
+    };
+    PackageRelease: {
+      repository: string;
+      revision: string;
+      version: string;
+      automatic: boolean;
+      /** @enum {string} */
+      state: "building" | "ready" | "publishing" | "published" | "failed" | "cancelled";
+      jobs: components["schemas"]["PackageJob"][];
+      events: components["schemas"]["PackageEvent"][];
+      /** Format: date-time */
+      created_at: string;
+    };
+    PackageReleaseList: {
+      releases: components["schemas"]["PackageRelease"][];
+    };
+    PackageReleaseAction: {
+      /** @enum {string} */
+      action: "enqueue" | "publish" | "retry" | "cancel";
+      /** @description Unique increasing major.minor.patch */
+      version: string;
+      /** @description GitHub owner/repository. Required for enqueue. */
+      repository?: string;
+      revision?: string;
+      /** @default false */
+      automatic?: boolean;
+      targets?: string[];
+    };
+    /** @description Claim requires a matching configured repository and target. Other actions require the leased version and token. Complete records verified HTTPS artifacts. Fail accepts a fixed reason code only. */
+    PackageWorkerAction: {
+      /** @enum {string} */
+      action: "claim" | "heartbeat" | "complete" | "fail";
+      repository: string;
+      target: string;
+      version?: string;
+      lease?: string;
+      /** @enum {string} */
+      reason?: "source" | "build" | "test" | "verify" | "upload" | "publish" | "timeout" | "interrupted";
+      artifacts?: components["schemas"]["PackageArtifact"][];
+    };
+    /** @description Empty when idle. Only the successful claimant receives the lease. */
+    PackageAssignment: {
+      release?: components["schemas"]["PackageRelease"];
+      lease?: string;
     };
     ProjectRouteTable: {
       tenant_id: string;
@@ -22397,6 +22474,67 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["ProjectResponse"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** List the latest 30 project software releases */
+  listPackageReleases: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PackageReleaseList"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Queue or manage an immutable software version */
+  managePackageRelease: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PackageReleaseAction"];
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PackageRelease"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Claim or report a project and target scoped build or publication job */
+  runPackageJob: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PackageWorkerAction"];
+      };
+    };
+    responses: {
+      /** @description Successful response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PackageAssignment"];
         };
       };
       default: components["responses"]["ErrorResponse"];
