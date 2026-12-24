@@ -388,3 +388,8 @@ th[aria-sort="descending"] .cluster-workload-sort { text-decoration: underline; 
   .fs-split :is(.fs-side, .fs-main) { min-height: 0; height: auto; max-height: none; border: 0; }
   .fs-split .fs-pane { min-height: 0; }
 }
+
+.site-verification :is(.panel-h, .form-foot) { flex-wrap: wrap; }
+.site-verification .form-row > * { min-width: 0; }
+.site-verification .form-foot code { flex: 1 1 18rem; overflow-wrap: anywhere; }
+.site-verification .form-hint a { text-decoration: underline; }

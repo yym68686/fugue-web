@@ -1454,6 +1454,30 @@ export async function getAppDomains(
   return Array.isArray(data.domains) ? data.domains : [];
 }
 
+export type SiteVerifications = FugueAPIComponents["schemas"]["AppSiteVerifications"];
+export type AddSiteVerification = FugueAPIComponents["schemas"]["AddAppSiteVerificationRequest"];
+
+const verificationPath = (id: string) => appPath(id, "/route/site-verifications");
+
+export type SiteVerificationRead = SiteVerifications | { available: false };
+
+export async function getSiteVerifications(key: string, id: string): Promise<SiteVerificationRead> {
+  try {
+    return await fugueGet<SiteVerifications>(key, verificationPath(id));
+  } catch (error) {
+    if (isFugueNotFound(error)) return { available: false };
+    throw error;
+  }
+}
+
+export function addSiteVerification(key: string, id: string, input: AddSiteVerification) {
+  return fugueSend<SiteVerifications>(key, "POST", verificationPath(id), input);
+}
+
+export function removeSiteVerification(key: string, id: string, record: string) {
+  return fugueSend<SiteVerifications>(key, "DELETE", verificationPath(id) + "/" + encodeURIComponent(record));
+}
+
 export type AppMailResponse = FugueAPIComponents["schemas"]["AppMailResponse"];
 export type AppMailState = FugueAPIComponents["schemas"]["AppMailBinding"]["state"];
 export type AppMailDNSObservation = FugueAPIComponents["schemas"]["AppMailDNSObservation"];

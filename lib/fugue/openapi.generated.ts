@@ -1574,6 +1574,25 @@ export interface paths {
      */
     put: operations["importAppDomainCertificate"];
   };
+  "/v1/apps/{id}/route/site-verifications": {
+    /**
+     * Inspect website ownership TXT records on the current exclusive application hostname
+     * @description Requires app.read and access to this application. Only an exclusive platform root route qualifies. A successful mutation saves intent. DNS answers and external provider ownership are independent. Withdrawals keep the hostname reserved until authoritative absence and cache expiry have been checked.
+     */
+    get: operations["listAppSiteVerifications"];
+    /**
+     * Add one Google verification TXT value without replacing other records
+     * @description Requires app.write and access to this application. Only an exclusive platform root route qualifies. A successful mutation saves intent. DNS answers and external provider ownership are independent. Withdrawals keep the hostname reserved until authoritative absence and cache expiry have been checked.
+     */
+    post: operations["addAppSiteVerification"];
+  };
+  "/v1/apps/{id}/route/site-verifications/{verification_id}": {
+    /**
+     * Withdraw one website verification value by its allocation-specific ID
+     * @description Requires app.write and access to this application. Only an exclusive platform root route qualifies. A successful mutation saves intent. DNS answers and external provider ownership are independent. Withdrawals keep the hostname reserved until authoritative absence and cache expiry have been checked.
+     */
+    delete: operations["removeAppSiteVerification"];
+  };
   "/v1/apps/{id}/route/static-edge": {
     /** Inspect independent static edge DNS routing for the primary platform hostname */
     get: operations["getAppStaticEdgeRouting"];
@@ -14136,6 +14155,27 @@ export interface components {
       route_digest: string;
       status_code: number;
     };
+    AddAppSiteVerificationRequest: {
+      /** @description Must match the current application route. Cannot select a different DNS name. */
+      expected_hostname: string;
+      value: string;
+    };
+    AppSiteVerifications: {
+      hostname: string;
+      /** @enum {string} */
+      eligibility: "eligible" | "not_platform_root" | "shared_or_reserved" | "inactive";
+      /** Format: date-time */
+      checked_at: string;
+      records: ({
+          id: string;
+          value: string;
+          /**
+           * @description Published means all configured authorities returned the value. Withdrawn means absence observed while held for cache expiry.
+           * @enum {string}
+           */
+          status: "pending" | "published" | "unknown" | "withdrawing" | "withdrawn";
+        })[];
+    };
     AppStaticEdgeRouting: {
       /** @enum {string} */
       version: "static-edge-dns-v1";
@@ -25556,6 +25596,72 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["AppDomainCertificateMetadata"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Inspect website ownership TXT records on the current exclusive application hostname
+   * @description Requires app.read and access to this application. Only an exclusive platform root route qualifies. A successful mutation saves intent. DNS answers and external provider ownership are independent. Withdrawals keep the hostname reserved until authoritative absence and cache expiry have been checked.
+   */
+  listAppSiteVerifications: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    responses: {
+      /** @description Current application verification records */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AppSiteVerifications"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Add one Google verification TXT value without replacing other records
+   * @description Requires app.write and access to this application. Only an exclusive platform root route qualifies. A successful mutation saves intent. DNS answers and external provider ownership are independent. Withdrawals keep the hostname reserved until authoritative absence and cache expiry have been checked.
+   */
+  addAppSiteVerification: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AddAppSiteVerificationRequest"];
+      };
+    };
+    responses: {
+      /** @description Current application verification records */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AppSiteVerifications"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Withdraw one website verification value by its allocation-specific ID
+   * @description Requires app.write and access to this application. Only an exclusive platform root route qualifies. A successful mutation saves intent. DNS answers and external provider ownership are independent. Withdrawals keep the hostname reserved until authoritative absence and cache expiry have been checked.
+   */
+  removeAppSiteVerification: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+        verification_id: string;
+      };
+    };
+    responses: {
+      /** @description Current application verification records */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AppSiteVerifications"];
         };
       };
       default: components["responses"]["ErrorResponse"];

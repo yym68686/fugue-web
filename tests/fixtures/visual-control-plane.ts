@@ -171,6 +171,7 @@ for (let i = 0; i < 2; i++) {
   await queryDb("INSERT INTO app_api_keys(fugue_key_id,user_email,tenant_id,label,prefix,status,source,scopes,secret_sealed) VALUES($1,$2,$3,$4,'fg_preview','active','managed',$5,$6) ON CONFLICT DO NOTHING", [`fixture-managed-${i}`,email,`fixture-tenant-${i}`,"Deploy automation token with a long name",JSON.stringify(scopes),sealText("fake-visual-secret-not-a-credential")]);
 }
 
+let siteValue = "";
 createServer(async (req, res) => {
   const { pathname: path, searchParams } = new URL(req.url ?? "/", "http://127.0.0.1");
   const skeletonDelay = Number(process.env.FUGUE_TEST_SKELETON_DELAY_MS ?? 0);
@@ -264,6 +265,26 @@ createServer(async (req, res) => {
       return res.end(JSON.stringify({ run: { ...receipt, status: "running", stage: "verify_remote" } }));
     }
     return res.writeHead(409).end("{}");
+  }
+  const sitePath = "/v1/apps/fixture-app/route/site-verifications";
+  if (path === sitePath || path === sitePath + "/site_test") {
+    if (req.method !== "GET" && (process.env.FUGUE_TEST_SITE_WRITE !== "1" || req.headers.authorization !== "Bearer fixture-backend-1")) {
+      return res.writeHead(403).end("{}");
+    }
+    let status = "published";
+    if (req.method === "POST" && path === sitePath) {
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      const input = JSON.parse(raw);
+      if (input.expected_hostname !== app.route.hostname || typeof input.value !== "string") return res.writeHead(400).end("{}");
+      siteValue = input.value;
+      status = "pending";
+    } else if (req.method === "DELETE" && path === sitePath + "/site_test") {
+      status = "withdrawing";
+    } else if (req.method !== "GET") return res.writeHead(405).end("{}");
+    const records = siteValue ? [{ id: "site_test", value: siteValue, status }] : [];
+    if (status === "withdrawing") siteValue = "";
+    return res.end(JSON.stringify({ hostname: app.route.hostname, eligibility: "eligible", checked_at: new Date().toISOString(), records }));
   }
   const syntheticCopy = req.method === "POST" && path === "/v1/apps/fixture-app/storage/capacity";
   if (req.method !== "GET" && !syntheticCopy) return res.writeHead(405).end('{"error":"Synthetic test data are read-only"}');

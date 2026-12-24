@@ -1578,3 +1578,27 @@ test("shortening retention reviews the affected points before confirmation", asy
     expect(digests).toEqual([undefined, undefined, "b".repeat(64)]);
   }
 });
+
+test("site verification uses the assigned hostname and distinguishes saved, published and withdrawing", async ({ page }) => {
+  test.skip(!hasFixture || !process.env.FUGUE_TEST_SITE_WRITE, "Requires local site verification fixture");
+  await signIn(page, false, "en", "light");
+  await page.goto("/projects/fixture-project?service=fixture-app");
+  const unavailable = await page.request.get("/api/console/apps/fixture-unavailable/site-verifications");
+  expect(unavailable.ok()).toBeTruthy();
+  expect(await unavailable.json()).toMatchObject({ result: { available: false } });
+  const panel = page.locator(".site-verification");
+  await expect(panel).toContainText("example.invalid");
+  const value = "google-site-verification=" + "0123456789abcdef".repeat(5);
+  await panel.getByLabel("Google Search Console").fill(value);
+  await panel.getByRole("button", { name: "Add verification" }).click();
+  await expect(panel).toContainText("DNS pending");
+  await panel.getByRole("button", { name: "Check DNS" }).click();
+  await expect(panel).toContainText("Published on all authorities");
+  await page.setViewportSize({ width: 320, height: 780 });
+  await noPageOverflow(page);
+  await expect(panel).toContainText(value);
+  await panel.getByRole("button", { name: "Withdraw" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Confirm" }).click();
+  await expect(panel).toContainText("Withdrawing");
+  await expect(panel.getByRole("button", { name: "Withdraw" })).toHaveCount(0);
+});

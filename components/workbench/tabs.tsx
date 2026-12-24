@@ -19,6 +19,7 @@ import CodeBlock from "@/components/landing/CodeBlock";
 import Icon from "@/components/ui/Icon";
 import CopyValue from "@/components/ui/CopyValue";
 import RowActions from "@/components/ui/RowActions";
+import { SiteVerificationPanel } from "./SiteVerificationPanel";
 import { WorkbenchSkeleton } from "./WorkbenchSkeleton";
 import { isObservedReady, observedUnreadyReason, type ObservedAppShape } from "@/lib/fugue/observed-status";
 import { unreadyReasonText } from "@/lib/fugue/unready-reason";
@@ -186,6 +187,10 @@ export function RouteTab({ app, runtime = app, observedNow }: { app: ConsoleAppD
           </ActionButton>
         </div>
       </div>
+
+      {route.hostname && (
+        <SiteVerificationPanel key={app.id + "/" + route.hostname} appId={app.id} hostname={route.hostname} />
+      )}
 
       <div className="panel">
         <div className="panel-h">
