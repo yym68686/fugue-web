@@ -2680,6 +2680,12 @@ export interface paths {
     /** List device candidates and approved pools without volume data */
     get: operations["adminListStorageNodePools"];
   };
+  "/v1/admin/storage/node-pools/{id}/legacy-retirement": {
+    /** Review the exact archived image, migrated bindings and current retirement phase */
+    get: operations["adminGetLegacyRetirement"];
+    /** Detach a verified archive from the root identity, retire it after unbinding, or settle its measured release */
+    post: operations["adminAdvanceLegacyRetirement"];
+  };
   "/v1/admin/storage/node-pools/{id}": {
     /** Inspect a node pool and its last complete physical snapshot */
     get: operations["adminGetStorageNodePool"];
@@ -8243,7 +8249,55 @@ export interface components {
       /** Format: int64 */
       legacy_image_bytes: number;
     };
+    StorageLegacyArchive: {
+      /** @enum {string} */
+      state: "archived" | "detached" | "retired";
+      handles: string[];
+      /**
+       * Format: int64
+       * @description Physical image blocks measured before removal.
+       */
+      allocated_bytes: number;
+      plan_sha256?: string;
+      /** Format: int64 */
+      free_before_bytes?: number;
+      /** Format: int64 */
+      free_after_bytes?: number;
+    };
+    StorageLegacyRetirement: {
+      /** @enum {string} */
+      phase: "archived" | "detaching" | "detached" | "retired" | "released";
+      plan_sha256: string;
+      /** Format: uuid */
+      boot_id: string;
+      /** @description Check the existing updater task before advancing. */
+      task_id?: string;
+      pool: components["schemas"]["StorageNodePool"];
+      plan: {
+        pool_id: string;
+        domain_id: string;
+        updater_id: string;
+        device_digest: string;
+        /** Format: int64 */
+        image_inode: number;
+        /** Format: int64 */
+        image_bytes: number;
+        /** Format: int64 */
+        allocated_bytes: number;
+        volumes: {
+            operation_id: string;
+            app_id: string;
+            copy_sha256: string;
+            source: components["schemas"]["StorageLegacySource"];
+            claim_name: string;
+            pvc_uid: string;
+            pv_uid: string;
+            backend_id: string;
+          }[];
+      };
+    };
     StorageRootUsage: {
+      archive?: components["schemas"]["StorageLegacyArchive"];
       /**
        * Format: int64
        * @description Remaining unallocated blocks of the existing local volume image.
@@ -12885,7 +12939,11 @@ export interface components {
      * the quota monitor and node agent together. The archive action requires
      * the exact set of retired local PV handles in handles, with all writers
      * stopped. It protects the existing sparse image against further writes
-     * without removing volumes. No path, arbitrary command, or new device is
+     * without removing volumes. The legacy-retirement operation issues detach
+     * and retire tasks only for its committed plan_sha256, exact handles,
+     * image_inode, image_bytes and allocated_bytes. Detach clears both legacy
+     * fields while preserving the file. Retire requires fresh detached inventory
+     * and absence of the original claims and PVs. No path or new device is
      * accepted. The task expires 15 minutes after creation.
      * reconcile-k3s-agent-memory requires platform-admin, a task claimed
      * within 15 minutes, and an updater advertising this capability. Supply
@@ -30503,6 +30561,51 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["StoragePoolPage"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Review the exact archived image, migrated bindings and current retirement phase */
+  adminGetLegacyRetirement: {
+    parameters: {
+      path: {
+        id: string;
+      };
+    };
+    responses: {
+      /** @description Verified current phase with optional pending updater task */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StorageLegacyRetirement"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /** Detach a verified archive from the root identity, retire it after unbinding, or settle its measured release */
+  adminAdvanceLegacyRetirement: {
+    parameters: {
+      path: {
+        id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          /** @enum {string} */
+          action: "detach" | "retire" | "settle";
+          plan_sha256: string;
+          /** Format: uuid */
+          boot_id: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Verified current phase with optional pending updater task */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StorageLegacyRetirement"];
         };
       };
       default: components["responses"]["ErrorResponse"];
