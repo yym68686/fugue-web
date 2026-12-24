@@ -55,7 +55,7 @@ export interface paths {
   "/v1/admin/ssh/front-acknowledgements/{edge_id}/{instance_uid}": {
     /**
      * Read persisted SSH route evidence for one exact edge instance
-     * @description Requires platform admin. Returns the stored acknowledgement without refreshing its timestamps. Freshness and correspondence to the currently authorized route bundle are evaluated separately. An acknowledgement is runtime evidence; it does not authorize traffic selection or prove that public traffic reaches this instance. Public transport ownership and host-key probes must be verified independently. Route derivation or evidence-store failures do not return positive evidence.
+     * @description A platform administrator or a Fleet host key scoped to this Edge pair may read the acknowledgement. Returns the stored acknowledgement without refreshing its timestamps. Freshness and correspondence to the currently authorized route bundle are evaluated separately. An acknowledgement is runtime evidence; it does not authorize traffic selection or prove that public traffic reaches this instance. Public transport ownership and host-key probes must be verified independently. Route derivation or evidence-store failures do not return positive evidence.
      */
     get: operations["adminGetSSHFrontAcknowledgement"];
   };
@@ -78,7 +78,10 @@ export interface paths {
     get: operations["listEdgeNodes"];
   };
   "/v1/edge/nodes/{edge_id}": {
-    /** Get Edge Node */
+    /**
+     * Get Edge Node
+     * @description A Fleet host key may inspect only its declared sender and paired receiver.
+     */
     get: operations["getEdgeNode"];
   };
   "/v1/edge/nodes/{edge_id}/quality": {
@@ -196,7 +199,10 @@ export interface paths {
     get: operations["adminGetPlatformReleaseEvidence"];
   };
   "/v1/admin/edge/nodes/{edge_id}/desired-state": {
-    /** Admin Get Edge Node Desired State */
+    /**
+     * Admin Get Edge Node Desired State
+     * @description A Fleet host key may read desired state only for its declared sender and paired receiver.
+     */
     get: operations["adminGetEdgeNodeDesiredState"];
   };
   "/v1/admin/edge/nodes/{edge_id}/probe": {
@@ -208,11 +214,17 @@ export interface paths {
     post: operations["adminSetEdgeNodeCanary"];
   };
   "/v1/admin/edge/nodes/{edge_id}/drain": {
-    /** Admin Drain Edge Node */
+    /**
+     * Admin Drain Edge Node
+     * @description A Fleet host key may drain only its declared sender. Its machine, updater, verified listener, address, group and previous canary state must still match at commit. The receiver remains read-only.
+     */
     post: operations["adminDrainEdgeNode"];
   };
   "/v1/admin/edge/nodes/{edge_id}/undrain": {
-    /** Admin Undrain Edge Node */
+    /**
+     * Admin Undrain Edge Node
+     * @description A Fleet host key may resume only its declared sender. Its machine, updater, verified listener, address, group and previous canary state must still match at commit. The receiver remains read-only.
+     */
     post: operations["adminUndrainEdgeNode"];
   };
   "/v1/edge/nodes/{edge_id}/token": {
@@ -489,7 +501,10 @@ export interface paths {
     post: operations["createPlatformArtifact"];
   };
   "/v1/admin/artifacts/{artifact_id}": {
-    /** Get Platform Artifact */
+    /**
+     * Get Platform Artifact
+     * @description A Fleet host key may read only validated dns_answer_bundle artifacts for DNS withdrawal checks.
+     */
     get: operations["getPlatformArtifact"];
   };
   "/v1/admin/platform-config/compile": {
@@ -618,7 +633,7 @@ export interface paths {
   "/v1/admin/platform-state/dns-runtime-facts/{node_id}": {
     /**
      * Read DNS observations from the current authenticated public backend
-     * @description Requires platform admin and artifact.read. Resolves a fresh verified Kubernetes DNS heartbeat, the current signed traffic assignment and the uniquely selected public Service backend. Reads runtime-facts through the Kubernetes Pod proxy using the DNS container's declared HTTP readiness port, with redirects disabled and an 8 MiB response limit. Pod UID, Service and EndpointSlice observations are checked around the read; current publication and expectation are checked again afterwards. If the selected backend explicitly rejects the read with HTTP 503 state_replaced, the server attempts at most one fresh snapshot from the same pinned backend within the original deadlines. Other failures are not retried. The fresh snapshot must pass every original check. During explicit cell coexistence, the physical node may have retained receipts in several authority namespaces. The immutable expected member supplies each receipt's authority; the uniquely selected public backend determines which namespace is observed. A newer receipt alone never selects an authority, and observations are not copied across namespaces. Proof IDs, plan digest, node/group and release bindings are validated against signed artifacts. ready_probe_ids and ready are evaluated at evaluated_at; expired or negative proofs cannot pass. The snapshot keeps its original timestamps and values. A failed or ambiguous lookup returns 503 without fallback, probing, configuration writes or proof renewal. The observation uses a shared 10-second budget (or an earlier request deadline) for source reads, backend observation and final revalidation. An expired budget cannot return a successful observation. This is a diagnostic observation, not serving authorization or a transaction spanning Kubernetes and the publication store.
+     * @description Requires platform admin and artifact.read or a Fleet host key. Resolves a fresh verified Kubernetes DNS heartbeat, the current signed traffic assignment and the uniquely selected public Service backend. Reads runtime-facts through the Kubernetes Pod proxy using the DNS container's declared HTTP readiness port, with redirects disabled and an 8 MiB response limit. Pod UID, Service and EndpointSlice observations are checked around the read; current publication and expectation are checked again afterwards. If the selected backend explicitly rejects the read with HTTP 503 state_replaced, the server attempts at most one fresh snapshot from the same pinned backend within the original deadlines. Other failures are not retried. The fresh snapshot must pass every original check. During explicit cell coexistence, the physical node may have retained receipts in several authority namespaces. The immutable expected member supplies each receipt's authority; the uniquely selected public backend determines which namespace is observed. A newer receipt alone never selects an authority, and observations are not copied across namespaces. Proof IDs, plan digest, node/group and release bindings are validated against signed artifacts. ready_probe_ids and ready are evaluated at evaluated_at; expired or negative proofs cannot pass. The snapshot keeps its original timestamps and values. A failed or ambiguous lookup returns 503 without fallback, probing, configuration writes or proof renewal. The observation uses a shared 10-second budget (or an earlier request deadline) for source reads, backend observation and final revalidation. An expired budget cannot return a successful observation. This is a diagnostic observation, not serving authorization or a transaction spanning Kubernetes and the publication store.
      */
     get: operations["getPlatformDNSRuntimeFacts"];
   };
@@ -768,7 +783,7 @@ export interface paths {
   "/v1/dns/nodes": {
     /**
      * List DNS Nodes
-     * @description Registered Kubernetes artifact consumers obtain serving health and generations from the current identity-bound public backend observation. Unavailable observations return unknown health and retain node membership; they never reuse legacy inventory health. Counters and endpoint metadata remain historical inventory values, identified by serving_observation. Historical zone aliases of an enrolled physical node are omitted when its canonical inventory row exists; aliases are not separate consumers.
+     * @description Registered Kubernetes artifact consumers obtain serving health and generations from the current identity-bound public backend observation. Unavailable observations return unknown health and retain node membership; they never reuse legacy inventory health. Counters and endpoint metadata remain historical inventory values, identified by serving_observation. Historical zone aliases of an enrolled physical node are omitted when its canonical inventory row exists; aliases are not separate consumers. A Fleet host key may read the authority inventory without an edge_group_id filter to detect unexpected DNS receivers.
      */
     get: operations["listDNSNodes"];
   };
@@ -2247,7 +2262,10 @@ export interface paths {
     get: operations["nodeUpdaterInstallScript"];
   };
   "/v1/node-updaters": {
-    /** List Node Updaters */
+    /**
+     * List Node Updaters
+     * @description A Fleet host key returns at most its pinned active updater. A conflicting active machine or node registration fails the read.
+     */
     get: operations["listNodeUpdaters"];
   };
   "/v1/admin/node-health": {
@@ -2259,7 +2277,10 @@ export interface paths {
     get: operations["getNodeDeepHealth"];
   };
   "/v1/node-update-tasks": {
-    /** List Node Update Tasks */
+    /**
+     * List Node Update Tasks
+     * @description A Fleet host key may read one signed host operation by task_id with limit 1, or bounded history summaries for its pinned node_updater_id with details=false and an explicit limit.
+     */
     get: operations["listNodeUpdateTasks"];
     /**
      * Create Node Update Task
@@ -2277,6 +2298,7 @@ export interface paths {
      * compiler-input archive admission.
      * A missing dependency is a conflict (409); it is distinct from a
      * missing or inaccessible task target (404).
+     * A Fleet host key may submit only a signed operate-edge-host request for its pinned updater, machine and sender. The API validates the signature independently at admission and claim.
      */
     post: operations["createNodeUpdateTask"];
   };
@@ -11881,14 +11903,17 @@ export interface components {
     CreateAPIKeyRequest: {
       tenant_id?: string;
       label: string;
+      /** @description A dedicated Fleet host credential uses the single scope fleet.host:<machine_id>:<node_updater_id>:<sender_edge_id>:<receiver_edge_id>. Only a platform administrator may grant it on a key without a tenant. Each identifier is 1 to 160 ASCII letters, digits, dots, underscores or hyphens starting with a letter or digit. The two Edge IDs must be lowercase and distinct. Access is restricted to this host's signed operations, task history, pair and DNS observations, and sender drain or resume. */
       scopes: string[];
     };
     PatchAPIKeyRequest: {
       label?: string;
+      /** @description A dedicated Fleet host credential uses the single scope fleet.host:<machine_id>:<node_updater_id>:<sender_edge_id>:<receiver_edge_id>. Only a platform administrator may grant it on a key without a tenant. Each identifier is 1 to 160 ASCII letters, digits, dots, underscores or hyphens starting with a letter or digit. The two Edge IDs must be lowercase and distinct. Access is restricted to this host's signed operations, task history, pair and DNS observations, and sender drain or resume. */
       scopes?: string[];
     };
     RotateAPIKeyRequest: {
       label?: string;
+      /** @description A dedicated Fleet host credential uses the single scope fleet.host:<machine_id>:<node_updater_id>:<sender_edge_id>:<receiver_edge_id>. Only a platform administrator may grant it on a key without a tenant. Each identifier is 1 to 160 ASCII letters, digits, dots, underscores or hyphens starting with a letter or digit. The two Edge IDs must be lowercase and distinct. Access is restricted to this host's signed operations, task history, pair and DNS observations, and sender drain or resume. */
       scopes?: string[];
     };
     DeleteAPIKeyResponse: {
@@ -18789,7 +18814,7 @@ export interface operations {
   };
   /**
    * Read persisted SSH route evidence for one exact edge instance
-   * @description Requires platform admin. Returns the stored acknowledgement without refreshing its timestamps. Freshness and correspondence to the currently authorized route bundle are evaluated separately. An acknowledgement is runtime evidence; it does not authorize traffic selection or prove that public traffic reaches this instance. Public transport ownership and host-key probes must be verified independently. Route derivation or evidence-store failures do not return positive evidence.
+   * @description A platform administrator or a Fleet host key scoped to this Edge pair may read the acknowledgement. Returns the stored acknowledgement without refreshing its timestamps. Freshness and correspondence to the currently authorized route bundle are evaluated separately. An acknowledgement is runtime evidence; it does not authorize traffic selection or prove that public traffic reaches this instance. Public transport ownership and host-key probes must be verified independently. Route derivation or evidence-store failures do not return positive evidence.
    */
   adminGetSSHFrontAcknowledgement: {
     parameters: {
@@ -18886,7 +18911,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Get Edge Node */
+  /**
+   * Get Edge Node
+   * @description A Fleet host key may inspect only its declared sender and paired receiver.
+   */
   getEdgeNode: {
     parameters: {
       path: {
@@ -19346,7 +19374,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Admin Get Edge Node Desired State */
+  /**
+   * Admin Get Edge Node Desired State
+   * @description A Fleet host key may read desired state only for its declared sender and paired receiver.
+   */
   adminGetEdgeNodeDesiredState: {
     parameters: {
       path: {
@@ -19402,7 +19433,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Admin Drain Edge Node */
+  /**
+   * Admin Drain Edge Node
+   * @description A Fleet host key may drain only its declared sender. Its machine, updater, verified listener, address, group and previous canary state must still match at commit. The receiver remains read-only.
+   */
   adminDrainEdgeNode: {
     parameters: {
       path: {
@@ -19419,7 +19453,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Admin Undrain Edge Node */
+  /**
+   * Admin Undrain Edge Node
+   * @description A Fleet host key may resume only its declared sender. Its machine, updater, verified listener, address, group and previous canary state must still match at commit. The receiver remains read-only.
+   */
   adminUndrainEdgeNode: {
     parameters: {
       path: {
@@ -20626,7 +20663,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Get Platform Artifact */
+  /**
+   * Get Platform Artifact
+   * @description A Fleet host key may read only validated dns_answer_bundle artifacts for DNS withdrawal checks.
+   */
   getPlatformArtifact: {
     parameters: {
       path: {
@@ -21143,7 +21183,7 @@ export interface operations {
   };
   /**
    * Read DNS observations from the current authenticated public backend
-   * @description Requires platform admin and artifact.read. Resolves a fresh verified Kubernetes DNS heartbeat, the current signed traffic assignment and the uniquely selected public Service backend. Reads runtime-facts through the Kubernetes Pod proxy using the DNS container's declared HTTP readiness port, with redirects disabled and an 8 MiB response limit. Pod UID, Service and EndpointSlice observations are checked around the read; current publication and expectation are checked again afterwards. If the selected backend explicitly rejects the read with HTTP 503 state_replaced, the server attempts at most one fresh snapshot from the same pinned backend within the original deadlines. Other failures are not retried. The fresh snapshot must pass every original check. During explicit cell coexistence, the physical node may have retained receipts in several authority namespaces. The immutable expected member supplies each receipt's authority; the uniquely selected public backend determines which namespace is observed. A newer receipt alone never selects an authority, and observations are not copied across namespaces. Proof IDs, plan digest, node/group and release bindings are validated against signed artifacts. ready_probe_ids and ready are evaluated at evaluated_at; expired or negative proofs cannot pass. The snapshot keeps its original timestamps and values. A failed or ambiguous lookup returns 503 without fallback, probing, configuration writes or proof renewal. The observation uses a shared 10-second budget (or an earlier request deadline) for source reads, backend observation and final revalidation. An expired budget cannot return a successful observation. This is a diagnostic observation, not serving authorization or a transaction spanning Kubernetes and the publication store.
+   * @description Requires platform admin and artifact.read or a Fleet host key. Resolves a fresh verified Kubernetes DNS heartbeat, the current signed traffic assignment and the uniquely selected public Service backend. Reads runtime-facts through the Kubernetes Pod proxy using the DNS container's declared HTTP readiness port, with redirects disabled and an 8 MiB response limit. Pod UID, Service and EndpointSlice observations are checked around the read; current publication and expectation are checked again afterwards. If the selected backend explicitly rejects the read with HTTP 503 state_replaced, the server attempts at most one fresh snapshot from the same pinned backend within the original deadlines. Other failures are not retried. The fresh snapshot must pass every original check. During explicit cell coexistence, the physical node may have retained receipts in several authority namespaces. The immutable expected member supplies each receipt's authority; the uniquely selected public backend determines which namespace is observed. A newer receipt alone never selects an authority, and observations are not copied across namespaces. Proof IDs, plan digest, node/group and release bindings are validated against signed artifacts. ready_probe_ids and ready are evaluated at evaluated_at; expired or negative proofs cannot pass. The snapshot keeps its original timestamps and values. A failed or ambiguous lookup returns 503 without fallback, probing, configuration writes or proof renewal. The observation uses a shared 10-second budget (or an earlier request deadline) for source reads, backend observation and final revalidation. An expired budget cannot return a successful observation. This is a diagnostic observation, not serving authorization or a transaction spanning Kubernetes and the publication store.
    */
   getPlatformDNSRuntimeFacts: {
     parameters: {
@@ -21787,7 +21827,7 @@ export interface operations {
   };
   /**
    * List DNS Nodes
-   * @description Registered Kubernetes artifact consumers obtain serving health and generations from the current identity-bound public backend observation. Unavailable observations return unknown health and retain node membership; they never reuse legacy inventory health. Counters and endpoint metadata remain historical inventory values, identified by serving_observation. Historical zone aliases of an enrolled physical node are omitted when its canonical inventory row exists; aliases are not separate consumers.
+   * @description Registered Kubernetes artifact consumers obtain serving health and generations from the current identity-bound public backend observation. Unavailable observations return unknown health and retain node membership; they never reuse legacy inventory health. Counters and endpoint metadata remain historical inventory values, identified by serving_observation. Historical zone aliases of an enrolled physical node are omitted when its canonical inventory row exists; aliases are not separate consumers. A Fleet host key may read the authority inventory without an edge_group_id filter to detect unexpected DNS receivers.
    */
   listDNSNodes: {
     parameters: {
@@ -28629,7 +28669,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** List Node Updaters */
+  /**
+   * List Node Updaters
+   * @description A Fleet host key returns at most its pinned active updater. A conflicting active machine or node registration fails the read.
+   */
   listNodeUpdaters: {
     responses: {
       /** @description Successful response */
@@ -28670,7 +28713,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** List Node Update Tasks */
+  /**
+   * List Node Update Tasks
+   * @description A Fleet host key may read one signed host operation by task_id with limit 1, or bounded history summaries for its pinned node_updater_id with details=false and an explicit limit.
+   */
   listNodeUpdateTasks: {
     parameters: {
       query?: {
@@ -28710,6 +28756,7 @@ export interface operations {
    * compiler-input archive admission.
    * A missing dependency is a conflict (409); it is distinct from a
    * missing or inaccessible task target (404).
+   * A Fleet host key may submit only a signed operate-edge-host request for its pinned updater, machine and sender. The API validates the signature independently at admission and claim.
    */
   createNodeUpdateTask: {
     requestBody?: {
