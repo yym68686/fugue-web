@@ -2233,6 +2233,15 @@ export interface paths {
     /** Join Cluster Install Script */
     get: operations["joinClusterInstallScript"];
   };
+  "/install/edge-host/{revision}/{asset}": {
+    /**
+     * Download a qualified public Edge host release asset
+     * @description Read an immutable Linux archive, its manifest or the corresponding upstream source.
+     * The publisher signs the exact asset digests. Downloading never authorizes a host
+     * change. The updater independently verifies the signed command and archive.
+     */
+    get: operations["downloadEdgeHostRelease"];
+  };
   "/install/node-updater.sh": {
     /** Node Updater Install Script */
     get: operations["nodeUpdaterInstallScript"];
@@ -28565,6 +28574,44 @@ export interface operations {
       200: {
         content: {
           "text/plain": string;
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Download a qualified public Edge host release asset
+   * @description Read an immutable Linux archive, its manifest or the corresponding upstream source.
+   * The publisher signs the exact asset digests. Downloading never authorizes a host
+   * change. The updater independently verifies the signed command and archive.
+   */
+  downloadEdgeHostRelease: {
+    parameters: {
+      path: {
+        revision: string;
+        asset: "edge-host-linux-amd64.tar.gz" | "edge-host-linux-arm64.tar.gz" | "manifest.json" | "haproxy-source.tar.gz";
+      };
+    };
+    responses: {
+      /** @description Public release asset from the named revision */
+      200: {
+        headers: {
+          ETag?: string;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      /** @description Unknown revision or asset */
+      404: {
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Release origin unavailable or verification failed */
+      503: {
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
         };
       };
       default: components["responses"]["ErrorResponse"];
