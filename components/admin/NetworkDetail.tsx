@@ -14,7 +14,7 @@ const publicMetrics: Rows = [
   ["public_queue_bytes", "Unsent public data"], ["rto_count", "RTO on active sockets"], ["tcp_connections", "Front TCP connections"],
   ["read_p50_ms","Read P50"], ["read_p95_ms","Read P95"], ["read_p99_ms","Read P99"],
   ["gap_p95_ms","Longest read gap P95"], ["write_p95_ms","Longest write P95"], ["incomplete_ratio","Incomplete uploads"],
-  ["cancel_ratio","Client cancellations"], ["slow_uploads","Slow uploads"], ["slow_downloads","Slow responses"],
+  ["cancel_ratio","Downstream interruptions"], ["slow_uploads","Slow uploads"], ["slow_downloads","Slow responses"],
 ];
 const originMetrics: Rows = [
   ["internal_rtt_ms","Front to Worker RTT"], ["internal_queue_bytes","Unsent to Worker"], ["dispatch_p95_ms","Dispatch P95"],
@@ -161,6 +161,7 @@ export function NetworkDetail({ node, section, initialPeriod, initialThreshold }
         <NetworkTrends node={detail} />
         <h3>{t("Public traffic")}</h3>
         <MetricsList node={detail} rows={publicMetrics} />
+        {detail.metrics.cancel_ratio && <p className={styles.meta}>{t("The Edge records an interruption if the client disconnects or a proxy times out. This can happen after response headers are sent.")}</p>}
         <SizeTable node={detail} threshold={threshold} />
         <h3>{t("Interfaces")} {detail.interface && <span className={styles.meta}>{detail.interface}</span>}</h3>
         <MetricsList node={detail} rows={interfaceMetrics} />

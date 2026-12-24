@@ -1788,7 +1788,10 @@ export interface paths {
     get: operations["getAppObservabilityTrace"];
   };
   "/v1/apps/{id}/observability/diagnosis": {
-    /** Get App Observability Diagnosis */
+    /**
+     * Get App Observability Diagnosis
+     * @description Request diagnosis counts 400 through 499 as client errors and 500 through 599 as server errors. Both rates use all observed requests in the selected application window.
+     */
     get: operations["getAppObservabilityDiagnosis"];
   };
   "/v1/apps/{id}/rollout/timeline": {
@@ -12784,6 +12787,7 @@ export interface components {
       inbound_bps?: components["schemas"]["ClusterNetworkMetric"];
       outbound_bps?: components["schemas"]["ClusterNetworkMetric"];
       incomplete_ratio?: components["schemas"]["ClusterNetworkMetric"];
+      /** @description Fraction of external requests marked interrupted by the Worker. A client disconnect or a proxy timeout can both interrupt a request, including after response headers were sent. This flag alone does not identify which peer closed the public connection. */
       cancel_ratio?: components["schemas"]["ClusterNetworkMetric"];
       write_p95_ms?: components["schemas"]["ClusterNetworkMetric"];
       dispatch_p95_ms?: components["schemas"]["ClusterNetworkMetric"];
@@ -12795,6 +12799,7 @@ export interface components {
       rejected_ratio?: components["schemas"]["ClusterNetworkMetric"];
       dns_p95_ms?: components["schemas"]["ClusterNetworkMetric"];
       origin_ttfb_p95_ms?: components["schemas"]["ClusterNetworkMetric"];
+      /** @description Fraction of observed external requests with a status from 500 through 599. Nonstandard responses remain in the denominator. */
       failure_ratio?: components["schemas"]["ClusterNetworkMetric"];
       share?: components["schemas"]["ClusterNetworkMetric"];
       active_connections?: components["schemas"]["ClusterNetworkMetric"];
@@ -14533,6 +14538,7 @@ export interface components {
       events: {
           [key: string]: unknown;
         }[];
+      /** @description Request facts whose numeric status is between 500 and 599 inclusive. */
       requests_5xx: {
           [key: string]: unknown;
         }[];
@@ -26368,7 +26374,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Get App Observability Diagnosis */
+  /**
+   * Get App Observability Diagnosis
+   * @description Request diagnosis counts 400 through 499 as client errors and 500 through 599 as server errors. Both rates use all observed requests in the selected application window.
+   */
   getAppObservabilityDiagnosis: {
     parameters: {
       query?: {
