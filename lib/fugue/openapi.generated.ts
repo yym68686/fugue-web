@@ -1058,7 +1058,10 @@ export interface paths {
   "/v1/api-keys": {
     /** List API Keys */
     get: operations["listAPIKeys"];
-    /** Create API Key */
+    /**
+     * Create API Key
+     * @description The dedicated job.run.<app_id> scope must be used alone. Such a key is restricted to job creation, status, listing and logs for the indicated app in its tenant.
+     */
     post: operations["createAPIKey"];
   };
   "/v1/api-keys/{id}": {
@@ -1320,6 +1323,32 @@ export interface paths {
      * @description Rehydrates a suspended managed PostgreSQL service from its retained PVCs. Completion requires the hibernation condition to clear and a settled, ready primary; remaining replicas may continue recovering. Resume does not start a bound app automatically.
      */
     post: operations["resumeBackingService"];
+  };
+  "/v1/jobs": {
+    /**
+     * List the newest 50 jobs for a managed app, newest first
+     * @description Requires the tenant's app.read, app.write or job.run.<app_id> capability. Workload tokens are not accepted.
+     */
+    get: operations["listComputeJobs"];
+    /**
+     * Run a command once in a fresh container using a managed app image
+     * @description The body limit is 128 KiB. Runs the selected app's active image on the managed shared runtime, as UID 10001 without its environment, volumes, service identity or network endpoints. Apps with custom network policies are ineligible. Specify a command and hard limits. The image property optionally checks the exact deployed reference. No automatic execution retries. Requires the tenant's app.write capability or a job.run.<app_id> API key. Workload tokens are not accepted. Only one nonterminal job is allowed per app. A replay of an identical Idempotency-Key and body returns the original record, including after completion. Choose a non-secret key because it appears in the execution record.
+     */
+    post: operations["createComputeJob"];
+  };
+  "/v1/jobs/{id}": {
+    /**
+     * Inspect a one-shot job and its observed exit result
+     * @description Requires the tenant's app.read, app.write or job.run.<app_id> capability. Workload tokens are not accepted.
+     */
+    get: operations["getComputeJob"];
+  };
+  "/v1/jobs/{id}/logs": {
+    /**
+     * Read the captured tail of a job's container output for 14 days after termination
+     * @description Requires the tenant's app.write or job.run.<app_id> capability. Workload tokens are not accepted. A missing capture is explicit and an empty capture is valid.
+     */
+    get: operations["getComputeJobLogs"];
   };
   "/v1/apps": {
     /**
@@ -3041,6 +3070,53 @@ export type webhooks = Record<string, never>;
 
 export interface components {
   schemas: {
+    ComputeJobResources: {
+      cpu_millicores: number;
+      memory_mebibytes: number;
+      ephemeral_storage_mebibytes: number;
+    };
+    CreateComputeJobRequest: {
+      /** @description Image owner and execution scope. Must have an active release on a managed shared runtime. */
+      app_id: string;
+      /** @description Optional expected deployed image reference. */
+      image?: string;
+      /** @description An executable and its arguments. No shell is added. Never include credentials here. */
+      command: string[];
+      /** @description Optional job-only variables with names matching ^[A-Za-z_][A-Za-z0-9_]{0,127}$. Requires configured data credential encryption. Use short-lived credentials. Input is discarded after launch and is never returned. Do not print secrets in job output. */
+      secret_env?: {
+        [key: string]: string;
+      };
+      resources: components["schemas"]["ComputeJobResources"];
+      timeout_seconds: number;
+      /**
+       * @default never
+       * @enum {string}
+       */
+      restart_policy?: "never";
+    };
+    ComputeJob: {
+      /** @description Idempotency key supplied at submission. */
+      request_key: string;
+      id: string;
+      tenant_id: string;
+      project_id: string;
+      app_id: string;
+      image: string;
+      resources: components["schemas"]["ComputeJobResources"];
+      /** @enum {string} */
+      status: "queued" | "starting" | "running" | "unknown" | "succeeded" | "failed" | "timed_out";
+      reason?: string;
+      timeout_seconds: number;
+      exit_code?: number;
+      /** Format: date-time */
+      started_at?: string;
+      /** Format: date-time */
+      finished_at?: string;
+      /** Format: date-time */
+      created_at: string;
+      /** Format: date-time */
+      updated_at: string;
+    };
     AdminProjectTransfer: {
       project_id: string;
       project_name: string;
@@ -23234,7 +23310,10 @@ export interface operations {
       default: components["responses"]["ErrorResponse"];
     };
   };
-  /** Create API Key */
+  /**
+   * Create API Key
+   * @description The dedicated job.run.<app_id> scope must be used alone. Such a key is restricted to job creation, status, listing and logs for the indicated app in its tenant.
+   */
   createAPIKey: {
     requestBody?: {
       content: {
@@ -24468,6 +24547,98 @@ export interface operations {
       503: {
         content: {
           "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * List the newest 50 jobs for a managed app, newest first
+   * @description Requires the tenant's app.read, app.write or job.run.<app_id> capability. Workload tokens are not accepted.
+   */
+  listComputeJobs: {
+    parameters: {
+      query: {
+        app_id: string;
+      };
+    };
+    responses: {
+      /** @description App-scoped execution records without inputs or secrets */
+      200: {
+        content: {
+          "application/json": {
+            jobs: components["schemas"]["ComputeJob"][];
+          };
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Run a command once in a fresh container using a managed app image
+   * @description The body limit is 128 KiB. Runs the selected app's active image on the managed shared runtime, as UID 10001 without its environment, volumes, service identity or network endpoints. Apps with custom network policies are ineligible. Specify a command and hard limits. The image property optionally checks the exact deployed reference. No automatic execution retries. Requires the tenant's app.write capability or a job.run.<app_id> API key. Workload tokens are not accepted. Only one nonterminal job is allowed per app. A replay of an identical Idempotency-Key and body returns the original record, including after completion. Choose a non-secret key because it appears in the execution record.
+   */
+  createComputeJob: {
+    parameters: {
+      header: {
+        "Idempotency-Key": string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateComputeJobRequest"];
+      };
+    };
+    responses: {
+      /** @description Accepted job or idempotent replay */
+      202: {
+        content: {
+          "application/json": components["schemas"]["ComputeJob"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Inspect a one-shot job and its observed exit result
+   * @description Requires the tenant's app.read, app.write or job.run.<app_id> capability. Workload tokens are not accepted.
+   */
+  getComputeJob: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    responses: {
+      /** @description Job status without inputs or secrets */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ComputeJob"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Read the captured tail of a job's container output for 14 days after termination
+   * @description Requires the tenant's app.write or job.run.<app_id> capability. Workload tokens are not accepted. A missing capture is explicit and an empty capture is valid.
+   */
+  getComputeJobLogs: {
+    parameters: {
+      path: {
+        id: components["parameters"]["IdPathParam"];
+      };
+    };
+    responses: {
+      /** @description Up to 65536 bytes of text from the end of the container log */
+      200: {
+        content: {
+          "application/json": {
+            job_id: string;
+            available: boolean;
+            truncated: boolean;
+            text: string;
+          };
         };
       };
       default: components["responses"]["ErrorResponse"];
