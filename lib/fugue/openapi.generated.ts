@@ -213,6 +213,18 @@ export interface paths {
     /** Admin Set Edge Node Canary */
     post: operations["adminSetEdgeNodeCanary"];
   };
+  "/v1/admin/edge/nodes/{edge_id}/dns-maintenance": {
+    /**
+     * Inspect a standalone sender's DNS publication fences
+     * @description A platform administrator or the sender's dedicated Fleet host key can inspect the selected listener and global producer, full and gray status. No artifact content or tenant route projections are returned. A verified full does not establish that a particular DNS server has applied it.
+     */
+    get: operations["getEdgeDNSMaintenance"];
+    /**
+     * Publish one signed maintenance change for a standalone sender
+     * @description Requires the sender's dedicated Fleet host key and a fresh signature from the enrolled issuer. Only the server may derive the two policy inputs. A signed exclude adds one plain maintenance hold and restore removes that exact hold. No other policy, endpoint or recovery setting can change. The transaction checks the signed listener and publication predecessors. A successful shadow change requires separate full and serving verification.
+     */
+    post: operations["publishEdgeDNSMaintenance"];
+  };
   "/v1/admin/edge/nodes/{edge_id}/drain": {
     /**
      * Admin Drain Edge Node
@@ -5803,6 +5815,37 @@ export interface components {
       state?: "canary" | "active" | "drained";
       /** Format: int32 */
       weight?: number;
+    };
+    EdgeDNSMaintenanceStatus: {
+      edge_id: string;
+      group: string;
+      /** Format: ipv4 */
+      address: string;
+      invocation: string;
+      /** @enum {string} */
+      hold: "none" | "maintenance" | "protected";
+      producer: components["schemas"]["PlatformPublicationPrecondition"];
+      full: components["schemas"]["PlatformPublicationPrecondition"];
+      gray_pending: boolean;
+      /** @description The full release belongs to this producer and has current positive verification evidence. */
+      verified: boolean;
+      verification_evidence_hash: string;
+    };
+    EdgeDNSMaintenanceRequest: {
+      /**
+       * Format: byte
+       * @description Standard padded base64 of compact, recursively key-sorted UTF-8 JSON. Exact fields are schema (fugue.edge-dns-maintenance/v1), action (exclude or restore), head (40 lowercase Git hex digits), updater, machine, node, receiver, boot (current boot UUID), address, group, invocation, issued and expires (Unix seconds, maximum validity 900 seconds), and precondition (PlatformProducerReconfiguration for edge_offline with previous_policy, serving_full and verification_evidence_hash from the current verified status).
+       */
+      statement: string;
+      /** @description Ed25519 signature of the decoded statement. */
+      signature: string;
+    };
+    EdgeDNSMaintenanceRelease: {
+      producer: components["schemas"]["PlatformPublicationPrecondition"];
+      head: string;
+      /** @enum {string} */
+      action: "exclude" | "restore";
+      preview_digest: string;
     };
     EdgeNodeControlResponse: {
       node: components["schemas"]["EdgeNode"];
@@ -11903,17 +11946,17 @@ export interface components {
     CreateAPIKeyRequest: {
       tenant_id?: string;
       label: string;
-      /** @description A dedicated Fleet host credential uses the single scope fleet.host:<machine_id>:<node_updater_id>:<sender_edge_id>:<receiver_edge_id>. Only a platform administrator may grant it on a key without a tenant. Each identifier is 1 to 160 ASCII letters, digits, dots, underscores or hyphens starting with a letter or digit. The two Edge IDs must be lowercase and distinct. Access is restricted to this host's signed operations, task history, pair and DNS observations, and sender drain or resume. */
+      /** @description A dedicated Fleet host credential uses the single scope fleet.host:<machine_id>:<node_updater_id>:<sender_edge_id>:<receiver_edge_id>. Only a platform administrator may grant it on a key without a tenant. Each identifier is 1 to 160 ASCII letters, digits, dots, underscores or hyphens starting with a letter or digit. The two Edge IDs must be lowercase and distinct. Access is restricted to this host's signed operations, task history, pair and DNS observations, signed sender DNS maintenance, and sender drain or resume. */
       scopes: string[];
     };
     PatchAPIKeyRequest: {
       label?: string;
-      /** @description A dedicated Fleet host credential uses the single scope fleet.host:<machine_id>:<node_updater_id>:<sender_edge_id>:<receiver_edge_id>. Only a platform administrator may grant it on a key without a tenant. Each identifier is 1 to 160 ASCII letters, digits, dots, underscores or hyphens starting with a letter or digit. The two Edge IDs must be lowercase and distinct. Access is restricted to this host's signed operations, task history, pair and DNS observations, and sender drain or resume. */
+      /** @description A dedicated Fleet host credential uses the single scope fleet.host:<machine_id>:<node_updater_id>:<sender_edge_id>:<receiver_edge_id>. Only a platform administrator may grant it on a key without a tenant. Each identifier is 1 to 160 ASCII letters, digits, dots, underscores or hyphens starting with a letter or digit. The two Edge IDs must be lowercase and distinct. Access is restricted to this host's signed operations, task history, pair and DNS observations, signed sender DNS maintenance, and sender drain or resume. */
       scopes?: string[];
     };
     RotateAPIKeyRequest: {
       label?: string;
-      /** @description A dedicated Fleet host credential uses the single scope fleet.host:<machine_id>:<node_updater_id>:<sender_edge_id>:<receiver_edge_id>. Only a platform administrator may grant it on a key without a tenant. Each identifier is 1 to 160 ASCII letters, digits, dots, underscores or hyphens starting with a letter or digit. The two Edge IDs must be lowercase and distinct. Access is restricted to this host's signed operations, task history, pair and DNS observations, and sender drain or resume. */
+      /** @description A dedicated Fleet host credential uses the single scope fleet.host:<machine_id>:<node_updater_id>:<sender_edge_id>:<receiver_edge_id>. Only a platform administrator may grant it on a key without a tenant. Each identifier is 1 to 160 ASCII letters, digits, dots, underscores or hyphens starting with a letter or digit. The two Edge IDs must be lowercase and distinct. Access is restricted to this host's signed operations, task history, pair and DNS observations, signed sender DNS maintenance, and sender drain or resume. */
       scopes?: string[];
     };
     DeleteAPIKeyResponse: {
@@ -19428,6 +19471,51 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["EdgeNodeControlResponse"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Inspect a standalone sender's DNS publication fences
+   * @description A platform administrator or the sender's dedicated Fleet host key can inspect the selected listener and global producer, full and gray status. No artifact content or tenant route projections are returned. A verified full does not establish that a particular DNS server has applied it.
+   */
+  getEdgeDNSMaintenance: {
+    parameters: {
+      path: {
+        edge_id: string;
+      };
+    };
+    responses: {
+      /** @description Current listener and selected publication metadata */
+      200: {
+        content: {
+          "application/json": components["schemas"]["EdgeDNSMaintenanceStatus"];
+        };
+      };
+      default: components["responses"]["ErrorResponse"];
+    };
+  };
+  /**
+   * Publish one signed maintenance change for a standalone sender
+   * @description Requires the sender's dedicated Fleet host key and a fresh signature from the enrolled issuer. Only the server may derive the two policy inputs. A signed exclude adds one plain maintenance hold and restore removes that exact hold. No other policy, endpoint or recovery setting can change. The transaction checks the signed listener and publication predecessors. A successful shadow change requires separate full and serving verification.
+   */
+  publishEdgeDNSMaintenance: {
+    parameters: {
+      path: {
+        edge_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EdgeDNSMaintenanceRequest"];
+      };
+    };
+    responses: {
+      /** @description Selected shadow producer after paired runtime previews and publication */
+      200: {
+        content: {
+          "application/json": components["schemas"]["EdgeDNSMaintenanceRelease"];
         };
       };
       default: components["responses"]["ErrorResponse"];
