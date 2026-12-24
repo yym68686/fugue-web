@@ -10833,6 +10833,12 @@ export interface components {
       created_at: string;
     };
     PackageReleaseList: {
+      /** @description Active worker identities scoped only to this project. Last contact is approximate within a minute. */
+      workers: {
+          target: string;
+          /** Format: date-time */
+          last_contact?: string;
+        }[];
       releases: components["schemas"]["PackageRelease"][];
     };
     PackageReleaseAction: {

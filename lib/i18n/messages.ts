@@ -5,6 +5,9 @@ import type { MessageCatalog } from "@/lib/i18n/translate";
 // falls back to its English source. Grouped loosely by area; kept flat so
 // lookups stay O(1).
 export const zhCN = {
+  "Build workers": "构建节点",
+  "Last contact": "最近联系",
+  "Awaiting first contact": "等待首次连接",
   "Builds and releases": "构建与发布",
   "Ready to publish": "待发布",
   "Publishing": "发布中",

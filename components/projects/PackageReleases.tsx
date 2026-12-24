@@ -107,6 +107,16 @@ export default function PackageReleases({ projectId }: { projectId: string }) {
       </div>
     </div>
     {error && <p role="alert">{error}</p>}
+    {!!data?.workers?.length && <section className="project-overview" aria-label={t("Build workers")}>
+      <div className="pstat">
+        {data.workers.map((worker) => (
+          <div key={worker.target} className="pstat-item">
+            <span className="pstat-k">{worker.target} · {t("Last contact")}</span>
+            <span className="pstat-v">{worker.last_contact ? fmtDate(worker.last_contact) : t("Awaiting first contact")}</span>
+          </div>
+        ))}
+      </div>
+    </section>}
     {!data && loading && <p role="status">{t("Loading…")}</p>}
     {data?.releases.length === 0 && <p className="empty">{t("No software releases yet.")}</p>}
     {!!data?.releases.length && <div className="table-scroll">

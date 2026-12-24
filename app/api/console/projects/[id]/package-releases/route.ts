@@ -18,7 +18,7 @@ function canManage(actor: ServerActor) {
 export async function GET(_request: Request, context: Context) {
   return withServerActor(async (actor) => {
     const data = await fugueGet<components["schemas"]["PackageReleaseList"]>(actor.key, await path(context));
-    return { releases: data.releases, canManage: canManage(actor) };
+    return { releases: data.releases, workers: data.workers ?? [], canManage: canManage(actor) };
   });
 }
 
